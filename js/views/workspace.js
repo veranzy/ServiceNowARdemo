@@ -374,7 +374,7 @@ function depIdPage(m) {
   const sug = g.unmatched > 0 ? candidateList(pseudo, null).slice(0, 10) : [];
   const tabs = [
     rt("Lines", "deposits", g.lines, [["Payer", p => refLink("deposits", p.id, p.payer || "—")], ["Reference", p => `<span class="mono small">${esc(p.reference || "—")}</span>`, "wrap"],
-      ["Amount", p => fmt(p.amount), "num"], ["Unmatched", p => fmt(depositMoney(p).unapplied), "num"], ["Match", p => depositChip(p)], ["", p => `<button type="button" class="btn small" data-open="deposits:${p.id}"${sn("UA-DEPID-line")}>Match line</button>`]],
+      ["Amount", p => fmt(p.amount), "num"], ["Unmatched", p => fmt(depositMoney(p).unapplied), "num"], ["Match", p => depositChip(p)]],   // BSU decision 36: no Match line button; the Payer link opens the bank line
       { id: "RL-DEPID-LINES" }),
     future(rt("Suggested matches", "invoices", sug, [["Invoice or case", x => tgtLink(x.i)], ["Customer", x => esc(x.i.customer || "—")], ["Open", x => fmt(x.st.open), "num"], ["Why suggested", x => whyChips(x.sg, x.i)],
       ["", x => `<button type="button" class="btn small" data-dmatch="${esc(g.id)}|${x.i.id}"${sn("UA-DEPID-match")}>Match total</button>`]],
@@ -593,7 +593,7 @@ function actionsFor(table, rec, isNew, canEdit) {
     if (rec.state === "draft") a.push(action(table, "Issue invoice", "issue", { primary: true }));
     if (rec.state !== "cancelled") a.push(action(table, "Cancel invoice", "cancel", { danger: true, ovf: true }));
   }
-  // BSU decision 21: matching happens on the record tabs (Suggested matches, Allocations › New); Remove match clears them
+  // BSU decision 21: matching happens on the record tabs (Suggested matches, Allocations › New allocation); Remove match clears them
   // BSU decision 35: Remove match (all allocations of the line) asks to confirm first
   if (table === "deposits" && depositMoney(rec).applied > 0) a.push(btn(S.ui.rmAlloc === `all|${rec.id}`
     ? `<button type="button" class="btn bad" data-rmok="all|${rec.id}"${sn("UA-DEP-remove")}>Confirm: remove all matches</button><button type="button" class="btn" data-rmkeep="1">Keep</button>`
@@ -704,18 +704,18 @@ const whyChips = (sg, t) => [sg.ref ? `<span class="chip c-accent">Cited in refe
 const allocDelta = (amount, rows) => { const v = rows.reduce((t, x) => t + x.a.amount, 0);
   return `<p class="small muted"${sn("ALC-DELTA")}>Amount <b>SGD ${fmt(amount)}</b> · Allocation value <b>SGD ${fmt(v)}</b> · Delta <b>SGD ${fmt(amount - v)}</b></p>`; };
 /** BSU decision 29: Suggested matches is a future enhancement; the tab shows a badge and a banner but stays usable for the demo. */
-const FUTURE_NOTE = `<div class="future-note"${sn("WS-FUT")}><span class="chip c-warn">Future</span> <span><b>Future enhancement:</b> not in the first release. Shown here for discussion. To match now, use Allocations › New.</span></div>`;
+const FUTURE_NOTE = `<div class="future-note"${sn("WS-FUT")}><span class="chip c-warn">Future</span> <span><b>Future enhancement:</b> not in the first release. Shown here for discussion. To match now, use Allocations › New allocation.</span></div>`;
 const future = t => Object.assign(t, { future: true });
 const futureBadge = x => x.future ? ` <span class="chip c-warn tab-future">Future</span>` : "";
 const matchBtn = (pid, tid, from) => `<button type="button" class="btn small" data-sugmatch="${pid}:${tid}" data-alloc-from="${from}"${sn("UA-SUG-match")}>Match</button>`;   // BSU decision 22: opens New allocation to confirm
-const newAllocBtn = (from, id) => `<button type="button" class="btn small" data-new="allocations" data-alloc-from="${from}"${sn(id)}>New</button>`;
+const newAllocBtn = (from, id) => `<button type="button" class="btn small" data-new="allocations" data-alloc-from="${from}"${sn(id)}>New allocation</button>`;   // BSU decision 36: was New
 const tgtLink = i => i.kind === "case" ? `${refLink("requests", i.id, i.number)} <span class="chip c-neutral">Collection case · ${esc(i.form)}</span>` : refLink("invoices", i.id, i.number);
 /** Deposit: ranked open invoices and Collections cases, each with a Match button (applies the default amount). */
 function depositSuggestions(rec) {
   const m = S.matches[rec.id], rows = depositMoney(rec).unapplied > 0 ? candidateList(rec, m).slice(0, 10) : [];
   return future(rt("Suggested matches", "invoices", rows, [["Invoice or case", x => tgtLink(x.i)], ["Customer", x => esc(x.i.customer || "—")], ["Due", x => dueTxt(x.i)],
     ["Open", x => fmt(x.st.open), "num"], ["Why suggested", x => whyChips(x.sg, x.i)], ["", x => matchBtn(rec.id, x.i.id, `deposits:${rec.id}`)]],
-    { id: "RL-DEP-SUG", intro: FUTURE_NOTE, empty: depositMoney(rec).unapplied > 0 ? "No open invoices or Collections cases. Use Allocations › New." : "This deposit is fully matched." }));
+    { id: "RL-DEP-SUG", intro: FUTURE_NOTE, empty: depositMoney(rec).unapplied > 0 ? "No open invoices or Collections cases. Use Allocations › New allocation." : "This deposit is fully matched." }));
 }
 /** Invoice or Collections case: ranked BSU deposits with money left, each with a Match button. */
 function targetSuggestions(rec, id) {

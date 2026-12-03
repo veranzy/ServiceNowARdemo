@@ -64,7 +64,7 @@ See `SERVICENOW_MAPPING.md` (generated) for full column lists.
 
 ## Matching in the workspace (manual, decision 21)
 
-> **Release scope (decision 29):** the *Suggested* tabs and *Match* / *Match total* below are a **future enhancement**. Release 1 matches with **Allocations › New** only. The demo shows them with a *Future* badge and banner.
+> **Release scope (decision 29):** the *Suggested* tabs and *Match* / *Match total* below are a **future enhancement**. Release 1 matches with **Allocations › New allocation** only. The demo shows them with a *Future* badge and banner.
 
 The AR team matches each BSU deposit to one or more **issued** invoices ([CCI](../CCI/README.md)) or open
 **Collections cases** (AR-iii, AR-iv, AR-v; D28, D29, decision 11) by hand, on the **standard record pages**. There is
@@ -79,7 +79,7 @@ the daily statement's total**.
    on the bank lines, not a table). Columns **Deposit ID** › Statement date › Upload (RITM) › **Bank name** › **Bank
    account** › Department › **Lines matched** (xx/yy) › **Unmatched amount** › **Total** (sum of its lines) › Uploaded.
    **New** uploads a file (back to this list after Save). Clicking a row opens the **Deposit ID page**: ribbon Total,
-   Lines matched, Unmatched amount; tabs **Lines** (first; *Match line* opens a line to match it on its own) ›
+   Lines matched, Unmatched amount; tabs **Lines** (first; the Payer link opens a line to match it on its own; *Match line* removed, decision 36) ›
    **Suggested matches** (ranked against the Deposit ID's unmatched total; **Match total**) › **Allocations** (all its
    lines' allocations, with the Delta line) › **Details** (Deposit ID, date, bank, account, payment mode, upload).
    **Match total** shows a confirm dialog with the split: one allocation per line, each for the line's unmatched
@@ -101,17 +101,17 @@ pay several invoices and / or Collections cases; its allocations show what it fu
 2. **Match** opens the *New allocation* form with the deposit and the invoice / case filled in and **Allocation
    value** prefilled with the smaller of the deposit's unmatched amount and the target's amount due; AR confirms or
    changes it and saves (decision 22). Nothing is matched until AR saves.
-3. **Allocations** (`RL-DEP-ALC`) lists what is matched; **New** (`UA-DEP-newalloc`, shown while money is left) opens
+3. **Allocations** (`RL-DEP-ALC`) lists what is matched; **New allocation** (`UA-DEP-newalloc`, shown while money is left) opens
    the **New allocation** form with the deposit filled in: AR picks an *Invoice* **or** a *Collection case*, may
    change the *Allocation value* (empty = the default above) and add a *Reason*, then **Save** (`UA-ALC-insert`) returns to
    the deposit. Several allocations cover partial and multi-invoice payments.
 4. **Remove match** (header action, `UA-DEP-remove`) clears the deposit's allocations.
 
 **From an invoice or a Collections case:** the same, the other way round. The invoice has **Allocations**
-(`RL-INV-ALC`, *New* `UA-INV-newalloc`) and **Suggested BSU deposits** (`RL-INV-SUG`: deposits with money left,
+(`RL-INV-ALC`, *New allocation* `UA-INV-newalloc`) and **Suggested BSU deposits** (`RL-INV-SUG`: deposits with money left,
 same signals; columns *BSU deposit*, *Date*, *Payer*, *Reference*, *Left to match*, *Why suggested*, **Match**);
 only issued invoices with amount due get suggestions. A Collections case has **BSU deposits matched** (`RL-REQ-ALC`,
-*New* `UA-REQ-newalloc`) and **Suggested BSU deposits** (`RL-REQ-SUG`). AR-iii cases are matched against their
+*New allocation* `UA-REQ-newalloc`) and **Suggested BSU deposits** (`RL-REQ-SUG`). AR-iii cases are matched against their
 Total Amount (AR-iii decision 19). Matching never changes the case state: AR closes it with the State dropdown (decision 11).
 
 **Validation on Save:** a BSU deposit, and exactly one of Invoice or Collection case; the amount must be above zero

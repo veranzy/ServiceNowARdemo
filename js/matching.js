@@ -28,7 +28,7 @@ export function removeAllocation(pid, idx) {
   const m = S.matches[pid], p = S.deposits.find(x => x.id === pid);
   if (!m || m.status !== "accepted" || !m.allocations[idx] || !p) return null;
   const [gone] = m.allocations.splice(idx, 1);
-  if (!m.allocations.length) { S.matches[pid] = { status: "unmatched", allocations: [], reason: "Allocations removed. Match again from Allocations › New." }; return gone; }
+  if (!m.allocations.length) { S.matches[pid] = { status: "unmatched", allocations: [], reason: "Allocations removed. Match again from Allocations › New allocation." }; return gone; }
   const left = p.amount - m.allocations.reduce((s, a) => s + a.amount, 0);
   m.exception = left > 0 ? "over_pay" : m.allocations.length > 1 ? "multi_invoice" : "none";
   return gone;

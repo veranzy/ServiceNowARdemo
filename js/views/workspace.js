@@ -17,12 +17,15 @@ const mine = r => r.assignedTo === me()?.id;
 
 // ---------- list definitions (list layouts + filters, i.e. list menu modules) ----------
 export const upOf = p => S.uploads.find(x => x.id === p.uploadId);   // BSU decision 23
-/** BSU decision 28: bank lines grouped by Deposit ID (account + day + payment mode). Not a table: deposit_id is a field on the lines. */
+/** BSU decision 28: bank lines grouped by Deposit ID (account + day + payment mode). Not a table: deposit_id is a field on the lines.
+ *  BSU decision 34: the group key is the Deposit ID + bank account + payment mode, never the ID text alone (IDs can repeat across accounts). */
+export const depGroupKey = p => `${p.number}~${p.bankAccountId}~${p.paymentModeId || "none"}`;
 export function depositGroups() {
   const g = {};
-  for (const p of S.deposits) (g[p.number] ||= []).push(p);
-  return Object.entries(g).map(([number, lines]) => { const p0 = lines[0], m = lines.map(depositMoney);
-    return { id: number, number, lines, upload: upOf(p0), uploadId: p0.uploadId, bankAccountId: p0.bankAccountId, statementDate: p0.date, txnId: p0.txnId,
+  for (const p of S.deposits) (g[depGroupKey(p)] ||= []).push(p);
+  return Object.entries(g).map(([key, lines]) => { const p0 = lines[0], m = lines.map(depositMoney);
+    const uploads = [...new Set(lines.map(p => p.uploadId))].map(id => S.uploads.find(u => u.id === id)).filter(Boolean);
+    return { id: key, number: p0.number, lines, upload: upOf(p0), uploads, uploadId: p0.uploadId, bankAccountId: p0.bankAccountId, statementDate: p0.date, txnId: p0.txnId,
       total: lines.reduce((t, p) => t + p.amount, 0), unmatched: m.reduce((t, x) => t + x.unapplied, 0), matchedLines: m.filter(x => x.unapplied === 0).length }; });
 }
 const LISTS = {
@@ -78,9 +81,9 @@ const LISTS = {
   uploads: {
     filters: { all: ["Statement uploads", () => true] },
     // BSU decision 28: one row per Deposit ID (bank lines of one account, one day, one payment mode); the row opens the Deposit ID page
-    rows: () => depositGroups(), openAs: g => `depid:${g.number}`,
+    rows: () => depositGroups(), openAs: g => `depid:${g.id}`,
     cols: [["Deposit ID", g => `<span class="mono">${esc(g.number)}</span>`, "", "=DEP.deposit_id"], ["Statement date", g => esc(g.statementDate), "", "statementDate"],
-      ["Upload", g => esc(g.upload?.number || "—"), "", "number"],
+      ["Upload", g => esc(g.uploads.map(u => u.number).join(", ") || "—"), "", "number"],
       ["Bank name", g => esc(BANKS[acctById(g.bankAccountId)?.bank]?.name || "—"), "", "=BNK.bank"], ["Bank account", g => esc(acctById(g.bankAccountId)?.number || "—"), "", "bankAccountId"],
       ["Department", g => esc(acctById(g.bankAccountId)?.department || "—"), "", "=BSU.department"],
       ["Lines matched", g => `${g.matchedLines}/${g.lines.length}`, "num", "=BSU.lines_matched"], ["Unmatched amount", g => fmt(g.unmatched), "num", "=BSU.unmatched_amount"],
@@ -223,7 +226,7 @@ function mainLabel() {
   const m = W().main;
   if (m.kind === "home") return "Home";
   if (m.kind === "bsu") return "Bank statement upload";
-  if (m.kind === "depid") return m.id;
+  if (m.kind === "depid") return String(m.id).split("~")[0];   // BSU decision 34: the key is ID~account~mode
   return `${TABLES[m.table].plural}: ${filterOf(m.table, m.filter)[0]}`;
 }
 
@@ -356,10 +359,16 @@ function listView(table, filter, menuOpen) {
   </div>`;
 }
 
+/** BSU decision 35: Remove for one allocation (pid + its position), with a confirm step. */
+export const rmCell = (pid, idx) => { const k = `${pid}|${idx}`;
+  return S.ui.rmAlloc === k ? `<span class="row start nowrap"><button type="button" class="btn small bad" data-rmok="${esc(k)}"${sn("UA-ALC-remove")}>Confirm remove</button><button type="button" class="btn small" data-rmkeep="1">Keep</button></span>`
+    : `<button type="button" class="btn small" data-rmalloc="${esc(k)}"${sn("UA-ALC-remove")}>Remove</button>`; };
+const idxOf = (pid, a) => S.matches[pid]?.allocations.indexOf(a) ?? -1;
+
 // ---------- BSU decision 28: Deposit ID page (lines first; match per line or by the Deposit ID total) ----------
 function depIdPage(m) {
-  const g = depositGroups().find(x => x.number === m.id);
-  if (!g) return `<div class="page"><p class="empty">Deposit ID ${esc(m.id)} isn't here. Uploads made during a demo last only until the page reloads.</p><button type="button" class="btn" data-list="uploads:all">Statement uploads</button></div>`;
+  const g = depositGroups().find(x => x.id === m.id);
+  if (!g) return `<div class="page"><p class="empty">Deposit ID ${esc(String(m.id).split("~")[0])} isn't here. Uploads made during a demo last only until the page reloads.</p><button type="button" class="btn" data-list="uploads:all">Statement uploads</button></div>`;
   const a = acctById(g.bankAccountId), allocs = g.lines.flatMap(p => (S.matches[p.id]?.status === "accepted" ? S.matches[p.id].allocations : []).map(x => ({ p, a: x })));
   const pseudo = { id: "g", amount: g.unmatched, payer: g.lines[0].payer, reference: g.lines.map(p => p.reference).join(" "), bankAccountId: g.bankAccountId, date: g.statementDate };
   const sug = g.unmatched > 0 ? candidateList(pseudo, null).slice(0, 10) : [];
@@ -368,13 +377,13 @@ function depIdPage(m) {
       ["Amount", p => fmt(p.amount), "num"], ["Unmatched", p => fmt(depositMoney(p).unapplied), "num"], ["Match", p => depositChip(p)], ["", p => `<button type="button" class="btn small" data-open="deposits:${p.id}"${sn("UA-DEPID-line")}>Match line</button>`]],
       { id: "RL-DEPID-LINES" }),
     future(rt("Suggested matches", "invoices", sug, [["Invoice or case", x => tgtLink(x.i)], ["Customer", x => esc(x.i.customer || "—")], ["Open", x => fmt(x.st.open), "num"], ["Why suggested", x => whyChips(x.sg, x.i)],
-      ["", x => `<button type="button" class="btn small" data-dmatch="${esc(g.number)}|${x.i.id}"${sn("UA-DEPID-match")}>Match total</button>`]],
+      ["", x => `<button type="button" class="btn small" data-dmatch="${esc(g.id)}|${x.i.id}"${sn("UA-DEPID-match")}>Match total</button>`]],
       { id: "RL-DEPID-SUG", intro: FUTURE_NOTE, empty: g.unmatched > 0 ? "No open invoices or Collections cases." : "All lines of this Deposit ID are matched." })),
     rt("Allocations", "allocations", allocs, [["Bank line", x => refLink("deposits", x.p.id, x.p.payer || "—")], ["Invoice or case", x => { const t = targetById(x.a.invoiceId || x.a.requestId); return t ? tgtLink(t) : "—"; }],
-      ["Allocation value", x => fmt(x.a.amount), "num"]], { id: "RL-DEPID-ALC", intro: allocDelta(g.total, allocs) }),
+      ["Allocation value", x => fmt(x.a.amount), "num"], ["", x => rmCell(x.p.id, idxOf(x.p.id, x.a))]], { id: "RL-DEPID-ALC", intro: allocDelta(g.total, allocs) }),
     { key: "details", label: "Details", html: `<dl class="kv"${sn("DEPID-DET")}>${[["Deposit ID", `<span class="mono">${esc(g.number)}</span>`], ["Statement date", esc(g.statementDate)],
       ["Bank name", esc(BANKS[a?.bank]?.name || "—")], ["Bank account", esc(a?.number || "—")], ["Payment mode", esc(g.txnId || "—")],
-      ["Upload", g.upload ? refLink("uploads", g.upload.id, g.upload.number) : "—"], ["Uploaded", esc(g.upload ? `${g.upload.uploadedAt} · ${userById(g.upload.uploadedBy)?.name || ""}` : "—")]]
+      ["Upload", g.uploads.length ? g.uploads.map(u => refLink("uploads", u.id, u.number)).join(", ") : "—"], ["Uploaded", esc(g.upload ? `${g.upload.uploadedAt} · ${userById(g.upload.uploadedBy)?.name || ""}` : "—")]]
       .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>` }];
   const cur = tabs.find(x => x.key === m.sub) || tabs[0];
   const conf = m.confirm && targetById(m.confirm.split("|")[1]);
@@ -460,7 +469,7 @@ const LAYOUT = {
   allocations: [["Allocation", ["depositId", "invoiceId", "requestId", "amount", "reason"]]],   // BSU decision 21: New allocation form
   deposits: [["Deposit", ["number", "bankAccountId", "uploadId", "date", "amount", "txnId", "paymentModeId", "bankRef", "payer", "reference"]]],
   paymentModes: [["Payment mode", ["bankAccountId", "name", "prefix", "suffix", "accountCode", "costCentre", "active"]]],
-  uploads: [["Statement upload", ["number", "bankAccountId", "statementDate", "fileName", "uploadedBy", "uploadedAt", "depositCount", "depositTotal", "skippedCount"]]],
+  uploads: [["Statement upload", ["number", "bankAccountId", "statementDate", "fileName", "uploadedBy", "uploadedAt", "depositCount", "depositTotal", "skippedCount", "ignoredCount", "reuploadReason", "fileHash"]]],
   bankAccounts: [["Bank account", ["bank", "number", "name", "department", "accountType", "currency", "colTypes", "active"]]],
   customers: [["Customer", ["companyId", "name", "uen", "parent", "address", "aliases", "notes", "active"]],
     ["Agency and point of contact", ["agencyType", "vag", "vagSubBu", "pocName", "pocEmail"]]],
@@ -585,7 +594,10 @@ function actionsFor(table, rec, isNew, canEdit) {
     if (rec.state !== "cancelled") a.push(action(table, "Cancel invoice", "cancel", { danger: true, ovf: true }));
   }
   // BSU decision 21: matching happens on the record tabs (Suggested matches, Allocations › New); Remove match clears them
-  if (table === "deposits" && depositMoney(rec).applied > 0) a.push(btn(`<button type="button" class="btn" data-act="remove" data-id="${rec.id}"${sn("UA-DEP-remove")}>Remove match</button>`));
+  // BSU decision 35: Remove match (all allocations of the line) asks to confirm first
+  if (table === "deposits" && depositMoney(rec).applied > 0) a.push(btn(S.ui.rmAlloc === `all|${rec.id}`
+    ? `<button type="button" class="btn bad" data-rmok="all|${rec.id}"${sn("UA-DEP-remove")}>Confirm: remove all matches</button><button type="button" class="btn" data-rmkeep="1">Keep</button>`
+    : `<button type="button" class="btn" data-rmalloc="all|${rec.id}"${sn("UA-DEP-remove")}>Remove match</button>`));
   if (table === "uploads") a.push(btn(`<button type="button" class="btn" data-new="uploads"${sn("UA-BSU-new")}>Upload another</button>`));
   if (table === "bankAccounts") a.push(btn(`<button type="button" class="btn" data-bsu-acct="${rec.id}"${sn("UA-BNK-upload")}>Upload statement</button>`));
   if (table === "bankAccounts") a.push(btn(`<button type="button" class="btn" data-new="paymentModes" data-prefill-account="${rec.id}"${sn("UA-BNK-newmode")}>New payment mode</button>`, true));   // BSU decision 18
@@ -723,7 +735,7 @@ function related(table, rec) {
     const extra = rec.colType === "AR-iii" ? [rowTab("colTx", "RL-REQ-CTX")] : rec.colType === "AR-iv" ? [rowTab("colAlloc", "RL-REQ-CAL")] : ["seized", "restitution"].includes(rec.colCategory) ? [rowTab("ar5Lines", "RL-REQ-C5L")] : [];
     const rows = [];
     for (const [pid, m] of Object.entries(S.matches)) { if (!m || m.status !== "accepted") continue; for (const a of m.allocations) if (a.requestId === rec.id) rows.push({ pid, a, m }); }
-    return [...extra, rt("BSU deposits matched", "allocations", rows, [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"]], { id: "RL-REQ-ALC", intro: allocDelta(rec.amount || 0, rows), actions: REQ_OPEN.includes(rec.state) && invoiceState(targetById(rec.id)).open > 0 ? newAllocBtn(`requests:${rec.id}`, "UA-REQ-newalloc") : "" }), targetSuggestions(rec, "RL-REQ-SUG")];
+    return [...extra, rt("BSU deposits matched", "allocations", rows, [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.m.status === "accepted" ? rmCell(x.pid, idxOf(x.pid, x.a)) : ""]], { id: "RL-REQ-ALC", intro: allocDelta(rec.amount || 0, rows), actions: REQ_OPEN.includes(rec.state) && invoiceState(targetById(rec.id)).open > 0 ? newAllocBtn(`requests:${rec.id}`, "UA-REQ-newalloc") : "" }), targetSuggestions(rec, "RL-REQ-SUG")];
   }
   if (table === "requests" && isAR2(rec)) {   // AR-ii decisions 6, 7: reason rows (summary) and AR2 tasks (from the Excel)
     const rs = S.refundReasons.filter(x => x.requestId === rec.id).sort((a, b) => a.seq - b.seq), ts = S.refundTasks.filter(x => x.requestId === rec.id).sort((a, b) => a.seq - b.seq);
@@ -810,8 +822,8 @@ function related(table, rec) {
       for (const a of m.allocations) if ((table === "invoices" && a.invoiceId === rec.id) || (table === "deposits" && pid === rec.id)) rows.push({ pid, a, m }); }
     const tgt = a => a.requestId ? refLink("requests", a.requestId, recById("requests", a.requestId)?.number) : refLink("invoices", a.invoiceId);   // D29: or a Collections case
     const cols = table === "invoices"
-      ? [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"]]
-      : [["Invoice", x => tgt(x.a)], ["Customer", x => esc(x.a.requestId ? custName(recById("requests", x.a.requestId)?.customerId) : recById("invoices", x.a.invoiceId)?.customer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"]];
+      ? [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.m.status === "accepted" ? rmCell(x.pid, idxOf(x.pid, x.a)) : ""]]
+      : [["Invoice", x => tgt(x.a)], ["Customer", x => esc(x.a.requestId ? custName(recById("requests", x.a.requestId)?.customerId) : recById("invoices", x.a.invoiceId)?.customer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.m.status === "accepted" ? rmCell(x.pid, idxOf(x.pid, x.a)) : ""]];
     const alc = rt("Allocations", "allocations", rows, cols, { id: table === "invoices" ? "RL-INV-ALC" : "RL-DEP-ALC", intro: allocDelta(rec.amount || 0, rows),
       actions: (table === "invoices" ? rec.state === "issued" && invMoney(rec).open > 0 : depositMoney(rec).unapplied > 0) ? newAllocBtn(`${table}:${rec.id}`, table === "invoices" ? "UA-INV-newalloc" : "UA-DEP-newalloc") : "" });   // New only while something is left to match
     // Invoice block (CCI decision 13): a preview of the invoice document, printable to PDF

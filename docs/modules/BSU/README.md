@@ -35,12 +35,18 @@ the **Bank statements** table, where the AR team reviews it and matches it manua
    (defaults to yesterday), then choose the CSV file. For the demo, *Use sample file* generates a file
    in that bank's layout; *Download sample* gives the CSV to try a real file upload.
 2. **Preview**: deposits with their new Deposit IDs, payment mode (or *No payment mode*, `BSU-08`), payer, reference and amount; withdrawals listed as
-   skipped; totals.
+   skipped; rows with no valid date (footer, total, balance, wrapped text) listed as *Rows ignored* and never saved
+   (`BSU-10`, decision 32); totals. The same file already uploaded (by fingerprint, any account) blocks Save (`BSU-09`);
+   another upload for an account and day that already has one needs a mandatory *Reason for another upload* (decision 33).
 3. **Save to bank statements**: submits the catalog item *Bank statement upload*, which creates the **RITM**
    (`RITM…`, one per bank account per day, decision 12) and one deposit record per credit, related to the RITM,
    then opens the new RITM. Upload completeness (which accounts are still missing a day) is decided later.
 4. **Afterwards** (decision 25): AR lands on the **daily statement** just uploaded, its *BSU deposits* tab (all its
    bank lines) first. AR opens each line and matches it on its record tabs (decision 21).
+5. **Removing a match** (decision 35): each allocation row has *Remove* (confirm first) on the bank line, invoice,
+   Collections case and Deposit ID page; only that allocation goes. *Remove match* on the bank line removes all its
+   allocations after *Confirm: remove all matches*. Deposit ID rows are grouped by ID + bank account + payment mode
+   (decision 34).
 
 ## ServiceNow mapping
 

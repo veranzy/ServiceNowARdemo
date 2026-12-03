@@ -23,6 +23,17 @@ export function act(pid, what, extra) {
   render();
 }
 
+/** BSU decision 35: remove one allocation of a bank line (by its position). Other allocations stay. Returns the removed allocation. */
+export function removeAllocation(pid, idx) {
+  const m = S.matches[pid], p = S.deposits.find(x => x.id === pid);
+  if (!m || m.status !== "accepted" || !m.allocations[idx] || !p) return null;
+  const [gone] = m.allocations.splice(idx, 1);
+  if (!m.allocations.length) { S.matches[pid] = { status: "unmatched", allocations: [], reason: "Allocations removed. Match again from Allocations › New." }; return gone; }
+  const left = p.amount - m.allocations.reduce((s, a) => s + a.amount, 0);
+  m.exception = left > 0 ? "over_pay" : m.allocations.length > 1 ? "multi_invoice" : "none";
+  return gone;
+}
+
 export function remainingToApply(p, m) { return p.amount - (m && m.status === "accepted" ? m.allocations.reduce((s, a) => s + a.amount, 0) : 0); }
 
 export function signals(p, i, open, toApply) {

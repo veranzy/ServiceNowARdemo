@@ -310,6 +310,9 @@ Bank statement upload (BSU) = one RITM per bank account per statement day (D32, 
 | `deposit_count` | Deposits | Integer | Read-only on form |
 | `deposit_total` | Deposit total | Currency | Read-only on form |
 | `withdrawals_skipped` | Withdrawals skipped | Integer | Read-only on form |
+| `rows_ignored` | Rows ignored | Integer | Read-only on form. Rows under the header with no valid date (footer, total, balance or wrapped text): never saved as bank lines (BSU decision 32) |
+| `reupload_reason` | Reason for another upload | String | Read-only on form. Mandatory when the bank account already has an upload for the statement date (BSU decision 33) |
+| `file_hash` | File fingerprint | String | Read-only on form. Hash of the CSV content. Save is blocked when an earlier upload has the same fingerprint (BSU decision 33) |
 
 ### Bank statements (BSU deposits) — `x_ar_bank_statement`
 
@@ -536,7 +539,8 @@ Generated from `UI_ACTIONS` in `js/notes.js` (active actions only; retired IDs a
 | `UA-INV-issue` | Issue invoice (saves the form first) → state = Issued; blocked until approval_date is set (every invoice, CCI decision 9); posts a comment to the requester on the linked AR request |
 | `UA-INV-cancel` | Cancel invoice → only when no BSU deposit is matched |
 | `UA-INV-save` | Save (update, draft only) |
-| `UA-DEP-remove` | Remove match (header action on the deposit, shown when it has allocations) → deletes the deposit's allocations |
+| `UA-DEP-remove` | Remove match (header action on the deposit, shown when it has allocations) → asks to confirm (Confirm: remove all matches / Keep), then deletes all the deposit's allocations (BSU decision 35) |
+| `UA-ALC-remove` | Remove on one allocation row (BSU decision 35): on the bank line, invoice, Collections case and Deposit ID page Allocations tabs. First click asks Confirm remove / Keep; confirm deletes that one allocation record only and recalculates the line's match state (Part matched / Unmatched) and the target's open amount. Other allocations stay. Accepted allocations only |
 | `UA-DEPID-line` | Match line (row action on the Deposit ID page's Lines tab, BSU decision 28) → opens that bank line's record to match it on its own |
 | `UA-DEPID-match` | Match total (row action on the Deposit ID page's Suggested matches, BSU decision 28) → opens a confirm dialog with the split: one x_ar_allocation per bank line with an unmatched amount, allocation value = the line's unmatched amount, in line order, up to the target's amount due |
 | `UA-DEPID-confirm` | Confirm dialog of Match total (BSU decision 28): lists Payer, Reference and Allocation value per line and the total; Match inserts the allocations (manual, D5), Cancel closes |

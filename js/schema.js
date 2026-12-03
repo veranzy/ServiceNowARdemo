@@ -250,7 +250,10 @@ export const TABLES = {
       { key: "uploadedAt", name: "uploaded_at", label: "Uploaded", type: "String", readonly: true },
       { key: "depositCount", name: "deposit_count", label: "Deposits", type: "Integer", readonly: true },
       { key: "depositTotal", name: "deposit_total", label: "Deposit total", type: "Currency", readonly: true },
-      { key: "skippedCount", name: "withdrawals_skipped", label: "Withdrawals skipped", type: "Integer", readonly: true }
+      { key: "skippedCount", name: "withdrawals_skipped", label: "Withdrawals skipped", type: "Integer", readonly: true },
+      { key: "ignoredCount", name: "rows_ignored", label: "Rows ignored", type: "Integer", readonly: true, help: "Rows under the header with no valid date (footer, total, balance or wrapped text): never saved as bank lines (BSU decision 32)" },
+      { key: "reuploadReason", name: "reupload_reason", label: "Reason for another upload", type: "String", readonly: true, help: "Mandatory when the bank account already has an upload for the statement date (BSU decision 33)" },
+      { key: "fileHash", name: "file_hash", label: "File fingerprint", type: "String", readonly: true, help: "Hash of the CSV content. Save is blocked when an earlier upload has the same fingerprint (BSU decision 33)" }
     ]
   },
   bankAccounts: {

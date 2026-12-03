@@ -48,25 +48,38 @@ export function parseStatement(text, acct, statementDate) {
   const ix = { date: col("date"), txn: col("txn"), payer: col("payer"), reference: col("reference"), credit: col("credit"), debit: col("debit"), bankRef: col("bankRef") };
   const missing = ["payer", "credit"].filter(k => ix[k] < 0).map(k => `"${bank.cols[k]}"`);
   if (missing.length) return { error: `Missing column${missing.length > 1 ? "s" : ""} ${missing.join(", ")} for ${bank.name}.` };
-  const deposits = [], skipped = [];
+  const deposits = [], skipped = [], ignored = [];
   let n = 0;
   for (const r of rows.slice(hIx + 1)) {
     const get = i => (i >= 0 ? (r[i] ?? "") : "").trim();
+    if (!r.some(c => String(c).trim())) continue;   // blank row
     const credit = cents(get(ix.credit)), debit = cents(get(ix.debit));
-    const date = parseBankDate(acct.bank, get(ix.date)) || statementDate;
+    const date = parseBankDate(acct.bank, get(ix.date));
+    // BSU decision 32: a row without a valid date is not a transaction (footer, total, balance, wrapped text): never saved, listed in the preview
+    if (!date) { ignored.push({ text: r.map(c => String(c).trim()).filter(Boolean).join(" · "), amount: credit || debit }); continue; }
     if (credit > 0) { const txn = get(ix.txn), m = modeFor(acct, txn); deposits.push({ seq: ++n, date, txnId: txn, paymentModeId: m?.id || null, payer: get(ix.payer), reference: get(ix.reference), amount: credit, bankRef: get(ix.bankRef) }); }
     else if (debit > 0) skipped.push({ date, payer: get(ix.payer), reference: get(ix.reference), amount: debit });
   }
   if (!deposits.length && !skipped.length) return { error: "No transactions found under the header row." };
   for (const d of deposits) d.depositId = depositId(acct, d.date, d.txnId);   // deposit (value) date, BSU decision 18
-  return { deposits, skipped, total: deposits.reduce((s, d) => s + d.amount, 0) };
+  return { deposits, skipped, ignored, total: deposits.reduce((s, d) => s + d.amount, 0) };
 }
 
+/** BSU decision 33: fingerprint of the file's content (line endings and outer spaces ignored), to block the same file twice. */
+export function fileHash(text) {
+  let h = 0x811c9dc5;
+  for (const ch of String(text || "").replace(/\r\n?/g, "\n").trim()) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, "0");
+}
+/** BSU decision 33: an earlier upload of exactly this file (any bank account), or null. */
+export const sameFile = text => S.uploads.find(u => u.fileHash && u.fileHash === fileHash(text)) || null;
+
 /** Save a parsed statement: one BSU upload record + one Bank statements row per deposit. */
-export function saveUpload(acct, statementDate, fileName, parsed) {
+export function saveUpload(acct, statementDate, fileName, parsed, extra = {}) {
   const up = { id: uid("u"), number: nextNumber("uploads"), bankAccountId: acct.id, statementDate, fileName, uploadedBy: me().id,
     uploadedAt: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace("T", " "),
-    depositCount: parsed.deposits.length, depositTotal: parsed.total, skippedCount: parsed.skipped.length };
+    depositCount: parsed.deposits.length, depositTotal: parsed.total, skippedCount: parsed.skipped.length,
+    ignoredCount: (parsed.ignored || []).length, fileHash: extra.fileHash || "", reuploadReason: extra.reuploadReason || "" };
   S.uploads.push(up);
   for (const d of parsed.deposits)
     S.deposits.push({ id: uid("p"), number: d.depositId, txnId: d.txnId, paymentModeId: d.paymentModeId, bankAccountId: acct.id, uploadId: up.id, date: d.date, payer: d.payer, reference: d.reference, amount: d.amount, bankRef: d.bankRef, currency: "SGD" });

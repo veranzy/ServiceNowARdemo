@@ -1,8 +1,8 @@
 // Entry point: delegated event handling for the demo bar, workspace and portal, then boot.
 import { TEMPLATES, downloadTemplate, readTemplate, sampleRows } from "./excel.js";
 import { startRouter } from "./router.js";
-import { acctById, parseStatement, sampleCSV, saveUpload } from "./bsu.js";
-import { act, allocate, targetById } from "./matching.js";
+import { acctById, fileHash, parseStatement, sameFile, sampleCSV, saveUpload } from "./bsu.js";
+import { act, allocate, removeAllocation, targetById } from "./matching.js";
 import { invoiceState } from "./ledger.js";
 import { depositMoney } from "./views/common.js";
 import { giroPurposesFor, giroContracts, custDetailsOf, itemCalc, targetContract, giroTarget, giroTypesFor, nextCycleDate, cancelInvoice, createRequest, linkContract, issueInvoice, journal, me, needBillTo, portalComment, prefillBillTo, recById, requestAction, saveRecord, validateARi, generateInvoice } from "./records.js";
@@ -182,10 +182,13 @@ function bsuAction(name) {
     const url = URL.createObjectURL(new Blob([sampleCSV(a, b.date)], { type: "text/csv" }));
     const l = document.createElement("a"); l.href = url; l.download = fname; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); return;
   }
-  if (name === "discard") { Object.assign(b, { text: "", fileName: "", parsed: null, error: "" }); return render(); }
+  if (name === "discard") { Object.assign(b, { text: "", fileName: "", parsed: null, error: "", reason: "", reasonErr: "" }); return render(); }
   if (name === "save" && b.parsed) {
-    const up = saveUpload(a, b.date, b.fileName.replace(" (sample)", ""), b.parsed);
-    Object.assign(b, { text: "", fileName: "", parsed: null, error: "" });
+    if (sameFile(b.text)) return render();   // BSU decision 33: blocked, the notice says where it was uploaded
+    const again = S.uploads.some(u => u.bankAccountId === a.id && u.statementDate === b.date);
+    if (again && !(b.reason || "").trim()) { b.reasonErr = "Enter the reason for another upload."; render(); return $("bsuReason")?.focus(); }
+    const up = saveUpload(a, b.date, b.fileName.replace(" (sample)", ""), b.parsed, { fileHash: fileHash(b.text), reuploadReason: again ? b.reason.trim() : "" });
+    Object.assign(b, { text: "", fileName: "", parsed: null, error: "", reason: "", reasonErr: "" });
     toast(`${up.number} saved: ${up.depositCount} deposit${up.depositCount === 1 ? "" : "s"} added to bank statements.`);
     return showMain({ kind: "list", table: "uploads", filter: "all" });   // BSU decision 28: the Statement uploads list (one row per Deposit ID)
   }
@@ -267,7 +270,7 @@ document.addEventListener("click", e => {
   if (d.rtab && W().active === "main" && W().main.kind === "depid") { W().main.sub = d.rtab; return render(); }
   if (d.dmatch) { W().main.confirm = d.dmatch; return render(); }   // BSU decision 28: confirm the split
   if (d.dmcancel !== undefined) { delete W().main.confirm; return render(); }
-  if (d.dmok !== undefined) { const m = W().main, [num, tid] = m.confirm.split("|"), g = depositGroups().find(x => x.number === num), t = targetById(tid);
+  if (d.dmok !== undefined) { const m = W().main, [key, tid] = m.confirm.split("|"), g = depositGroups().find(x => x.id === key), t = targetById(tid), num = g.number;
     const plan = splitPlan(g, t); for (const [p, v] of plan) allocate(p.id, tid, v, `Matched by Deposit ID ${num} total`);
     delete m.confirm; m.sub = "RL-DEPID-ALC"; toast(`${num}: ${plan.length} line${plan.length === 1 ? "" : "s"} matched to ${t.number}.`); return render(); }
   if (d.rtab) { const tab = activeTab(); if (tab) { tab.sub = d.rtab; render(); document.querySelector(`[data-rtab="${CSS.escape(d.rtab)}"]`)?.focus({ preventScroll: true }); } return; }
@@ -314,6 +317,13 @@ document.addEventListener("click", e => {
   if (d.bsu) return bsuAction(d.bsu);
   // cash application
   if (d.act) return act(d.id, d.act);   // Remove match (deposit record)
+  // BSU decision 35: remove one allocation, or all of a line, after a confirm click
+  if (d.rmalloc) { S.ui.rmAlloc = d.rmalloc; return render(); }
+  if (d.rmkeep !== undefined) { S.ui.rmAlloc = null; return render(); }
+  if (d.rmok) { const [pid, idx] = d.rmok.split("|"); S.ui.rmAlloc = null;
+    if (pid === "all") { act(idx, "remove"); return toast("All matches removed from the bank line."); }
+    const p = S.deposits.find(x => x.id === pid), gone = removeAllocation(pid, +idx), t = gone && targetById(gone.invoiceId || gone.requestId);
+    render(); return gone ? toast(`Match removed: SGD ${fmt(gone.amount)} of ${p?.number || "the bank line"} from ${t?.number || "the record"}.`) : null; }
 });
 
 // Horizon resizable pane: drag the handle between record tabs and the contextual side bar
@@ -340,7 +350,7 @@ document.addEventListener("change", e => {
   if (el.id === "notesToggle") { S.ui.notes = el.checked; return render(); }
   if (el.dataset.linkctr) { const tab = W().tabs.find(x => x.key === el.dataset.linkctr); if (tab) tab.linkCtr = el.value || null; return; }
   if (el.id === "bsuAcct") { Object.assign(S.bsu, { acctId: el.value, text: "", fileName: "", parsed: null, error: "" }); return render(); }
-  if (el.id === "bsuDate") { S.bsu.date = el.value; parseCurrent(); return render(); }
+  if (el.id === "bsuDate") { S.bsu.date = el.value; S.bsu.reasonErr = ""; parseCurrent(); return render(); }
   if (el.id === "bsuFile") { const f = el.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { S.bsu.text = String(r.result); S.bsu.fileName = f.name; parseCurrent(); render(); }; r.readAsText(f); el.value = ""; return; }
   if (el.id === "pfXl") { const f = el.files[0]; if (f) readXl(f); el.value = ""; return; }
   if (el.id === "pfAttach") { P().draft.attachments.push(...[...el.files].map(f => f.name)); return render(); }
@@ -395,6 +405,7 @@ document.addEventListener("change", e => {
 document.addEventListener("input", e => {
   const el = e.target;
   if (el.id === "listQ") { W().q = el.value; const m = W().main; const { rows, html } = listRows(m.table, m.filter); $("listBody").innerHTML = html; $("listCount").textContent = rows.length; return; }
+  if (el.id === "bsuReason") { S.bsu.reason = el.value; if (S.bsu.reasonErr && el.value.trim()) { S.bsu.reasonErr = ""; el.removeAttribute("aria-invalid"); el.closest("label")?.classList.remove("has-err"); el.closest("label")?.querySelector(".ferr")?.remove(); } return; }
   if (el.dataset.composer) { const c = W().composer[el.dataset.composer] ||= { kind: "work_note", text: "" }; c.text = el.value; return; }
   if (el.id === "pfCustQ") { P().draft.custQ = el.value; const n = $("pfCustResults"); if (n) n.outerHTML = custResults(P().draft); return; }
   if (el.closest("#arForm") && el.name?.startsWith("item:")) { const [, i, k] = el.name.split(":"); P().draft.items[+i][k] = coerce("lines", k, el); return itemUpdated(el, +i); }

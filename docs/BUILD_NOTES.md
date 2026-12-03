@@ -99,7 +99,9 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `BSU-03` | Upload form = catalog item 'Bank statement upload' rendered in the workspace (D32): variables bank account, statement date, CSV attachment; submit creates the RITM |
 | `BSU-04` | CSV file kept as sys_attachment on sc_req_item |
 | `BSU-05` | Bank template: column mapping per bank (config table x_ar_bank_template or system properties) |
-| `BSU-06` | Preview before insert: deposits with Deposit IDs, skipped withdrawals, totals |
+| `BSU-06` | Preview before insert: deposits with Deposit IDs, skipped withdrawals, rows ignored, totals |
+| `BSU-09` | Duplicate file blocked (BSU decision 33): the CSV's fingerprint (hash of its content, file_hash) equals an earlier upload's, on any bank account. Error naming that RITM; Save disabled. Catalog client script / before-insert check on the RITM |
+| `BSU-10` | Rows ignored (BSU decision 32): rows under the header with no valid date (footer, total, opening / closing balance, wrapped description). Listed in the preview with their text and amount; never inserted as bank lines; count stored in rows_ignored |
 | `BSU-07` | RETIRED 2026-11-18 (BSU decision 16): recent uploads card; the Statement uploads list replaces it |
 
 ## Portal
@@ -356,6 +358,9 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `BSU.deposit_count` | sc_req_item.deposit_count · Integer · read-only |
 | `BSU.deposit_total` | Calculated column "Total" (BSU decision 28): sum of the amounts of the bank lines with this Deposit ID |
 | `BSU.withdrawals_skipped` | sc_req_item.withdrawals_skipped · Integer · read-only |
+| `BSU.rows_ignored` | sc_req_item.rows_ignored · Integer · read-only · Rows under the header with no valid date (footer, total, balance or wrapped text): never saved as bank lines (BSU decision 32) |
+| `BSU.reupload_reason` | sc_req_item.reupload_reason · String · read-only · Mandatory when the bank account already has an upload for the statement date (BSU decision 33) |
+| `BSU.file_hash` | sc_req_item.file_hash · String · read-only · Hash of the CSV content. Save is blocked when an earlier upload has the same fingerprint (BSU decision 33) |
 
 ## Bank account
 
@@ -888,7 +893,8 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `UA-DEP-match` | UI action: RETIRED 2026-11-18 (BSU decision 21: matching moved to standard record tabs). Was: Match to invoice → opens the invoice finder for this deposit |
 | `UA-DEP-find` | UI action: RETIRED 2026-11-18 (BSU decision 21: matching moved to standard record tabs). Was: Find invoice → opens the invoice finder |
 | `UA-DEP-confirm` | UI action: RETIRED 2026-11-18 (BSU decision 21: matching moved to standard record tabs). Was: Confirm match → inserts x_ar_allocation records (manual), with invoice or, for a Collections case, request set (D29) |
-| `UA-DEP-remove` | UI action: Remove match (header action on the deposit, shown when it has allocations) → deletes the deposit's allocations |
+| `UA-DEP-remove` | UI action: Remove match (header action on the deposit, shown when it has allocations) → asks to confirm (Confirm: remove all matches / Keep), then deletes all the deposit's allocations (BSU decision 35) |
+| `UA-ALC-remove` | UI action: Remove on one allocation row (BSU decision 35): on the bank line, invoice, Collections case and Deposit ID page Allocations tabs. First click asks Confirm remove / Keep; confirm deletes that one allocation record only and recalculates the line's match state (Part matched / Unmatched) and the target's open amount. Other allocations stay. Accepted allocations only |
 | `UA-DEPID-line` | UI action: Match line (row action on the Deposit ID page's Lines tab, BSU decision 28) → opens that bank line's record to match it on its own |
 | `UA-DEPID-match` | UI action: Match total (row action on the Deposit ID page's Suggested matches, BSU decision 28) → opens a confirm dialog with the split: one x_ar_allocation per bank line with an unmatched amount, allocation value = the line's unmatched amount, in line order, up to the target's amount due |
 | `UA-DEPID-confirm` | UI action: Confirm dialog of Match total (BSU decision 28): lists Payer, Reference and Allocation value per line and the total; Match inserts the allocations (manual, D5), Cancel closes |

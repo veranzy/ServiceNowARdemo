@@ -11,3 +11,5 @@
 9. Fallback Deposit ID for lines with no payment mode: `UNK-DDMMYY-XX` is a placeholder. What prefix and suffix? (Owner)
 10. Deposit IDs repeat within a payment mode and day (decision 18). Is another unique reference needed when AR or the bank quotes a deposit? (Owner)
 11. Why do payment modes need an account code and a cost centre (decision 20)? E.g. default posting for deposits of that mode, or for Collections? Mandatory once confirmed? (Owner)
+12. Upload checks (decision 30): which ones block the upload and which only warn? The prototype also saves a footer *Total* row with a credit amount as a deposit: fix it in the prototype? (Owner)
+13. Real DBS, UOB and OCBC export layouts (sanitised: top lines, column row, sample rows, bottom lines) and file type (CSV or XLSX) per bank, to write the per-bank parse rules (decision 30). (Owner)

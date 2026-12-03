@@ -136,6 +136,28 @@ Allocations update each invoice's amount due and payment status (Unpaid / Part p
 | Orchard Bank (OB) | Second largest | `31/10/2026` | Transaction date, Txn Type (transaction ID), Description (payer), Remarks (reference), Withdrawals (SGD), Deposits (SGD) |
 | Union Straits Bank (US) | Third largest | `2026-10-31` | Date, Transaction ID, Description (payer), Reference, Deposit, Withdrawal |
 
+## Parsing bank files: optional build guidance (decision 30)
+
+**Optional for the build.** Guidance for the developer, not a requirement; the developer may choose another
+approach that gives the same result. The prototype is unchanged.
+
+- **One bank-line table.** All banks' lines go to the one Bank statements table (as today). Bank-specific handling
+  happens before that table: one parser (or import set staging table and transform map) per bank.
+- **Parser per file type.** CSV exports: read the attachment text (`GlideSysAttachment`) and parse line by line with
+  `sn_impex.CSVParser` (`parseLineToArray` / `parseLineToObject`). XLSX exports: `sn_impex.GlideExcelParser`
+  (`setHeaderRowNumber`, `getColumnHeaders`, `getRow`; XLSX only). Test: line breaks inside quoted CSV fields,
+  BOM / Windows line endings, whether the Excel header row number starts at 0 or 1, large files.
+- **Non-standard layouts.** Bank exports are not plain tables. Per bank: find the header row by its fingerprint (the
+  bank's exact column names), not row 1; read the info lines above it (account number, period, opening / closing
+  balance); keep only transaction rows (stop at footer / *Total* / balance rows, skip blank and repeated header rows,
+  join wrapped descriptions to the row above); convert amounts to cents and dates to ISO.
+- **Upload checks** (before any bank line is written; which block and which warn to be decided, open question 12):
+  full header fingerprint (wrong bank, e.g. a DBS file on an OCBC account); account number in the file equals the
+  selected account; same file already uploaded (file hash); line dates within the statement date; line count and
+  credit total shown before Save and compared with the file's total / closing balance where present; cancel an
+  upload RITM while none of its lines are matched.
+- Real layouts for DBS, UOB and OCBC are still needed to write the per-bank rules (open question 13).
+
 ## Out of scope / later
 
 - Duplicate statement detection, opening/closing balance check, date continuity warnings.

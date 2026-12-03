@@ -28,3 +28,4 @@
 | 2026-11-24 | Decision 29: Suggested matches tabs marked Future (badge + banner). **New ID:** `WS-FUT` (prototype marker, not built). |
 | 2026-11-25 | Demo data: 13 bank lines added for the Collections scenarios (AR-iii decision 23), on the AR-iii, AR-iv and AR-v accounts and one on the Operating account; added to that day's statement upload when one exists. No screen change. |
 | 2026-12-03 | Decision 30: optional build guidance for parsing bank files (one table, parser per bank, CSVParser / GlideExcelParser, non-standard layouts, upload checks). Open questions 12–13 added. Docs only; no IDs added or retired. |
+| 2026-12-03 | Decision 31 (owner): one table for bank statements, for every bank. Docs only; no IDs added or retired. |

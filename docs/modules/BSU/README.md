@@ -141,8 +141,8 @@ Allocations update each invoice's amount due and payment status (Unpaid / Part p
 **Optional for the build.** Guidance for the developer, not a requirement; the developer may choose another
 approach that gives the same result. The prototype is unchanged.
 
-- **One bank-line table.** All banks' lines go to the one Bank statements table (as today). Bank-specific handling
-  happens before that table: one parser (or import set staging table and transform map) per bank.
+- **One bank-line table (decision 31, not optional).** All banks' lines go to the one Bank statements table. Bank-specific
+  handling happens before that table: one parser (or import set staging table and transform map) per bank.
 - **Parser per file type.** CSV exports: read the attachment text (`GlideSysAttachment`) and parse line by line with
   `sn_impex.CSVParser` (`parseLineToArray` / `parseLineToObject`). XLSX exports: `sn_impex.GlideExcelParser`
   (`setHeaderRowNumber`, `getColumnHeaders`, `getRow`; XLSX only). Test: line breaks inside quoted CSV fields,

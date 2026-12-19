@@ -219,6 +219,8 @@ Case raised by the project team through an AR form record producer (AR-i … AR-
 | `assignment_group` | Assignment group | Reference | → `sys_user_group`. Platform sys_user_group. One group for now: Accounts Receivable, set on every new case (record producer script) |
 | `assigned_to` | Assigned to | Reference | → `sys_user` (users with x_ar.ar_team). Reference qualifier: members of the assignment group |
 | `opened_at` | Opened | Date | Read-only on form |
+| `unmatched_amount` | Amount still to match | Currency | Calculated: Collections cases only (ar_form = COL). Stored field (BSU decision 37): amount − Applied allocations, set by the business rule on x_ar_allocation; the allocation's reference qualifier offers cases where it is above zero |
+| `match_state` | Match state | Choice | Calculated: Collections cases only. Stored field (BSU decision 37): Unmatched / Part matched / Matched, set with unmatched_amount. Never changes the case state (BSU decision 11) |
 | `comments` / `work_notes` | Additional comments / Work notes | Journal (inherited from task) | Comments visible on portal; work notes AR team only |
 
 ### Billing line — `x_ar_request_line`
@@ -277,8 +279,8 @@ System of record for customer invoices. Drafted by AR with Generate invoice on t
 | `invoice_date` | Invoice date | Date |  |
 | `approval_date` | Approval date | Date | Set manually by the AR team (CCI decision 8) |
 | `due_date` | Due date | Date | Defaults to invoice date + contract payment terms |
-| `amount_due` | Amount due | Currency | Calculated: amount − accepted allocations (business rule on allocation insert/update) |
-| `payment_status` | Payment status | Choice | Calculated: Unpaid / Part paid / Paid, set with amount_due |
+| `amount_due` | Amount due | Currency | Calculated: Stored field (BSU decision 37): amount − Applied allocations, recalculated by the business rule on x_ar_allocation (insert, update, state → Removed) |
+| `payment_status` | Payment status | Choice | Calculated: Stored field: Unpaid / Part paid / Paid, set with amount_due (BSU decision 37) |
 
 ### Bank account — `x_ar_bank_account`
 
@@ -330,12 +332,12 @@ The only record of money received (D7): one row per deposit (credit) loaded by B
 | `bank_transaction_ref` | Bank transaction ref | String | Read-only on form |
 | `transaction_id` | Transaction ID | String | Read-only on form. From the bank's transaction-code column (BSU decisions 18–19); matched to a payment mode of the bank account |
 | `payment_mode` | Payment mode | Reference | → `x_ar_payment_mode`. Read-only on form. Payment mode equal to the statement line's transaction code (BSU decision 19); empty when none matched (fallback Deposit ID) |
-| `match_state` | Match state | Choice | Calculated: Unmatched / Part matched / Matched, from accepted allocations |
-| `unmatched_amount` | Unmatched amount | Currency | Calculated: amount − accepted allocations |
+| `match_state` | Match state | Choice | Calculated: Stored field (BSU decision 37): Unmatched / Part matched / Matched, from Applied allocations; set by the business rule on x_ar_allocation |
+| `unmatched_amount` | Unmatched amount | Currency | Calculated: Stored field (BSU decision 37): amount − Applied allocations; set by the business rule on x_ar_allocation |
 
 ### Allocation — `x_ar_allocation`
 
-Applies part or all of a BSU deposit to an invoice, or to an open Collections case (AR-iii, AR-iv, AR-v; D29). Exactly one of invoice or request is set. Always created manually by the AR team from the invoice finder (no auto-matching, D5).
+Applies part or all of a BSU deposit to an invoice, or to an open Collections case (AR-iii, AR-iv, AR-v; D29). One table with two references (BSU decision 37): exactly one of invoice or request is set (business rule or data policy). Remove sets the state to Removed; the record is never deleted. A business rule recalculates the stored totals of the deposit, invoice and Collections case from Applied allocations. Always created manually by the AR team (no auto-matching, D5).
 
 | Column | Label | Type | Notes |
 |---|---|---|---|

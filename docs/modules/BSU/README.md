@@ -43,8 +43,8 @@ the **Bank statements** table, where the AR team reviews it and matches it manua
    then opens the new RITM. Upload completeness (which accounts are still missing a day) is decided later.
 4. **Afterwards** (decision 25): AR lands on the **daily statement** just uploaded, its *BSU deposits* tab (all its
    bank lines) first. AR opens each line and matches it on its record tabs (decision 21).
-5. **Removing a match** (decision 35): each allocation row has *Remove* (confirm first) on the bank line, invoice,
-   Collections case and Deposit ID page; only that allocation goes. *Remove match* on the bank line removes all its
+5. **Removing a match** (decisions 35, 37): each allocation row has *Remove* (confirm first) on the bank line, invoice,
+   Collections case and Deposit ID page; only that allocation goes (its state becomes Removed; the record is kept). *Remove match* on the bank line removes all its
    allocations after *Confirm: remove all matches*. Deposit ID rows are grouped by ID + bank account + payment mode
    (decision 34).
 
@@ -131,7 +131,8 @@ Allocations update each invoice's amount due and payment status (Unpaid / Part p
 |---|---|
 | Lists | *Statement uploads* (`x_ar_bsu`, daily statements) and *Bank lines* (all `x_ar_bank_statement` records; Match column). No custom page. |
 | Suggested matches / Suggested BSU deposits | Workspace related-list tabs fed by a data resource (Script Include ranks candidates; suggestion only), row **declarative action** *Match* that inserts one `x_ar_allocation`. |
-| `x_ar_allocation` | Deposit, invoice **or** request (Collection case; exactly one is set, D29), *Allocation value* (`amount`, unique to the allocation; default on insert: smaller of deposit unmatched and target due), status (accepted); reference qualifiers as above; business rule recalculates the invoice's `amount_due` / `payment_status` and the deposit's match state. Form: *New allocation* with the parent prefilled. |
+| `x_ar_allocation` | **One table, two references (decision 37):** deposit (mandatory), `invoice` **or** `request` (Collection case; a business rule or data policy requires exactly one, D29), *Allocation value* (`amount`, unique to the allocation; default on insert: smaller of deposit unmatched and target due), state **Applied** / **Removed**; reference qualifiers as above. *Remove* sets the state to Removed; the record is never deleted (decision 37). Form: *New allocation* with the parent prefilled. |
+| Totals (decision 37) | **Stored fields, not calculated on display.** A business rule on `x_ar_allocation` (after insert, update or state → Removed) recalculates from **Applied** allocations: bank line `unmatched_amount`, `match_state`; invoice `amount_due`, `payment_status`; Collections case `unmatched_amount` (*Amount still to match*), `match_state` (*Match state*). Lists and reports use these fields. |
 | UI actions | *Match* (row), *New* on the Allocations tabs, *Save* on the allocation, *Remove match* on the deposit. Related lists `RL-INV-ALC`, `RL-DEP-ALC`, `RL-REQ-ALC`. |
 
 ## Bank CSV layouts (mock)

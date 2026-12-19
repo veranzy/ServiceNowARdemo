@@ -194,6 +194,10 @@ export const TABLES = {
       { key: "assignmentGroup", name: "assignment_group", label: "Assignment group", type: "Reference", ref: "groups", help: "Platform sys_user_group. One group for now: Accounts Receivable, set on every new case (record producer script)" },
       { key: "assignedTo", name: "assigned_to", label: "Assigned to", type: "Reference", ref: "users", refFilter: "ar", help: "Reference qualifier: members of the assignment group" },
       { key: "opened", name: "opened_at", label: "Opened", type: "Date", readonly: true }
+    ],
+    calculated: [
+      { name: "unmatched_amount", label: "Amount still to match", type: "Currency", how: "Collections cases only (ar_form = COL). Stored field (BSU decision 37): amount − Applied allocations, set by the business rule on x_ar_allocation; the allocation's reference qualifier offers cases where it is above zero" },
+      { name: "match_state", label: "Match state", type: "Choice", how: "Collections cases only. Stored field (BSU decision 37): Unmatched / Part matched / Matched, set with unmatched_amount. Never changes the case state (BSU decision 11)" }
     ]
   },
   invoices: {
@@ -214,8 +218,8 @@ export const TABLES = {
       { key: "due", name: "due_date", label: "Due date", type: "Date", help: "Defaults to invoice date + contract payment terms" }
     ],
     calculated: [
-      { name: "amount_due", label: "Amount due", type: "Currency", how: "amount − accepted allocations (business rule on allocation insert/update)" },
-      { name: "payment_status", label: "Payment status", type: "Choice", how: "Unpaid / Part paid / Paid, set with amount_due" }
+      { name: "amount_due", label: "Amount due", type: "Currency", how: "Stored field (BSU decision 37): amount − Applied allocations, recalculated by the business rule on x_ar_allocation (insert, update, state → Removed)" },
+      { name: "payment_status", label: "Payment status", type: "Choice", how: "Stored field: Unpaid / Part paid / Paid, set with amount_due (BSU decision 37)" }
     ]
   },
   deposits: {
@@ -234,8 +238,8 @@ export const TABLES = {
       { key: "paymentModeId", name: "payment_mode", label: "Payment mode", type: "Reference", ref: "paymentModes", readonly: true, help: "Payment mode equal to the statement line's transaction code (BSU decision 19); empty when none matched (fallback Deposit ID)" }
     ],
     calculated: [
-      { name: "match_state", label: "Match state", type: "Choice", how: "Unmatched / Part matched / Matched, from accepted allocations" },
-      { name: "unmatched_amount", label: "Unmatched amount", type: "Currency", how: "amount − accepted allocations" }
+      { name: "match_state", label: "Match state", type: "Choice", how: "Stored field (BSU decision 37): Unmatched / Part matched / Matched, from Applied allocations; set by the business rule on x_ar_allocation" },
+      { name: "unmatched_amount", label: "Unmatched amount", type: "Currency", how: "Stored field (BSU decision 37): amount − Applied allocations; set by the business rule on x_ar_allocation" }
     ]
   },
   uploads: {
@@ -286,7 +290,7 @@ export const TABLES = {
   },
   allocations: {
     table: `${SCOPE}_allocation`, label: "Allocation", plural: "Allocations", display: "number",
-    note: "Applies part or all of a BSU deposit to an invoice, or to an open Collections case (AR-iii, AR-iv, AR-v; D29). Exactly one of invoice or request is set. Always created manually by the AR team from the invoice finder (no auto-matching, D5).",
+    note: "Applies part or all of a BSU deposit to an invoice, or to an open Collections case (AR-iii, AR-iv, AR-v; D29). One table with two references (BSU decision 37): exactly one of invoice or request is set (business rule or data policy). Remove sets the state to Removed; the record is never deleted. A business rule recalculates the stored totals of the deposit, invoice and Collections case from Applied allocations. Always created manually by the AR team (no auto-matching, D5).",
     fields: [
       { key: "depositId", name: "deposit", label: "BSU deposit", type: "Reference", ref: "deposits", mandatory: true, qual: "BSU deposits with an unmatched amount" },
       { key: "invoiceId", name: "invoice", label: "Invoice", type: "Reference", ref: "invoices", qual: "issued invoices with amount due > 0" },

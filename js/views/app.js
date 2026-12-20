@@ -21,7 +21,7 @@ export function toast(text) {
 // D33: the demo bar's Diagram link opens the end-to-end Excalidraw canvas (diagram.html) at the part that matches
 // the screen shown: a table's box in the data model, the BSU step, or the core flow. Demo tooling, not product.
 const DIAGRAM_BOX = { requests: "m-request", invoices: "m-invoice", deposits: "m-deposit", uploads: "m-ritm", bankAccounts: "m-bank",
-  schedules: "m-schedule", contacts: "m-contacts", documents: "m-contacts", customers: "m-customer", contracts: "m-contract" };
+  schedules: "m-schedule", contacts: "m-contacts", documents: "m-documents", customers: "m-customer", contracts: "m-contract", paymentModes: "m-paymode" };
 function diagramHash() {
   if (S.ui.persona === "project") return "#core-flow";
   const w = S.ui.ws, tab = w.active !== "main" ? w.tabs.find(t => t.key === w.active) : null;

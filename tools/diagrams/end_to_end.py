@@ -7,7 +7,7 @@ import json, os, sys
 OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
 DEMO = "./#"   # relative demo links: diagram.html sits next to index.html
-C = [130, 380, 630, 880, 1130, 1380]   # column x
+C = [310, 560, 810, 1060, 1310, 1560]   # core flow column x (canvas 1960 wide)
 W = 200
 
 BLUE, GREEN, ORANGE, PURPLE, YELLOW, TEAL, RED = "#a5d8ff", "#b2f2bb", "#ffd8a8", "#d0bfff", "#fff3bf", "#c3fae8", "#ffc9c9"
@@ -28,7 +28,7 @@ def zone(id, x, y, w, h, fill, stroke, title):
     add({"type": "text", "id": id + "-t", "x": x + 16, "y": y + 8, "text": title, "fontSize": 22, "strokeColor": "#1e1e1e"})
 
 def lane(id, y, h, title):
-    add({"type": "rectangle", "id": id, "x": 10, "y": y, "width": 1580, "height": h, "backgroundColor": "transparent",
+    add({"type": "rectangle", "id": id, "x": 10, "y": y, "width": 1940, "height": h, "backgroundColor": "transparent",
          "strokeColor": "#adb5bd", "strokeWidth": 1, "strokeStyle": "dashed", "roundness": {"type": 3}})
     add({"type": "text", "id": id + "-t", "x": 20, "y": y + 12, "text": title, "fontSize": 16, "strokeColor": "#495057"})
 
@@ -53,13 +53,13 @@ def arrow(id, a, sa, b, sb, label=None, dashed=False, color="#1e1e1e"):
     add(e)
 
 # ---------- title ----------
-cam(380, -20, 800, 600)
-add({"type": "text", "id": "title", "x": 470, "y": 0, "text": "Receivables Desk: end to end", "fontSize": 30, "strokeColor": "#1e1e1e"})
-add({"type": "text", "id": "subtitle", "x": 440, "y": 42, "text": "Core flow (top) and data model (bottom). Click a box to open it in the demo.", "fontSize": 16, "strokeColor": "#757575"})
+cam(530, -20, 800, 600)
+add({"type": "text", "id": "title", "x": 790, "y": 0, "text": "Receivables Desk: end to end", "fontSize": 30, "strokeColor": "#1e1e1e"})
+add({"type": "text", "id": "subtitle", "x": 670, "y": 42, "text": "Core flow (top) and data model (bottom). Click a box to open it in the demo.", "fontSize": 16, "strokeColor": "#757575"})
 
 # ---------- core flow ----------
-zone("zone-flow", 0, 80, 1600, 560, "#dbe4ff", "#4a9eed", "Core flow")
-cam(-20, 60, 800, 600)
+zone("zone-flow", 0, 80, 1960, 560, "#dbe4ff", "#4a9eed", "Core flow")
+cam(130, 60, 800, 600)
 lane("lane-portal", 120, 110, "Portal\nproject team")
 lane("lane-ws", 240, 250, "Workspace\nAR team")
 lane("lane-bsu", 500, 125, "Bank\nstatements")
@@ -74,7 +74,7 @@ arrow("a-w2-w3", "w2", "r", "w3", "l")
 box("w4", 3, 260, "Assign to me +\nState dropdown", PURPLE, "/ws/list/requests/open")
 arrow("a-w3-w4", "w3", "r", "w4", "l")
 
-cam(760, 60, 800, 600)
+cam(910, 60, 800, 600)
 box("w5", 4, 260, "Generate invoice\n(draft, CCI 23)", GREEN, "/ws/list/invoices/all")
 arrow("a-w4-w5", "w4", "r", "w5", "l")
 box("w6", 5, 260, "Approval date\n-> Issue invoice", GREEN, "/ws/list/invoices/all")
@@ -87,7 +87,7 @@ box("w8", 4, 390, "Daily job drafts next\nperiod (5 working days)", ORANGE, "/ws
 arrow("a-w7-w8", "w7", "r", "w8", "l")
 arrow("a-w8-w6", "w8", "tr", "w6", "bl", "issue")
 
-cam(-20, 280, 1200, 900)
+cam(130, 280, 1200, 900)
 box("b1", 0, 520, "Upload CSV per bank\naccount (RITM, D32)", TEAL, "/ws/bsu")
 box("b2", 2, 520, "BSU deposits\n(Deposit ID)", TEAL, "/ws/list/deposits/all")
 arrow("a-b1-b2", "b1", "r", "b2", "l", "each morning")
@@ -97,39 +97,117 @@ box("b4", 5, 520, "Collections case\n(AR-iii / iv / v, D29)", PURPLE, "/ws/list/
 arrow("a-b3-b4", "b3", "r", "b4", "l")
 arrow("a-b3-w6", "b3", "tr", "w6", "br", "issued invoice")
 
-# ---------- data model ----------
-zone("zone-model", 0, 670, 1600, 490, "#d3f9d8", "#22c55e", "Data model (custom tables in x_ar scope)")
-cam(-20, 640, 800, 600)
-RA, RB, RC = 730, 880, 1040
-box("m-company", 0, RA, "core_company\n(platform, D26)", YELLOW)
-box("m-customer", 1, RA, "x_ar_customer\nCustomer", TEAL, "/ws/list/customers/all")
-arrow("a-m1", "m-company", "r", "m-customer", "l")
-box("m-contract", 2, RA, "x_ar_contract\nContract (CTR…)", TEAL, "/ws/list/contracts/all")
-arrow("a-m2", "m-customer", "r", "m-contract", "l", "1..n")
-box("m-contacts", 1, RB, "Billing contacts +\ncustomer documents", TEAL, "/ws/list/contacts/all")
-arrow("a-m3", "m-customer", "b", "m-contacts", "t")
-box("m-lines", 2, RB, "x_ar_request_line\nBilling lines (RQL…)", TEAL)
-arrow("a-m4", "m-lines", "t", "m-contract", "b", "contract")
-box("m-request", 3, RB, "x_ar_request\nAR request (ARQ…)", PURPLE, "/ws/list/requests/open")
-arrow("a-m5", "m-request", "l", "m-lines", "r", "1..n")
+# ---------- data model: schema style (docs/diagrams/README.md → Data models) ----------
+# Columns and types from js/schema.js. Card = header (table name) over a body of field lines in monospace.
+# Arrows run from the referencing table to the referenced one (N : 1), on elbow routes that don't cross.
+RAW = set()            # ids styled here, skipped by apply_theme
+KIND = {"master": ("#dff3f6", "#00718f"), "case": ("#e1eaf0", "#102c40"), "invoice": ("#dff1e7", "#1d7a4f"),
+        "schedule": ("#fbefd6", "#9a6200"), "rule": ("#f8e1de", "#b03a2e"), "platform": ("#eef0f2", "#5f6670")}
+MC, CW, HH, LH, PAD = [30, 520, 1010, 1500], 430, 36, 20, 8     # card columns, width, header height, line height, body padding
+cards = {}
 
-cam(760, 640, 800, 600)
-box("m-schedule", 3, RA, "x_ar_billing_schedule\nrecurring (SCH…)", ORANGE, "/ws/list/schedules/all")
-arrow("a-m6", "m-contract", "r", "m-schedule", "l")
-box("m-invoice", 4, RA, "x_ar_invoice\nInvoice (INV…)", GREEN, "/ws/list/invoices/all")
-arrow("a-m7", "m-schedule", "r", "m-invoice", "l")
-arrow("a-m8", "m-request", "tr", "m-invoice", "bl", "Generate invoice")
-box("m-alloc", 5, RA, "x_ar_allocation\napplies a deposit", RED)
-arrow("a-m9", "m-alloc", "l", "m-invoice", "r")
-box("m-deposit", 5, RB, "x_ar_bank_statement\nBSU deposit (DEP…)", TEAL, "/ws/list/deposits/all")
-arrow("a-m10", "m-deposit", "t", "m-alloc", "b")
-arrow("a-m11", "m-alloc", "bl", "m-request", "r", "or Collections case", dashed=True)
-box("m-ritm", 4, RC, "sc_req_item\nBSU upload (D32)", YELLOW, "/ws/list/uploads/all")
-arrow("a-m12", "m-ritm", "tr", "m-deposit", "bl", "spins off")
-box("m-bank", 3, RC, "x_ar_bank_account\nBank account", TEAL, "/ws/list/bankAccounts/all")
-arrow("a-m13", "m-bank", "r", "m-ritm", "l")
+def fields_text(fields):
+    w = max([len(n) for k, n, t in fields if k == ""] + [0])
+    out = []
+    for k, n, t in fields:
+        if k == "PK": out.append("PK " + n)
+        elif k == "FK":
+            opt, tgt = t.endswith("(opt)"), t.replace("(opt)", "").strip()
+            out.append("FK " + n + ("" if tgt.startswith("(") else " -> " + tgt) + (" (opt)" if opt else ""))
+        else: out.append("   " + n.ljust(w) + "  " + t)
+    return "\n".join(out)
 
-cam(-20, -30, 1600, 1200)
+def card(id, col, y, name, kind, fields, link=None):
+    """fields: ("PK","sys_id",""), ("FK", column, "<target table>[ (opt)]" or "(arrow)[ (opt)]"), ("", column, Type)"""
+    fill, stroke = KIND[kind]; x = MC[col]; bh = PAD * 2 + LH * len(fields)
+    hdr = {"type": "rectangle", "id": id, "x": x, "y": y, "width": CW, "height": HH, "backgroundColor": fill, "fillStyle": "solid",
+           "strokeColor": stroke, "strokeWidth": 1.5, "roughness": 0, "roundness": None,
+           "label": {"text": name, "fontSize": 16, "fontFamily": 2, "strokeColor": "#1b1e23"}}
+    if link: hdr["link"] = DEMO + link
+    body = {"type": "rectangle", "id": id + "-body", "x": x, "y": y + HH, "width": CW, "height": bh, "backgroundColor": "#ffffff",
+            "fillStyle": "solid", "strokeColor": stroke, "strokeWidth": 1.5, "roughness": 0, "roundness": None}
+    txt = {"type": "text", "id": id + "-fields", "x": x + 12, "y": y + HH + PAD, "text": fields_text(fields), "fontSize": 16,
+           "fontFamily": 3, "strokeColor": "#1b1e23", "roughness": 0, "lineHeight": LH / 16}
+    for e in (body, hdr, txt): RAW.add(e["id"]); add(e)
+    cards[id] = {"x": x, "y": y, "h": HH + bh, "f": [n for k, n, t in fields]}
+
+def fk_y(id, column):
+    c = cards[id]; return c["y"] + HH + PAD + LH * c["f"].index(column) + LH / 2
+
+def rel(id, pts, label="N : 1", dashed=False):
+    x0, y0 = pts[0]
+    e = {"type": "arrow", "id": id, "x": x0, "y": y0, "width": max(abs(p[0] - x0) for p in pts), "height": max(abs(p[1] - y0) for p in pts),
+         "points": [[px - x0, py - y0] for px, py in pts], "strokeColor": GREY, "strokeWidth": 1.5, "roughness": 0, "roundness": None,
+         "endArrowhead": "triangle", "startArrowhead": None, "label": {"text": label, "fontSize": 14, "fontFamily": 2, "strokeColor": GREY}}
+    if dashed: e["strokeStyle"] = "dashed"
+    RAW.add(id); add(e)
+
+A, B, Cc, D = MC; R = lambda col: MC[col] + CW          # right edge of a column
+MID = lambda col: MC[col] - 30                          # vertical lane in the gap left of a column
+GREY = "#5f6670"
+zone("zone-model", 0, 670, 1960, 1060, "#d3f9d8", "#22c55e", "Data model (schema; custom tables in the x_ar scope)")
+cam(-20, 640, 1200, 900)
+R1 = 730
+card("m-company", 0, R1, "core_company (platform)", "platform", [("PK", "sys_id", ""), ("", "name", "String")])
+card("m-customer", 1, R1, "x_ar_customer", "master", [("PK", "sys_id", ""), ("FK", "company", "(arrow)"), ("", "uen", "String"), ("", "active", "True/False")], "/ws/list/customers/all")
+card("m-contacts", 2, R1, "x_ar_billing_contact", "master", [("PK", "sys_id", ""), ("", "contact_name", "String"), ("", "department", "Choice"),
+     ("FK", "customer", "(arrow)"), ("FK", "source_request", "x_ar_request (opt)")], "/ws/list/contacts/all")
+card("m-documents", 3, R1, "x_ar_customer_document", "master", [("PK", "sys_id", ""), ("", "number", "String"), ("FK", "customer", "(arrow) (opt)"),
+     ("FK", "contract", "x_ar_contract (opt)"), ("FK", "source_request", "x_ar_request (opt)")], "/ws/list/documents/all")
+R2 = R1 + max(cards[k]["h"] for k in ("m-company", "m-customer", "m-contacts", "m-documents")) + 90
+card("m-schedule", 0, R2, "x_ar_billing_schedule", "schedule", [("PK", "sys_id", ""), ("", "number", "String"), ("FK", "contract", "(arrow)"),
+     ("FK", "customer", "x_ar_customer (opt)"), ("FK", "source_request", "x_ar_request (opt)")], "/ws/list/schedules/all")
+card("m-contract", 1, R2, "x_ar_contract", "master", [("PK", "sys_id", ""), ("", "contract_id", "String"), ("", "contract_category", "Choice"),
+     ("FK", "customer", "(arrow)"), ("FK", "giro_case", "x_ar_request (opt)")], "/ws/list/contracts/all")
+card("m-request", 2, R2, "x_ar_request (AR case)", "case", [("PK", "sys_id", ""), ("", "number", "String"), ("", "ar_form", "Choice"), ("", "state", "Choice"),
+     ("FK", "contract", "(arrow) (opt)"), ("FK", "customer", "x_ar_customer (opt)"), ("FK", "link_customer", "x_ar_customer (opt)"),
+     ("FK", "link_contract", "x_ar_contract (opt)")], "/ws/list/requests/open")
+card("m-lines", 3, R2, "x_ar_request_line (billing line)", "case", [("PK", "sys_id", ""), ("", "number", "String"), ("", "item_number", "Integer"),
+     ("", "total_amount", "Currency"), ("FK", "ar_request", "(arrow) (opt)"), ("FK", "contract", "x_ar_contract (opt)")])
+R3 = R2 + max(cards[k]["h"] for k in ("m-schedule", "m-contract", "m-request", "m-lines")) + 90
+card("m-invoice", 0, R3, "x_ar_invoice", "invoice", [("PK", "sys_id", ""), ("", "number", "String"), ("", "state", "Choice"),
+     ("FK", "billing_schedule", "(arrow) (opt)"), ("FK", "ar_request", "(arrow) (opt)"), ("FK", "contract", "x_ar_contract (opt)"),
+     ("FK", "customer", "x_ar_customer")], "/ws/list/invoices/all")
+card("m-alloc", 1, R3, "x_ar_allocation", "rule", [("PK", "sys_id", ""), ("FK", "invoice", "(arrow) (opt)"), ("FK", "deposit", "(arrow)"),
+     ("FK", "request", "(arrow) (opt)"), ("", "amount", "Currency"), ("", "state", "Choice")])
+card("m-deposit", 2, R3, "x_ar_bank_statement (BSU deposit)", "master", [("PK", "sys_id", ""), ("", "deposit_id", "String"), ("", "amount", "Currency"),
+     ("", "value_date", "Date"), ("FK", "bsu", "(arrow) (opt)"), ("FK", "payment_mode", "(arrow) (opt)"), ("FK", "bank_account", "x_ar_bank_account (opt)")],
+     "/ws/list/deposits/all")
+card("m-paymode", 3, R3, "x_ar_payment_mode", "master", [("PK", "sys_id", ""), ("", "name", "String"), ("FK", "bank_account", "(arrow)")], "/ws/list/paymentModes/all")
+R4 = R3 + max(cards[k]["h"] for k in ("m-invoice", "m-alloc", "m-deposit", "m-paymode")) + 90
+card("m-ritm", 2, R4, "sc_req_item (BSU upload, D32)", "platform", [("PK", "sys_id", ""), ("", "number", "String"), ("", "statement_date", "Date"),
+     ("FK", "bank_account", "(arrow) (opt)")], "/ws/list/uploads/all")
+card("m-bank", 3, R4, "x_ar_bank_account", "master", [("PK", "sys_id", ""), ("", "bank", "Choice"), ("", "account_number", "String")], "/ws/list/bankAccounts/all")
+
+H = lambda id: cards[id]["y"] + HH / 2                  # header middle
+BOT = lambda id: cards[id]["y"] + cards[id]["h"]
+# row 1
+rel("r-customer-company", [(B, fk_y("m-customer", "company")), (MID(1), fk_y("m-customer", "company")), (MID(1), H("m-company")), (R(0), H("m-company"))])
+rel("r-contact-customer", [(Cc, fk_y("m-contacts", "customer")), (MID(2), fk_y("m-contacts", "customer")), (MID(2), H("m-customer") - 6), (R(1), H("m-customer") - 6)])
+rel("r-document-customer", [(D + 60, R1), (D + 60, R1 - 26), (B + 330, R1 - 26), (B + 330, R1)])
+# row 2
+rel("r-contract-customer", [(B + 215, R2), (B + 215, BOT("m-customer"))])
+rel("r-schedule-contract", [(R(0), fk_y("m-schedule", "contract")), (MID(1), fk_y("m-schedule", "contract")), (MID(1), H("m-contract")), (B, H("m-contract"))])
+rel("r-request-contract", [(Cc, fk_y("m-request", "contract")), (MID(2), fk_y("m-request", "contract")), (MID(2), H("m-contract")), (R(1), H("m-contract"))])
+rel("r-line-request", [(D, fk_y("m-lines", "ar_request")), (MID(3), fk_y("m-lines", "ar_request")), (MID(3), H("m-request")), (R(2), H("m-request"))])
+# row 3
+rel("r-invoice-schedule", [(A + 215, R3), (A + 215, BOT("m-schedule"))])
+rel("r-invoice-request", [(A + 370, R3), (A + 370, R3 - 50), (Cc + 120, R3 - 50), (Cc + 120, BOT("m-request"))])
+rel("r-alloc-request", [(B + 370, R3), (B + 370, R3 - 24), (Cc + 280, R3 - 24), (Cc + 280, BOT("m-request"))], "N : 1 (Collections, D29)")
+rel("r-alloc-invoice", [(B, fk_y("m-alloc", "invoice")), (MID(1), fk_y("m-alloc", "invoice")), (MID(1), H("m-invoice")), (R(0), H("m-invoice"))])
+rel("r-alloc-deposit", [(R(1), fk_y("m-alloc", "deposit")), (MID(2), fk_y("m-alloc", "deposit")), (MID(2), H("m-deposit")), (Cc, H("m-deposit"))])
+rel("r-deposit-paymode", [(R(2), fk_y("m-deposit", "payment_mode")), (MID(3), fk_y("m-deposit", "payment_mode")), (MID(3), H("m-paymode")), (D, H("m-paymode"))])
+# row 4
+rel("r-deposit-ritm", [(Cc + 215, BOT("m-deposit")), (Cc + 215, R4)])
+rel("r-paymode-bank", [(D + 215, BOT("m-paymode")), (D + 215, R4)])
+rel("r-ritm-bank", [(R(2), fk_y("m-ritm", "bank_account")), (MID(3), fk_y("m-ritm", "bank_account")), (MID(3), H("m-bank")), (D, H("m-bank"))])
+note = ("Arrows run from the table holding the reference (FK)\nto the table it points to: N records to 1.\n"
+        "An FK line that names its table has no arrow.\n(opt) = the reference may be empty.\n"
+        "References to users and groups are not shown.")
+add({"type": "text", "id": "m-note", "x": A, "y": R4, "text": note, "fontSize": 16, "fontFamily": 2, "strokeColor": GREY, "roughness": 0})
+RAW.add("m-note")
+cam(-20, 640, 1600, 1200)
+
 
 # ---------- style (applied after layout) ----------
 THEME = "corporate"   # owner, 2026-12-20; palette and settings: docs/diagrams/README.md
@@ -139,7 +217,7 @@ PALETTES = {   # role fill constant -> (fill, stroke), from the demo's own colou
                   ORANGE: ("#fbefd6", "#9a6200"), TEAL: ("#dff3f6", "#00718f"), RED: ("#f8e1de", "#b03a2e")},
 }
 def apply_theme(e):
-    if e.get("type") == "cameraUpdate": return
+    if e.get("type") == "cameraUpdate" or e.get("id") in RAW: return
     e["roughness"] = 0
     if "fontSize" in e or e["type"] == "text": e["fontFamily"] = 2
     if "label" in e: e["label"]["fontFamily"] = 2

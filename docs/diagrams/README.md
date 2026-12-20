@@ -64,7 +64,8 @@ The canvas is generated, so layout and style stay consistent. Change the source,
 Steps:
 
 1. Edit `tools/diagrams/end_to_end.py`. **Box ids are stable** (they are shared links and used by `DIAGRAM_BOX`):
-   `p…` portal steps, `w…` workspace steps, `b…` bank statement steps, `m-<table>` data model tables. Add new ids;
+   `p…` portal steps, `w…` workspace steps, `b…` bank statement steps, `m-<table>` data model tables (the card's
+   header; its body is `m-<table>-body`, its field lines `m-<table>-fields`; relationships `r-<child>-<parent>`). Add new ids;
    don't rename or reuse old ones. A box that opens a demo screen gets a link such as `"/ws/list/invoices/all"`.
 2. Fetch the Excalidraw packages once per session:
    ```
@@ -100,3 +101,7 @@ Draw every data model (canvas and chat) so it reads like a database schema, not 
 | Proposed or open | A table or relationship still open is dashed (`strokeStyle: "dashed"`) |
 | Notes | Rules that don't fit a table (e.g. how undo works) go in one grey free-text note (`#5f6670`) under the diagram; no legend |
 
+In the canvas, the data model follows this style through `card()` and `rel()` in `tools/diagrams/end_to_end.py`: list a card's
+fields there with the types from `js/schema.js` (`("FK", column, "(arrow)")` when a `rel()` draws the reference, else the
+target table; add ` (opt)` when the reference is not mandatory). Cards sit on a 4-column grid; routes run through the
+gaps between cards and must not cross.

@@ -2,9 +2,10 @@
 Usage: python3 tools/diagrams/end_to_end.py <out dir>
 Writes skeleton.json (convert with tools/diagrams/convert.cjs) and view.json (the same canvas with camera moves,
 ready for the Excalidraw connector create_view in chat). How to draw: docs/diagrams/README.md."""
-import json, sys
+import json, os, sys
 
 OUT = sys.argv[1]
+os.makedirs(OUT, exist_ok=True)
 DEMO = "./#"   # relative demo links: diagram.html sits next to index.html
 C = [130, 380, 630, 880, 1130, 1380]   # column x
 W = 200

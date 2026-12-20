@@ -46,7 +46,8 @@ Keep one kind per colour. A box that opens a demo screen gets a `link` (`./#/ws/
    text spills out. Put a label on an arrow only when the arrow is long enough for it.
 6. To change a diagram already drawn in the chat, start a new `create_view` with `{"type": "restoreCheckpoint", "id": …}`
    and add or `delete` elements.
-7. To show the end-to-end canvas in a chat, run the generator (below) and pass its `view.json` to `create_view`.
+7. For a **data model**, draw tables in the schema style (section *Data models: schema style* below), not as plain boxes.
+8. To show the end-to-end canvas in a chat, run the generator (below) and pass its `view.json` to `create_view`.
 
 ## Update the end-to-end canvas
 

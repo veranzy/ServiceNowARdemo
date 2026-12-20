@@ -84,3 +84,18 @@ Steps:
 
 The owner may also edit the canvas by hand in `diagram.html` (**Edit**, **Download .excalidraw**). Then port the change
 into `end_to_end.py` too, or the next generated version will undo it.
+
+## Data models: schema style (owner, 2026-12-20)
+
+Draw every data model (canvas and chat) so it reads like a database schema, not as boxes with prose.
+
+| Setting | Value |
+|---|---|
+| Table | Two stacked rectangles, square corners (no `roundness`), stroke 1.5, `roughness: 0` |
+| Header | Height 36, the kind's soft tint fill and stroke (colour table above); text = the table name (`x_ar_…`), plus a short role in brackets when it helps (`(NEW)`, `(AR4 row)`); `fontFamily: 2`, size 16 |
+| Body | White fill (`#ffffff`), the kind's stroke; one field per line in monospace (`fontFamily: 3`), size 16, text `#1b1e23`, left-aligned 12 px inside the box, about 20 px per line |
+| Field line | `PK sys_id` first; references as `FK <column> -> <table>` (the target may be left out when an arrow shows it); other columns as `   <column>  <Type>` (three spaces where PK / FK would be); a proposed new column on an existing table starts with `+`; optional references end with `(opt)`. List the columns that matter for the diagram, not every column |
+| Relationship | Grey arrow (`#5f6670`, stroke 1.5, triangle head) from the referencing table (at the FK line where possible) to the referenced table's header; label `N : 1` (size 14) where it adds meaning. Use elbow routes (horizontal and vertical segments) and avoid crossing lines |
+| Proposed or open | A table or relationship still open is dashed (`strokeStyle: "dashed"`) |
+| Notes | Rules that don't fit a table (e.g. how undo works) go in one grey free-text note (`#5f6670`) under the diagram; no legend |
+

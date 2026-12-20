@@ -1,7 +1,7 @@
 // Record lifecycle: AR request cases, invoices, journal entries, numbering, generic save.
 // Each function mirrors a ServiceNow UI action or business rule (named in the comments).
 import { companyById, ctrById, custById, invoiceUse, withCompany } from "./ledger.js";
-import { CONTRACT_CATEGORIES, DOC_TYPES, FREQUENCIES, GIRO_PURPOSES, GIRO_TYPES, GST_RATE, TABLES, clearHidden, NO_CUSTOMER_BILLING } from "./schema.js";
+import { CONTRACT_CATEGORIES, DOC_TYPES, FREQUENCIES, GIRO_PURPOSES, GIRO_TYPES, GST_RATE, TABLES, clearHidden, NO_CUSTOMER_BILLING, IMPREST_ACTIONS } from "./schema.js";
 import { allocate } from "./matching.js";
 import { S } from "./state.js";
 import { addDays, cents, isoToday, today, uid } from "./util.js";
@@ -130,6 +130,16 @@ export function validateAR10(d) {
 const normName = x => String(x || "").trim().replace(/\s+/g, " ").toLowerCase();
 export const inExcel = p => S.ar10Tasks.some(t => t.requestId === p.requestId && normName(t.payee) === normName(p.payee) && t.amount === p.amount);
 export const onForm = t => S.ar10Payees.some(p => p.requestId === t.requestId && normName(p.payee) === normName(t.payee) && p.amount === t.amount);
+/** Imprest account form (AR-xiii module, D34; AR-xiii decision 4): every section 2 field mandatory. */
+export function validateIMP(d) {
+  const e = {}; generalInfoErrors(d, e);
+  if (!d.impDate) e.impDate = "Enter the date of request.";
+  if (!d.impAction) e.impAction = "Choose Recoup or Reconcile.";
+  if (!d.impAccount) e.impAccount = "Choose the imprest account.";
+  if (!String(d.impSubject || "").trim()) e.impSubject = "Enter the subject.";
+  if (!String(d.impDesc || "").trim()) e.impDesc = "Enter the description.";
+  return e;
+}
 export function validateCOL(d) {
   const e = {}; generalInfoErrors(d, e);
   if (!d.colType) e.colType = "Choose the collection type.";
@@ -229,6 +239,7 @@ export const giroTarget = d => d.contractOption === "existing" ? (d.contractId ?
 export function validateARi(d) {
   if (d.form === "AR-ix") return validateARix(d);
   if (d.form === "COL") return validateCOL(d);
+  if (d.form === "IMP") return validateIMP(d);
   if (d.form === "AR-ii") return validateAR2(d);
   if (d.form === "AR-x") return validateAR10(d);
   const e = {}, need = (k, msg) => { const v = d[k]; if (v === undefined || v === null || v === "" || v === false) e[k] = msg; };
@@ -322,6 +333,7 @@ export const reqLines = r => S.lines.filter(l => l.requestId === r.id);
 export function linesLabel(r) {
   if (r.form === "AR-ix") return giroLabel(r);
   if (r.form === "COL") return `Collections · ${r.colType || "type not set"}`;
+  if (r.form === "IMP") return `Imprest · ${IMPREST_ACTIONS.find(c => c[0] === r.impAction)?.[1] || "action not set"}`;
   if (r.form === "AR-ii") { const n = S.refundTasks.filter(x => x.requestId === r.id).length; return `Refund · ${n} AR2 task${n === 1 ? "" : "s"}`; }
   if (r.form === "AR-x") { const n = S.ar10Tasks.filter(x => x.requestId === r.id).length; return `AR10 · ${n} AR10 task${n === 1 ? "" : "s"}`; }
   return caseRecurring(r) ? "1 recurring" : "1 one-off";   // CCI decision 23: one-off / recurring is the case's (contract type), not a line's
@@ -473,6 +485,13 @@ export function createRequest(vals, o = {}) {
     req.title = `AR10 refund – ${ar10Payees.length} payee${ar10Payees.length === 1 ? "" : "s"}`;
     S.requests.push(req);
     journal(req, "system", `Submitted from AR-x on the portal. ${xlRows.length ? `${xlFile || "Excel"} processed: ${xlRows.length} AR10 task${xlRows.length === 1 ? "" : "s"} created.` : "No Excel template attached: no AR10 tasks created."}`, req.requestedBy);
+    return req;
+  }
+  if (req.form === "IMP") {                           // Imprest account (D34): no lines or tasks; the Subject is the case's short description
+    req.amount = 0;
+    req.title = req.impSubject || "Imprest account";
+    S.requests.push(req);
+    journal(req, "system", `Submitted from the Imprest account form (${IMPREST_ACTIONS.find(c => c[0] === req.impAction)?.[1] || ""}) on the portal.`, req.requestedBy);
     return req;
   }
   if (req.form === "COL") {                           // Collections (D30): no billing lines; rows copied to their tables (#9)

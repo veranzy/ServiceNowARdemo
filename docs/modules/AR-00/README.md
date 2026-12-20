@@ -53,7 +53,7 @@ master data says. This creates some scenarios the build must handle:
 ## Screens and flow
 
 **Portal**
-1. *AR forms* catalogue (`PT-14`): 16 tiles. Active forms: AR-i (`PT-15`), AR-iii, AR-iv and AR-v (all three open the Collections form, D30), AR-ix. The rest show
+1. *AR forms* catalogue (`PT-14`): 16 tiles. Active forms: AR-i (`PT-15`), AR-iii, AR-iv and AR-v (all three open the Collections form, D30), AR-ix, AR-xiii and AR-xiv (one tile, the Imprest account form, D34). The rest show
    "To be defined" (`PT-16`).
 2. Every form starts with **General information** (`PT-30`, D19): requester name (default: current user),
    email (SSO, read-only), requesting department (tooltip: change only when requesting for another

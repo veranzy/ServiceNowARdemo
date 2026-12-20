@@ -26,6 +26,7 @@ shipped. Requirement questions still open for the client live in each module's
 
 ## Done
 
+- 2026-12-20 **AR-xiii**: Imprest account portal form for AR-xiii (Recoup) and AR-xiv (Reconcile), one tile (D34); All Imprest account list and form view
 - 2026-12-20 **DOCS**: end-to-end canvas restyled clean corporate; style guide `docs/diagrams/README.md`, also used for chat diagrams (D33 amended).
 - 2026-12-20 **DOCS**: end-to-end Excalidraw canvas (core flow + data model), viewer `diagram.html` with shareable links per part, **Diagram** link in the demo bar (D33).
 - 2026-11-18 **UIX**: list menu has no Recurring billing group and the landing page no *Billing periods due* card; schedules live under contracts, AR monitors invoice lists (decision 17). Common case page for every form (decision 16).

@@ -31,15 +31,24 @@ export const DEPT_SUB_BUS = DEPARTMENTS.flatMap(d => SUB_BU_NAMES[d].map((n, i) 
 /** Collections (D28, D30): AR-iii, AR-iv and AR-v are one form. Its tiles open the same form with the type preselected;
  *  the case records ar_form = COL and the chosen type in collection_type. Names and descriptions: placeholders until the owner gives them. */
 export const COLLECTION_TILES = ["AR-iii", "AR-iv", "AR-v"];
+/** Imprest account form (AR-xiii module, D34): one form for AR-xiii and AR-xiv. The first question picks Recoup (AR-xiii) or
+ *  Reconcile (AR-xiv); the case records ar_form = IMP and the choice in imprest_action. Form name and tile text: placeholders. */
+export const IMPREST_TILES = ["AR-xiii", "AR-xiv"];
+export const IMPREST_FORM = "IMP";
+export const IMPREST_NAME = "Imprest account";
+export const IMPREST_ACTIONS = [["recoup", "Recoup"], ["reconcile", "Reconcile"]];
+/** Imprest account dropdown (AR-xiii open question 2: the team confirms how the list is managed). Placeholders A / B / C. */
+export const IMPREST_ACCOUNTS = [["A", "Imprest account A"], ["B", "Imprest account B"], ["C", "Imprest account C"]];
 export const COLLECTIONS_FORM = "COL";
 export const AR_FORMS = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi"].map((r, n) => ({
-  code: `AR-${r}`, name: n === 0 ? "New AR request" : n === 1 ? "Refund request" : n === 9 ? "Refund (payment / journal)" : n === 8 ? "GIRO authorisation" : n >= 2 && n <= 4 ? "Submission of Supporting Documents – Collections" : "To be defined",
+  code: `AR-${r}`, name: n === 12 || n === 13 ? IMPREST_NAME : n === 0 ? "New AR request" : n === 1 ? "Refund request" : n === 9 ? "Refund (payment / journal)" : n === 8 ? "GIRO authorisation" : n >= 2 && n <= 4 ? "Submission of Supporting Documents – Collections" : "To be defined",
   desc: n === 0 ? "Bill a customer: one-off and recurring lines, new or existing customer. Customer documents are given once."
     : n === 1 ? "Request refunds with the Excel template. Each Excel row becomes an AR2 task."
     : n === 9 ? "Refund by payment to a beneficiary / vendor, or by journal (forfeiture to state, reclassification), with the AR10 Excel template."
     : n === 8 ? "Add or remove GIRO (direct debit) on a contract: rental, carpark or other charges."
-    : n >= 2 && n <= 4 ? "Money collected without an invoice. One form for AR-iii, AR-iv and AR-v." : "Form not yet specified.",
-  active: n === 0 || n === 1 || n === 8 || n === 9 || (n >= 2 && n <= 4)
+    : n >= 2 && n <= 4 ? "Money collected without an invoice. One form for AR-iii, AR-iv and AR-v."
+    : n === 12 || n === 13 ? "Recoup or reconcile an imprest account. One form for AR-xiii and AR-xiv." : "Form not yet specified.",
+  active: n === 0 || n === 1 || n === 8 || n === 9 || (n >= 2 && n <= 4) || n === 12 || n === 13
 }));
 /** AR-ii Reason for Refund (AR-ii decision 2): placeholders A / B / C until the client gives the list; Others last. */
 export const REFUND_REASONS = [["A", "A"], ["B", "B"], ["C", "C"], ["others", "Others"]];
@@ -95,11 +104,17 @@ export const TABLES = {
       { key: "state", name: "state", label: "State", type: "Choice", choices: STATE_REQ, mandatory: true, help: "Set by AR with the dropdown on the case and Save (AR-00 decision, 2026-11-16). Assign to me moves New to Work in progress; a portal reply moves Awaiting requestor information to Work in progress" },
       { key: "substate", name: "substate", label: "Substate", type: "Choice", choices: SUBSTATE_REQ, showIf: { key: "state", eq: "awaiting_requestor_info" }, help: "Only for Awaiting requestor information; optional; cleared when the state changes. AR only (not shown on the portal)" },
       { key: "requestedBy", name: "opened_by", label: "Requested by", type: "Reference", ref: "users", readonly: true },
-      { key: "form", name: "ar_form", label: "AR form", type: "Choice", choices: [...AR_FORMS.filter(f => !COLLECTION_TILES.includes(f.code)).map(f => [f.code, `${f.code} ${f.name}`]), ["COL", "Collections (AR-iii, AR-iv, AR-v)"]], readonly: true, help: "Collections cases: COL, with the type in collection_type (D30)" },
+      { key: "form", name: "ar_form", label: "AR form", type: "Choice", choices: [...AR_FORMS.filter(f => !COLLECTION_TILES.includes(f.code) && !IMPREST_TILES.includes(f.code)).map(f => [f.code, `${f.code} ${f.name}`]), ["COL", "Collections (AR-iii, AR-iv, AR-v)"], ["IMP", "Imprest account (AR-xiii, AR-xiv)"]], readonly: true, help: "Collections cases: COL, with the type in collection_type (D30). Imprest account cases: IMP, with Recoup / Reconcile in imprest_action (D34)" },
       { key: "urgentReason", name: "urgent_explanation", label: "Please provide an explanation on why this is an urgent request.", type: "String (4000)", wide: true, help: "AR-ii (#13): free text, optional, always shown (AR-ii decision 4); portal help text: To explain why this request is urgent. AR-x (#14): shown and mandatory only when Expedited = Yes (UI policy; AR-x decision 4)" },
       { key: "ar10Expedited", name: "expedited", label: "Expedited", type: "Choice", choices: YES_NO, showIf: { key: "form", eq: "AR-x" }, help: "AR-x (#14): Yes / No, default No. Yes shows the urgent explanation, mandatory (AR-x decision 4)" },
       { key: "ar10Ack", name: "acknowledgement", label: "I confirm the information above is correct.", type: "True/False", showIf: { key: "form", eq: "AR-x" }, help: "AR-x (#14): acknowledgement checkbox, optional (AR-x decision 5). Wording is a placeholder (AR-x open question 2)" },
       { key: "colRemarks", name: "remarks", label: "Remarks", type: "String (4000)", wide: true, help: "Optional free text. Collections: section 4. Remarks, every type, before Supporting Documents (AR-iii decision 22, #12). AR-x: section 4. Remarks (#14)" },
+      // Imprest account form (AR-xiii module, D34), section 2 (AR-xiii decisions 2–4). Recoup / Reconcile fields: to come from the owner
+      { key: "impDate", name: "request_date", label: "Date of request", type: "Date", showIf: { key: "form", eq: "IMP" }, help: "Imprest account form. Mandatory, no default (AR-xiii decision 4). Why the date is needed: AR-xiii open question 1" },
+      { key: "impAction", name: "imprest_action", label: "I'm here to ___ imprest Account", type: "Choice", choices: IMPREST_ACTIONS, showIf: { key: "form", eq: "IMP" }, help: "Imprest account form. Mandatory. Recoup = AR-xiii, Reconcile = AR-xiv (AR-xiii decision 1). Each choice will show its own fields (owner to send)" },
+      { key: "impAccount", name: "imprest_account", label: "Imprest account", type: "Choice", choices: IMPREST_ACCOUNTS, showIf: { key: "form", eq: "IMP" }, help: "Imprest account form. Mandatory dropdown. Placeholder choices; how the list is managed is AR-xiii open question 2 (choice list or reference to a table)" },
+      { key: "impSubject", name: "imprest_subject", label: "Subject", type: "String", wide: true, tooltip: "Subject of request, like a head for request.", showIf: { key: "form", eq: "IMP" }, help: "Imprest account form. Mandatory free text, the head of the request; copied to short_description. Portal help: please enter in this format:<Imprest account - MM/YYYY>." },
+      { key: "impDesc", name: "imprest_description", label: "Description", type: "String (4000)", wide: true, showIf: { key: "form", eq: "IMP" }, help: "Imprest account form. Mandatory free text" },
       { key: "colOrigin", name: "submission_origin", label: "Submission Origin", type: "Choice", choices: [["manual", "Manual"], ["system", "System-generated from unreconciled bank statement"]], readonly: true, help: "Collections (#9 §6). System-managed: Manual for portal submissions; system-generated cases are a later phase (AR-iii decision 10)" },
       { key: "colType", name: "collection_type", label: "Collection type", type: "Choice", choices: COLLECTION_TYPES, help: "Collections form (AR-iii module, D30). Mandatory; first question after General information, preselected from the catalogue tile. Choice labels are the codes until the owner gives the wording" },
       // Collections section 3. Collection Details (#9 §7–9; AR-iii decisions 12–17). AR5 fields: none mandatory (owner, decision 14)
@@ -636,4 +651,11 @@ export const RECORD_PRODUCER_AR10 = {
   rowSets: ["ar10Payees"],
   script: "current.opened_by = gs.getUserID(); current.ar_form = 'AR-x'; current.short_description = 'AR10 refund – ' + rows + ' payee(s)'; current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>; urgent_explanation cleared when expedited = no; copies the multi-row set to x_ar_ar10_payee; processes the attached AR10 Excel (import set → transform) into one x_ar_ar10_task per filled row (payee, amount; ar_request = the case, state = open)"
 };
-export const RECORD_PRODUCERS = [RECORD_PRODUCER, RECORD_PRODUCER_ARIX, RECORD_PRODUCER_COL, RECORD_PRODUCER_AR2, RECORD_PRODUCER_AR10];
+/** Imprest account (AR-xiii module, D34): one record producer for AR-xiii (Recoup) and AR-xiv (Reconcile). */
+export const RECORD_PRODUCER_IMP = {
+  name: "Imprest account (AR-xiii, AR-xiv)",
+  table: "requests",
+  variables: [...GENERAL_INFO, "impDate", "impAction", "impAccount", "impSubject", "impDesc"],
+  script: "current.opened_by = gs.getUserID(); current.ar_form = 'IMP'; current.imprest_action = producer.imprest_action; current.short_description = producer.imprest_subject; current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>. Catalogue: one item; the AR-xiv entry is not shown separately (D34)"
+};
+export const RECORD_PRODUCERS = [RECORD_PRODUCER, RECORD_PRODUCER_ARIX, RECORD_PRODUCER_COL, RECORD_PRODUCER_AR2, RECORD_PRODUCER_AR10, RECORD_PRODUCER_IMP];

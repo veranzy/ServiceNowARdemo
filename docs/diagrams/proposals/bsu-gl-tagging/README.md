@@ -1,0 +1,18 @@
+# BSU GL tagging (proposal)
+
+**Status:** proposal for client review, **not decided**. Nothing here is built in the prototype or recorded as a
+decision yet. When the client agrees, record BSU / CCI decisions and move what changes the core flow or table links
+into the end-to-end canvas (D33).
+
+| Diagram | View | What it shows |
+|---|---|---|
+| [`flow.excalidraw`](flow.excalidraw) | [Open](https://veranzy.github.io/ServiceNowARdemo/diagram.html?file=proposals/bsu-gl-tagging/flow.excalidraw) | Tagging on match: AR saves a match → GL tagger splits the allocation value over the source lines → GL tags (Proposed) on the bank line → AR confirms; Remove match sets tags to Removed |
+| [`data-model.excalidraw`](data-model.excalidraw) | [Open](https://veranzy.github.io/ServiceNowARdemo/diagram.html?file=proposals/bsu-gl-tagging/data-model.excalidraw) | Schema: new `x_ar_gl_tag` and `x_ar_invoice_line`, new fields on the bank line, AR5 case lines and the AR case; AR3 coding open |
+
+**Source:** [`tools/diagrams/bsu_gl_tagging.py`](../../../../tools/diagrams/bsu_gl_tagging.py) (convert with
+`tools/diagrams/convert.cjs`, see [`../../README.md`](../../README.md)). Change the source, not the files by hand.
+
+**Context and open points:** AR-iii open questions 21 (AR3 coding) and 22 (AR5 coding, working assumption), CCI
+decision 25 and open question 21 (invoice lines), BSU open question 11 (payment mode default), GST coding options
+(separate row or inside the line), export to the external system (later). Client review page: *Bank line coding*
+(Claude artifact, owner's account).

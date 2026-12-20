@@ -466,7 +466,10 @@ const LAYOUT = {
     ["5. Acknowledgement", ["ar10Ack"], isAR10],
     ["6. Supporting documents", ["@attachments"], isAR10],
     // Imprest account form view (D34, portal: PT-74, PT-75)
-    ["2. Imprest account", ["impDate", "impAction", "impAccount", "impSubject", "impDesc"], isImp]],
+    ["2. Imprest account", ["impDate", "impAction", "impAccount", "impSubject", "impDesc"], isImp],
+    ["3. Recoup", ["impFloat", "impUrgent", "urgentReason", "@attachments"], r => isImp(r) && r.impAction === "recoup"],
+    ["3. Reconcile", ["impCashbook", "impReconXl", "impBankStmt"], r => isImp(r) && r.impAction === "reconcile"],
+    ["4. Acknowledgement", ["ar10Ack"], isImp]],
   refundTasks: [["AR2 task", ["number", "requestId", "seq", "collectionRef", "reason", "amount", "caseRef", "payee", "nonSgd", "state", "assignedTo"]]],
   ar10Tasks: [["AR10 task", ["number", "requestId", "seq", "payee", "amount", "state", "assignedTo"]]],
   lines: [["Billing line", ["number", "requestId", "contractId", "seq", "amount", "gstApplicable", "gst", "total", "lpiRate", "accountCode", "costCenter"]]],   // CCI decision 23: PT-43 columns
@@ -551,6 +554,10 @@ function ribbon(table, rec, tab) {
     ws = [w("AR10 tasks closed", `${done} of ${ts.length}`, done === ts.length && ts.length ? "Every AR10 task closed" : ts.length ? "Work each AR10 task" : "No Excel rows processed", bar(done, ts.length, "var(--ok)")),
       w("On the form", `${ok} of ${ts.length}`, ok === ts.length ? "Every Excel row matches a payee row" : `<span class="bad">${ts.length - ok} Excel row${ts.length - ok === 1 ? "" : "s"} not on the form</span>`, bar(ok, ts.length)),
       w("Form total", `SGD ${fmt(rec.amount)}`, `Excel total SGD ${fmt(ts.reduce((n, x) => n + (x.amount || 0), 0))}`)];
+  } else if (table === "requests" && isImp(rec)) {   // D34: the action (AR-xiii / AR-xiv) and the account; no lines, invoices or link
+    const ch = k => TABLES.requests.fields.find(f => f.key === k).choices.find(c => c[0] === rec[k])?.[1] || "—";
+    ws = [w("Action", esc(ch("impAction")), rec.impAction === "recoup" ? "AR-xiii" : rec.impAction === "reconcile" ? "AR-xiv" : ""), w("Imprest account", esc(ch("impAccount"))),
+      rec.impAction === "recoup" ? w("Urgent request", rec.impUrgent === "yes" ? `<span class="bad">Yes</span>` : "No") : w("Cashbook and bank recon statement", rec.impCashbook ? "Attached" : `<span class="bad">Missing</span>`)];
   } else if (table === "requests" && isCol(rec)) {
     const matched = Object.values(S.matches).filter(m => m && m.status === "accepted").flatMap(m => m.allocations).filter(a => a.requestId === rec.id).reduce((s, a) => s + a.amount, 0);
     ws = [w("Collection type", esc(rec.colType || "—")), w("Total Amount", `SGD ${fmt(rec.amount)}`), w("BSU deposits matched", `SGD ${fmt(matched)}`, rec.amount ? `${fmt(Math.max(0, rec.amount - matched))} still to match` : "", bar(matched, rec.amount, "var(--ok)"))];
@@ -742,6 +749,7 @@ function related(table, rec) {
     for (const [pid, m] of Object.entries(S.matches)) { if (!m || m.status !== "accepted") continue; for (const a of m.allocations) if (a.requestId === rec.id) rows.push({ pid, a, m }); }
     return [...extra, rt("BSU deposits matched", "allocations", rows, [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.m.status === "accepted" ? rmCell(x.pid, idxOf(x.pid, x.a)) : ""]], { id: "RL-REQ-ALC", intro: allocDelta(rec.amount || 0, rows), actions: REQ_OPEN.includes(rec.state) && invoiceState(targetById(rec.id)).open > 0 ? newAllocBtn(`requests:${rec.id}`, "UA-REQ-newalloc") : "" }), targetSuggestions(rec, "RL-REQ-SUG")];
   }
+  if (table === "requests" && isImp(rec)) return [];   // D34: no billing lines, invoices or tasks
   if (table === "requests" && isAR2(rec)) {   // AR-ii decisions 6, 7: reason rows (summary) and AR2 tasks (from the Excel)
     const rs = S.refundReasons.filter(x => x.requestId === rec.id).sort((a, b) => a.seq - b.seq), ts = S.refundTasks.filter(x => x.requestId === rec.id).sort((a, b) => a.seq - b.seq);
     return [rt("AR2 tasks", "refundTasks", ts, [["Number", x => refLink("refundTasks", x.id, x.number)], ["S/N", x => String(x.seq), "num"], ["Collection reference No. (e.g. Reciept No.)", x => esc(x.collectionRef || "—")],

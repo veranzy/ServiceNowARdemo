@@ -138,6 +138,15 @@ export function validateIMP(d) {
   if (!d.impAccount) e.impAccount = "Choose the imprest account.";
   if (!String(d.impSubject || "").trim()) e.impSubject = "Enter the subject.";
   if (!String(d.impDesc || "").trim()) e.impDesc = "Enter the description.";
+  if (d.impAction === "recoup") {                     // AR-xiii decision 5
+    if (!String(d.impFloat || "").trim()) e.impFloat = "Enter the imprest float number.";
+    if (d.impUrgent === "yes" && !String(d.urgentReason || "").trim()) e.urgentReason = "Explain why this request is urgent.";
+  }
+  if (d.impAction === "reconcile") {                  // AR-xiii decision 6
+    if (!d.impCashbook) e.impCashbook = "Attach the cashbook and bank recon statement (PDF).";
+    else if (!/\.pdf$/i.test(d.impCashbook)) e.impCashbook = "Attach a PDF file.";
+    if (d.impReconXl && !/\.xlsx?$/i.test(d.impReconXl)) e.impReconXl = "Attach an Excel file (.xlsx or .xls).";
+  }
   return e;
 }
 export function validateCOL(d) {
@@ -490,6 +499,7 @@ export function createRequest(vals, o = {}) {
   if (req.form === "IMP") {                           // Imprest account (D34): no lines or tasks; the Subject is the case's short description
     req.amount = 0;
     req.title = req.impSubject || "Imprest account";
+    if (req.impAction !== "recoup" || req.impUrgent !== "yes") req.urgentReason = "";
     S.requests.push(req);
     journal(req, "system", `Submitted from the Imprest account form (${IMPREST_ACTIONS.find(c => c[0] === req.impAction)?.[1] || ""}) on the portal.`, req.requestedBy);
     return req;

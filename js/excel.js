@@ -33,6 +33,8 @@ export const TEMPLATES = {
     row: r => ({ collectionRef: txt(r.collectionRef), reason: txt(r.reason), amount: money(r.amount), caseRef: txt(r.caseRef), payee: txt(r.payee), nonSgd: txt(r.nonSgd) }),
     keep: x => x.collectionRef || x.payee || x.amount
   },
+  // Imprest account Recoup (AR-xiii decision 7): placeholder template until the team gives the real one (download only, not read)
+  "IMP": { file: "Imprest_recoup_template.xlsx", headers: ["Imprest recoup template (placeholder: the team provides the real template)"], sample: [] },
   // #14: AR10 Excel (payment request and journal request columns). The task keeps payee and amount (AR-x decision 3)
   "AR-x": {
     file: "AR10_refund_template.xlsx",

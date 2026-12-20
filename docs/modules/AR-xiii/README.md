@@ -12,7 +12,7 @@ Files in this folder: this spec, [DECISIONS.md](DECISIONS.md), [OPEN_QUESTIONS.m
 
 A request to **recoup** (AR-xiii) or **reconcile** (AR-xiv) an imprest account. One form serves both: the requester picks
 Recoup or Reconcile first. This module covers both form numbers (D34), like the Collections form covers AR-iii to AR-v (D30).
-The fields specific to Recoup and to Reconcile are still to come from the owner (open question 3).
+Section 3 shows the Recoup or the Reconcile fields (decisions 5, 6); the form ends with an acknowledgement (decision 8).
 
 ## User stories
 
@@ -34,11 +34,21 @@ The fields specific to Recoup and to Reconcile are still to come from the owner 
    | Subject | `imprest_subject` | String | Help: *please enter in this format:<Imprest account - MM/YYYY>.* Tooltip: *Subject of request, like a head for request.* Copied to the case's short description |
    | Description | `imprest_description` | String (4000) | Free text |
 
+3. **Recoup** (`PT-76`, when Recoup): *Imprest float number* (`imprest_float_number`, String, mandatory); *Urgent request*
+   (`urgent_request`, Yes / No, default No); Yes shows *Please provide an explanation on why this is an urgent request.* (`urgent_explanation`,
+   mandatory, help *To explain why this request is urgent*); message *Please download the template, fill it in and attach it.* with
+   *Download template* (`PT-78`, placeholder wording and template); message *This request needs your supervisor's approval.* (`PT-79`,
+   placeholder); *Other supporting documents* (optional). Why only Recoup is urgent: open question 6.
+3. **Reconcile** (`PT-77`, when Reconcile): attachment variables *Cashbook and bank recon statement (PDF)* (`doc_cashbook_recon`,
+   mandatory, PDF only), *Excel version* (`doc_recon_excel`, optional, .xlsx / .xls), *Bank statements* (`doc_bank_statements`, optional).
+4. **Acknowledgement**: checkbox *I confirm the information above is correct.* (`acknowledgement`, shared with AR-x), optional (decision 8).
+
 Side panel: the form code (AR-xiii or AR-xiv once the action is chosen), the action and account, and the fields still needed.
 Submit creates one AR request case (`ar_form = IMP`), state New, AR team group. No lines, tasks or amount.
 
 **Workspace:** list **All Imprest account** (`LST-REQ-IMP`); case page (`REQ-FV-IMP`): header with *Imprest account*;
-Details: Case, 1. General information, 2. Imprest account. AR works the case with the standard State dropdown (AR-00).
+ribbon *Action*, *Imprest account*, and *Urgent request* (Recoup) or the recon statement (Reconcile);
+Details: Case, 1. General information, 2. Imprest account, 3. Recoup or 3. Reconcile, 4. Acknowledgement. No tabs besides Record history. AR works the case with the standard State dropdown (AR-00).
 
 **Ticket page:** the section 2 fields in *Details*; comments as for every AR form.
 
@@ -48,11 +58,10 @@ Details: Case, 1. General information, 2. Imprest account. AR works the case wit
   variables above. Producer script sets `ar_form = IMP`, `imprest_action`, `short_description = imprest_subject`,
   state New, watch list from the CC list, assignment group AR team.
 - One catalogue item: the AR-xiv entry is not shown separately (decision 1).
-- UI policy: every section 2 variable mandatory.
+- UI policies: every section 2 variable mandatory; section 3 Recoup / Reconcile by `imprest_action`; urgent explanation shown and mandatory when Urgent request = Yes; recon statement mandatory for Reconcile.
 - Workspace list on `x_ar_request` with `ar_form = IMP`; form view `imprest` (view rule `ar_form = IMP`).
 - Full field list: `SERVICENOW_MAPPING.md` → `x_ar_request`; build notes `PT-74`, `PT-75`, `LST-REQ-IMP`, `REQ-FV-IMP`.
 
 ## Out of scope / later
 
-- Recoup and Reconcile fields (owner to send, open question 3).
-- Supporting documents (none on the form yet), Excel uploads, tasks and any AR processing beyond the case state.
+- Supervisor approval flow (open question 8); reading the Recoup template; tasks and any AR processing beyond the case state.

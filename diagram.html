@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>End-to-end diagram</title>
+<!-- D33: shareable Excalidraw canvas of the core flow and data model. Demo tooling, not part of the ServiceNow product.
+     Source: docs/diagrams/end-to-end.excalidraw (open or edit it here, or at excalidraw.com via Open).
+     Links: diagram.html#core-flow · #data-model · #all · #<element id> (e.g. #m-invoice). -->
+<style>
+  :root { --bg:#ffffff; --fg:#1b1e23; --muted:#5f6670; --bar:#1b1e23; --bar-fg:#f2f2f2; --line:#5a606b; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#121212; --fg:#e6e6e6; --muted:#a0a6b0; } }
+  :root[data-theme="dark"] { --bg:#121212; --fg:#e6e6e6; --muted:#a0a6b0; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { display:flex; flex-direction:column; }
+  .bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:8px 16px; background:var(--bar); color:var(--bar-fg); }
+  .bar b { font-weight:600; margin-right:6px; }
+  .bar .sp { flex:1; }
+  .bar a, .bar button { font:inherit; font-size:12.5px; color:var(--bar-fg); background:transparent; border:1px solid var(--line);
+    border-radius:7px; padding:4px 10px; cursor:pointer; text-decoration:none; white-space:nowrap; }
+  .bar [aria-current="true"] { background:#f2f2f2; color:#1b1e23; }
+  #canvas { flex:1; min-height:0; position:relative; }
+  #msg { padding:24px 16px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="bar" role="toolbar" aria-label="Diagram controls">
+  <b>End-to-end diagram</b>
+  <a href="#core-flow" data-sec="core-flow">Core flow</a>
+  <a href="#data-model" data-sec="data-model">Data model</a>
+  <a href="#all" data-sec="all">Whole canvas</a>
+  <span class="sp"></span>
+  <button type="button" id="copy">Copy link</button>
+  <button type="button" id="edit" aria-pressed="false">Edit</button>
+  <button type="button" id="save">Download .excalidraw</button>
+  <a href="./" id="back">Back to demo</a>
+</div>
+<div id="canvas"><p id="msg">Loading the diagram…</p></div>
+
+<script>window.EXCALIDRAW_ASSET_PATH = "https://unpkg.com/@excalidraw/excalidraw@0.17.6/dist/";</script>
+<script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@excalidraw/excalidraw@0.17.6/dist/excalidraw.production.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var SRC = "docs/diagrams/end-to-end.excalidraw";
+  var SECTIONS = { "core-flow": "zone-flow", "data-model": "zone-model" };
+  var api = null, editing = false;
+  var msg = document.getElementById("msg");
+  var dark = matchMedia("(prefers-color-scheme: dark)").matches;
+
+  if (!window.ExcalidrawLib || !window.React || !window.ReactDOM) {
+    msg.textContent = "The diagram library didn't load. Check your connection, or open " + SRC + " at excalidraw.com.";
+    return;
+  }
+  var L = window.ExcalidrawLib, h = React.createElement;
+
+  // Elements inside a zone's rectangle (or the one element named in the hash), for zooming.
+  function target(hash) {
+    var els = api.getSceneElements(), key = decodeURIComponent((hash || "").replace(/^#/, ""));
+    if (!key || key === "all") return els;
+    var zone = els.find(function (e) { return e.id === (SECTIONS[key] || key); });
+    if (!zone) return els;
+    // a section: everything inside its zone; one element: it and its neighbours, so the view isn't a close-up
+    var pad = SECTIONS[key] ? { x: 1, y: 1 } : { x: 280, y: 170 };
+    return els.filter(function (e) {
+      return e.x >= zone.x - pad.x && e.y >= zone.y - pad.y && e.x + e.width <= zone.x + zone.width + pad.x && e.y + e.height <= zone.y + zone.height + pad.y;
+    });
+  }
+  function focus(animate) {
+    if (!api) return;
+    var key = (location.hash || "#all").replace(/^#/, "");
+    document.querySelectorAll("[data-sec]").forEach(function (a) { a.setAttribute("aria-current", String(a.dataset.sec === key)); });
+    api.scrollToContent(target(location.hash), { fitToContent: true, animate: !!animate });
+  }
+
+  // A box's link points at a demo screen (./#/ws/…): open it in this tab so Back returns to the diagram.
+  function onLinkOpen(el, ev) {
+    var link = el.link || "";
+    if (/^\.\/#\//.test(link) || /^#\//.test(link)) { ev.preventDefault(); location.href = link.replace(/^#/, "./#"); }
+  }
+
+  fetch(SRC, { cache: "no-cache" }).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(function (scene) {
+    msg.remove();
+    var App = function () {
+      var st = React.useState(false), view = !st[0];
+      document.getElementById("edit").onclick = function () {
+        editing = !editing; st[1](editing);
+        this.setAttribute("aria-pressed", String(editing)); this.textContent = editing ? "Done editing" : "Edit";
+      };
+      return h(L.Excalidraw, {
+        excalidrawAPI: function (a) { if (!api) { api = a; setTimeout(function () { focus(false); }, 60); } },
+        initialData: { elements: scene.elements, appState: { viewBackgroundColor: "#ffffff" }, files: scene.files || {} },
+        viewModeEnabled: view,
+        theme: dark ? "dark" : "light",
+        onLinkOpen: onLinkOpen,
+        UIOptions: { canvasActions: { loadScene: true, saveToActiveFile: false, export: { saveFileToDisk: true } } }
+      });
+    };
+    ReactDOM.createRoot(document.getElementById("canvas")).render(h(App));
+  }).catch(function (e) {
+    msg.textContent = "Couldn't load " + SRC + " (" + e.message + "). Serve the folder over http (python3 -m http.server).";
+  });
+
+  addEventListener("hashchange", function () { focus(true); });
+
+  document.getElementById("copy").onclick = function () {
+    var url = location.href, b = this;
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () {
+      b.textContent = "Link copied"; setTimeout(function () { b.textContent = "Copy link"; }, 1800);
+    }, function () { prompt("Copy this link", url); });
+  };
+  document.getElementById("save").onclick = function () {
+    if (!api) return;
+    var json = L.serializeAsJSON(api.getSceneElements(), api.getAppState(), api.getFiles(), "local");
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    a.download = "end-to-end.excalidraw"; a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  };
+})();
+</script>
+</body>
+</html>

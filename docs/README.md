@@ -20,6 +20,7 @@ Sample data is fictional (Singapore, SGD).
 | How a client ticket becomes a change | [`ENHANCEMENT_SOP.md`](ENHANCEMENT_SOP.md), triage files in [`enhancements/`](enhancements/) | |
 | The mock company (for sanitising real requirements) | [`MOCK_COMPANY.md`](MOCK_COMPANY.md) | Read before writing any example or ticket. |
 | Rules for the builder (labels and logic, locks, git) | [`../CLAUDE.md`](../CLAUDE.md), [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md) | |
+| The whole flow and data model on one picture | [`diagrams/end-to-end.excalidraw`](diagrams/end-to-end.excalidraw), live at <https://veranzy.github.io/ServiceNowARdemo/diagram.html> | **Diagram** in the demo bar opens it at the current screen (D33). |
 | What's next | [`../ROADMAP.md`](../ROADMAP.md), open [GitHub issues](https://github.com/veranzy/ServiceNowARdemo/issues) | |
 
 If two of these disagree, the code (`js/schema.js`, `js/notes.js`) is what the demo shows; raise a

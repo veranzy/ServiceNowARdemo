@@ -82,6 +82,11 @@ build gets the status *Ready for build (Release N)*; AR-i and AR-ix are *Ready f
 company for examples and sanitising is in [`docs/MOCK_COMPANY.md`](docs/MOCK_COMPANY.md).
 Singapore context: SGD, local bank CSV formats, UEN / ACRA.
 
+**Visuals (D33).** In chats, show flows, data models and screen layouts as Excalidraw diagrams (Excalidraw
+connector) rather than long text. The shared end-to-end canvas is `docs/diagrams/end-to-end.excalidraw`, viewed at
+`diagram.html` (links `#core-flow`, `#data-model`, `#<box id>`). When a change alters the core flow or how tables
+link, update the canvas in the same commit.
+
 **Instruction changes**
 
 | Date | Change | By |
@@ -118,6 +123,7 @@ Singapore context: SGD, local bank CSV formats, UEN / ACRA.
 | 2026-11-25 | Personas: AR-ii *Refund request* defined (#13); each row becomes an AR2 task, the submission is the case. | Owner |
 | 2026-11-25 | Personas: AR-ii tasks come from the uploaded Excel (#15); AR-x AR10 defined (#14). Code layout: `js/excel.js` reads the Excel templates with SheetJS vendored in `vendor/`. | Owner |
 | 2026-11-27 | Core flow and checking: billing lines are the AR-i's billing line items rows (print-only, linked to case and contract); *Generate invoice* on the case replaces the 1st invoice on Closed complete (CCI decision 23). | Owner |
+| 2026-12-20 | Visuals: chats use Excalidraw diagrams; end-to-end canvas `docs/diagrams/end-to-end.excalidraw`, viewer `diagram.html`, Diagram link in the demo bar (D33). | Owner |
 
 ## How we work: modules, one at a time
 

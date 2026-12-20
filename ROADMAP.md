@@ -26,6 +26,7 @@ shipped. Requirement questions still open for the client live in each module's
 
 ## Done
 
+- 2026-12-20 **DOCS**: end-to-end Excalidraw canvas (core flow + data model), viewer `diagram.html` with shareable links per part, **Diagram** link in the demo bar (D33).
 - 2026-11-18 **UIX**: list menu has no Recurring billing group and the landing page no *Billing periods due* card; schedules live under contracts, AR monitors invoice lists (decision 17). Common case page for every form (decision 16).
 - 2026-11-18 **CCI**: master data block (active flag), invoice block with preview and print, cost centre / account code master data; #10 customer, contract and invoice views (New invoice from the contract, contract billing lines, schedule periods tab, aging); customer and contract fields follow AR-i (decisions 11–18).
 - 2026-11-18 **BSU**: each upload is an RITM (D32) on a list page; bank account master (bank name, account number, account name); payment modes per account set the Deposit ID (Prefix-DDMMYY-Suffix), with account code and cost centre; deposits matched to invoices or Collections cases (decisions 12–20).

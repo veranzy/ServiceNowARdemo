@@ -58,7 +58,7 @@ Details: Case, 1. General information, 2. Urgent request, 3. Imprest account, 4.
   variables above. Producer script sets `ar_form = IMP`, `imprest_action`, `short_description = imprest_subject`,
   state New, watch list from the CC list, assignment group AR team.
 - One catalogue item: the AR-xiv entry is not shown separately (decision 1).
-- UI policies: every section 2 variable mandatory; section 3 Recoup / Reconcile by `imprest_action`; urgent explanation shown and mandatory when Urgent request = Yes; recon statement mandatory for Reconcile.
+- UI policies: every section 3 (Imprest account) variable mandatory; section 4 Recoup / Reconcile by `imprest_action`; urgent explanation shown and mandatory when Urgent request = Yes; recon statement mandatory for Reconcile.
 - Workspace list on `x_ar_request` with `ar_form = IMP`; form view `imprest` (view rule `ar_form = IMP`).
 - Full field list: `SERVICENOW_MAPPING.md` → `x_ar_request`; build notes `PT-74`, `PT-75`, `LST-REQ-IMP`, `REQ-FV-IMP`.
 

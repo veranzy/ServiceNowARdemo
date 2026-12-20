@@ -130,6 +130,7 @@ chat diagrams, updating the canvas from `tools/diagrams/end_to_end.py`) are in `
 | 2026-12-20 | Visuals: Excalidraw style is clean corporate for the canvas and chat diagrams; settings in `docs/diagrams/README.md` (D33 amended). | Owner |
 | 2026-12-20 | Visuals: all drawing instructions kept in the repo (`docs/diagrams/README.md`); the canvas is generated from `tools/diagrams/end_to_end.py` with `tools/diagrams/convert.cjs`. | Owner |
 | 2026-12-20 | Visuals: data models are drawn as schemas (table header, field lines with PK / FK and types, `N : 1` arrows); settings in `docs/diagrams/README.md` (D33 amended). | Owner |
+| 2026-12-20 | Personas: AR-xiii and AR-xiv are one Imprest account form, Recoup / Reconcile chosen first (D34). | Owner |
 
 ## How we work: modules, one at a time
 
@@ -185,7 +186,7 @@ rebuilt later from this codebase. Do not add Claude/LLM calls here unless the ow
 
 | Persona | Role | UI | Does |
 |---|---|---|---|
-| Company project team | `x_ar.project_team` | **Portal only** (Service Portal / Employee Center look) | Picks from **16 AR forms (AR-i … AR-xvi)**; defined so far: AR-i *New AR request* (customer search, contract, invoice details), AR-ii *Refund request* (refund reasons as a summary; each row of the uploaded AR2 Excel becomes an AR2 task), AR-x *Refund (payment / journal)* (AR10: payee rows, Expedited, the AR10 Excel; each Excel row becomes an AR10 task), AR-ix *GIRO authorisation*, and one *Collections* form for AR-iii, AR-iv and AR-v (type chosen first, D30; shell). Every form starts with **General information** (D19). Follows **My requests** (own cases and cases they are CC'd on), replies on the ticket page |
+| Company project team | `x_ar.project_team` | **Portal only** (Service Portal / Employee Center look) | Picks from **16 AR forms (AR-i … AR-xvi)**; defined so far: AR-i *New AR request* (customer search, contract, invoice details), AR-ii *Refund request* (refund reasons as a summary; each row of the uploaded AR2 Excel becomes an AR2 task), AR-x *Refund (payment / journal)* (AR10: payee rows, Expedited, the AR10 Excel; each Excel row becomes an AR10 task), AR-ix *GIRO authorisation*, one *Collections* form for AR-iii, AR-iv and AR-v (type chosen first, D30; shell), and one *Imprest account* form for AR-xiii (Recoup) and AR-xiv (Reconcile) (action chosen first, D34). Every form starts with **General information** (D19). Follows **My requests** (own cases and cases they are CC'd on), replies on the ticket page |
 | Accounts receivable team | `x_ar.ar_team` | **Workspace only** (configurable workspace look) | Works AR request **cases**, creates and issues invoices, uploads bank statements (**BSU**), matches deposits to invoices **manually**, maintains customers, contracts and bank accounts |
 
 Core flow: project team submits **AR-i**: searches the customer and adds it as new only if not found

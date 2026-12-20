@@ -6,7 +6,8 @@
 <title>End-to-end diagram</title>
 <!-- D33: shareable Excalidraw canvas of the core flow and data model. Demo tooling, not part of the ServiceNow product.
      Source: docs/diagrams/end-to-end.excalidraw (open or edit it here, or at excalidraw.com via Open).
-     Links: diagram.html#core-flow · #data-model · #all · #<element id> (e.g. #m-invoice). -->
+     Links: diagram.html#core-flow · #data-model · #all · #<element id> (e.g. #m-invoice).
+     Other diagrams in docs/diagrams/: diagram.html?file=<path under docs/diagrams/> (e.g. ?file=proposals/bsu-gl-tagging/data-model.excalidraw). -->
 <style>
   :root { --bg:#ffffff; --fg:#1b1e23; --muted:#5f6670; --bar:#1b1e23; --bar-fg:#f2f2f2; --line:#5a606b; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#121212; --fg:#e6e6e6; --muted:#a0a6b0; } }
@@ -44,7 +45,15 @@
 <script>
 (function () {
   "use strict";
-  var SRC = "docs/diagrams/end-to-end.excalidraw";
+  // ?file=<path under docs/diagrams/> opens another diagram (proposals etc.); only .excalidraw files in that folder.
+  var FILE = new URLSearchParams(location.search).get("file");
+  var OTHER = !!FILE && /^[\w-]+(\/[\w-]+)*\.excalidraw$/.test(FILE);
+  var SRC = OTHER ? "docs/diagrams/" + FILE : "docs/diagrams/end-to-end.excalidraw";
+  if (OTHER) {   // another diagram: its name in the bar; the end-to-end section links don't apply
+    document.title = FILE.split("/").slice(-2).join(" / ").replace(/\.excalidraw$/, "");
+    document.querySelector(".bar b").textContent = document.title;
+    document.querySelectorAll('[data-sec="core-flow"], [data-sec="data-model"]').forEach(function (a) { a.remove(); });
+  }
   var SECTIONS = { "core-flow": "zone-flow", "data-model": "zone-model" };
   var api = null, editing = false;
   var msg = document.getElementById("msg");
@@ -119,7 +128,7 @@
     var json = L.serializeAsJSON(api.getSceneElements(), api.getAppState(), api.getFiles(), "local");
     var a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-    a.download = "end-to-end.excalidraw"; a.click();
+    a.download = SRC.split("/").pop(); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   };
 })();

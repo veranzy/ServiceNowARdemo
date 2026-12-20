@@ -6,6 +6,19 @@ Excalidraw diagrams for the Receivables Desk (D33). The end-to-end canvas is
 (e.g. `#m-invoice`). Edit it there (**Edit**, then **Download .excalidraw**) or at excalidraw.com (**Open**), and
 commit the file back here.
 
+## Folders and links
+
+| Folder | What goes there |
+|---|---|
+| `docs/diagrams/` | The end-to-end canvas (`end-to-end.excalidraw`) and this README |
+| `docs/diagrams/proposals/<module>-<topic>/` | Diagrams for a proposal not yet decided (e.g. `proposals/bsu-gl-tagging/`), with a `README.md` giving the status, the diagrams and their view links. Lower case, hyphens, module code first |
+
+Any diagram in this folder opens in the viewer with `diagram.html?file=<path under docs/diagrams/>`, e.g.
+<https://veranzy.github.io/ServiceNowARdemo/diagram.html?file=proposals/bsu-gl-tagging/data-model.excalidraw>. Each
+proposal's diagrams are generated from its own source in `tools/diagrams/` (e.g. `bsu_gl_tagging.py`), converted with
+`convert.cjs` like the canvas. When a proposal is agreed, record the decisions and move the parts that change the core
+flow or table links into the canvas.
+
 ## Style: clean corporate (owner, 2026-12-20)
 
 Use this style for the canvas and for every diagram drawn in a chat.

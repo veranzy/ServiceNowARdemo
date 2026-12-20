@@ -117,7 +117,7 @@ export const TABLES = {
       { key: "impDesc", name: "imprest_description", label: "Description", type: "String (4000)", wide: true, showIf: { key: "form", eq: "IMP" }, help: "Imprest account form. Mandatory free text" },
       // Imprest account section 3 (AR-xiii decisions 5–7): Recoup (AR-xiii) or Reconcile (AR-xiv) fields, shown by imprest_action
       { key: "impFloat", name: "imprest_float_number", label: "Imprest float number", type: "String", showIf: { key: "impAction", eq: "recoup" }, help: "Recoup. Mandatory free-text reference (AR-xiii decision 5)" },
-      { key: "impUrgent", name: "urgent_request", label: "Urgent request", type: "Choice", choices: YES_NO, showIf: { key: "impAction", eq: "recoup" }, help: "Recoup. Yes / No, default No; Yes shows urgent_explanation, mandatory (UI policy; AR-xiii decision 5, like AR-x Expedited). Why Recoup only: AR-xiii open question 6" },
+      { key: "impUrgent", name: "urgent_request", label: "Urgent request", type: "Choice", choices: YES_NO, showIf: { key: "form", eq: "IMP" }, help: "Recoup and Reconcile: section 2, right after General information (AR-xiii decision 9). Yes / No, default No; Yes shows urgent_explanation, mandatory (UI policy; like AR-x Expedited)" },
       { key: "impCashbook", name: "doc_cashbook_recon", label: "Cashbook and bank recon statement (PDF)", type: "Attachment", showIf: { key: "impAction", eq: "reconcile" }, help: "Reconcile. Mandatory, PDF only (attachment variable, accepted extension pdf; AR-xiii decision 6)" },
       { key: "impReconXl", name: "doc_recon_excel", label: "Excel version", type: "Attachment", showIf: { key: "impAction", eq: "reconcile" }, help: "Reconcile. Optional; Excel version of the cashbook and bank recon statement (accepted extensions xlsx, xls; AR-xiii decision 6)" },
       { key: "impBankStmt", name: "doc_bank_statements", label: "Bank statements", type: "Attachment", showIf: { key: "impAction", eq: "reconcile" }, help: "Reconcile. Optional (AR-xiii decision 6)" },
@@ -662,6 +662,6 @@ export const RECORD_PRODUCER_IMP = {
   name: "Imprest account (AR-xiii, AR-xiv)",
   table: "requests",
   variables: [...GENERAL_INFO, "impDate", "impAction", "impAccount", "impSubject", "impDesc", "impFloat", "impUrgent", "urgentReason", "impCashbook", "impReconXl", "impBankStmt", "ar10Ack"],
-  script: "current.opened_by = gs.getUserID(); current.ar_form = 'IMP'; current.imprest_action = producer.imprest_action; current.short_description = producer.imprest_subject; urgent_explanation cleared unless imprest_action = recoup and urgent_request = yes; current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>. Catalogue: one item; the AR-xiv entry is not shown separately (D34)"
+  script: "current.opened_by = gs.getUserID(); current.ar_form = 'IMP'; current.imprest_action = producer.imprest_action; current.short_description = producer.imprest_subject; urgent_explanation cleared unless urgent_request = yes; current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>. Catalogue: one item; the AR-xiv entry is not shown separately (D34)"
 };
 export const RECORD_PRODUCERS = [RECORD_PRODUCER, RECORD_PRODUCER_ARIX, RECORD_PRODUCER_COL, RECORD_PRODUCER_AR2, RECORD_PRODUCER_AR10, RECORD_PRODUCER_IMP];

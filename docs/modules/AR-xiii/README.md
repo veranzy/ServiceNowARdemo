@@ -24,7 +24,9 @@ Section 3 shows the Recoup or the Reconcile fields (decisions 5, 6); the form en
 **Portal form** (`PT-74`). Form name *Imprest account* is a placeholder (open question 4).
 
 1. **General information** (shared variable set, D19).
-2. **Imprest account** (`PT-75`; section title a placeholder, open question 4). All fields mandatory, no defaults (decision 4).
+2. **Urgent request** (`PT-80`, Recoup and Reconcile; decision 9): *Urgent request* (`urgent_request`, Yes / No, default No); Yes shows
+   *Please provide an explanation on why this is an urgent request.* (`urgent_explanation`, mandatory, help *To explain why this request is urgent*).
+3. **Imprest account** (`PT-75`; section title a placeholder, open question 4). All fields mandatory, no defaults (decision 4).
 
    | Field | Column | Type | Notes |
    |---|---|---|---|
@@ -34,21 +36,19 @@ Section 3 shows the Recoup or the Reconcile fields (decisions 5, 6); the form en
    | Subject | `imprest_subject` | String | Help: *please enter in this format:<Imprest account - MM/YYYY>.* Tooltip: *Subject of request, like a head for request.* Copied to the case's short description |
    | Description | `imprest_description` | String (4000) | Free text |
 
-3. **Recoup** (`PT-76`, when Recoup): *Imprest float number* (`imprest_float_number`, String, mandatory); *Urgent request*
-   (`urgent_request`, Yes / No, default No); Yes shows *Please provide an explanation on why this is an urgent request.* (`urgent_explanation`,
-   mandatory, help *To explain why this request is urgent*); message *Please download the template, fill it in and attach it.* with
+4. **Recoup** (`PT-76`, when Recoup): *Imprest float number* (`imprest_float_number`, String, mandatory); message *Please download the template, fill it in and attach it.* with
    *Download template* (`PT-78`, placeholder wording and template); message *This request needs your supervisor's approval.* (`PT-79`,
-   placeholder); *Other supporting documents* (optional). Why only Recoup is urgent: open question 6.
-3. **Reconcile** (`PT-77`, when Reconcile): attachment variables *Cashbook and bank recon statement (PDF)* (`doc_cashbook_recon`,
+   placeholder); *Other supporting documents* (optional).
+4. **Reconcile** (`PT-77`, when Reconcile): attachment variables *Cashbook and bank recon statement (PDF)* (`doc_cashbook_recon`,
    mandatory, PDF only), *Excel version* (`doc_recon_excel`, optional, .xlsx / .xls), *Bank statements* (`doc_bank_statements`, optional).
-4. **Acknowledgement**: checkbox *I confirm the information above is correct.* (`acknowledgement`, shared with AR-x), optional (decision 8).
+5. **Acknowledgement**: checkbox *I confirm the information above is correct.* (`acknowledgement`, shared with AR-x), optional (decision 8).
 
 Side panel: the form code (AR-xiii or AR-xiv once the action is chosen), the action and account, and the fields still needed.
 Submit creates one AR request case (`ar_form = IMP`), state New, AR team group. No lines, tasks or amount.
 
 **Workspace:** list **All Imprest account** (`LST-REQ-IMP`); case page (`REQ-FV-IMP`): header with *Imprest account*;
-ribbon *Action*, *Imprest account*, and *Urgent request* (Recoup) or the recon statement (Reconcile);
-Details: Case, 1. General information, 2. Imprest account, 3. Recoup or 3. Reconcile, 4. Acknowledgement. No tabs besides Record history. AR works the case with the standard State dropdown (AR-00).
+ribbon *Action*, *Imprest account*, *Urgent request*, and the recon statement (Reconcile);
+Details: Case, 1. General information, 2. Urgent request, 3. Imprest account, 4. Recoup or 4. Reconcile, 5. Acknowledgement. No tabs besides Record history. AR works the case with the standard State dropdown (AR-00).
 
 **Ticket page:** the section 2 fields in *Details*; comments as for every AR form.
 

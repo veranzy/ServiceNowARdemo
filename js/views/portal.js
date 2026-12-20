@@ -357,22 +357,25 @@ function impFormPage() {
         <p class="pt-lead">Recoup or reconcile an imprest account.</p>
         <div id="pfAlert">${formAlert(Object.keys(e).length)}</div>
         ${generalInfo(d, e, f)}
-        <fieldset class="psec"${sn("PT-75")}><legend>2. Imprest account</legend>
+        <fieldset class="psec"${sn("PT-80")}><legend>2. Urgent request</legend>
+          <div class="fgrid">${f("impUrgent", { mandatory: false })}</div>
+          ${d.impUrgent === "yes" ? `<div class="fgrid">${f("urgentReason", { help: "To explain why this request is urgent" })}</div>` : ""}
+        </fieldset>
+        <fieldset class="psec"${sn("PT-75")}><legend>3. Imprest account</legend>
           <div class="fgrid">${f("impDate")}${f("impAction", { placeholder: "-- Choose --" })}${f("impAccount", { placeholder: "-- Choose the imprest account --" })}</div>
           <div class="fgrid">${f("impSubject", { help: "please enter in this format:<Imprest account - MM/YYYY>." })}</div>
           <div class="fgrid">${f("impDesc")}</div>
         </fieldset>
-        ${d.impAction === "recoup" ? `<fieldset class="psec"${sn("PT-76")}><legend>3. Recoup</legend>
-          <div class="fgrid">${f("impFloat")}${f("impUrgent", { mandatory: false })}</div>
-          ${d.impUrgent === "yes" ? `<div class="fgrid">${f("urgentReason", { help: "To explain why this request is urgent" })}</div>` : ""}
+        ${d.impAction === "recoup" ? `<fieldset class="psec"${sn("PT-76")}><legend>4. Recoup</legend>
+          <div class="fgrid">${f("impFloat")}</div>
           <p class="callout small"${sn("PT-78")}>Please download the template, fill it in and attach it. <button type="button" class="linkish small" data-xltemplate${sn("UA-PT-xltemplate")}>Download template</button></p>
           <p class="callout small"${sn("PT-79")}>This request needs your supervisor's approval.</p>
           ${otherDocs(d)}
         </fieldset>` : ""}
-        ${d.impAction === "reconcile" ? `<fieldset class="psec"${sn("PT-77")}><legend>3. Reconcile</legend>
+        ${d.impAction === "reconcile" ? `<fieldset class="psec"${sn("PT-77")}><legend>4. Reconcile</legend>
           ${impDoc(d, e, "impCashbook", ".pdf", true)}${impDoc(d, e, "impReconXl", ".xlsx,.xls", false)}${impDoc(d, e, "impBankStmt", "", false)}
         </fieldset>` : ""}
-        <fieldset class="psec"><legend>${d.impAction ? 4 : 3}. Acknowledgement</legend>
+        <fieldset class="psec"><legend>${d.impAction ? 5 : 4}. Acknowledgement</legend>
           <div class="fgrid">${f("ar10Ack", { mandatory: false })}</div>
         </fieldset>
       </form>
@@ -737,7 +740,7 @@ function ticketPage() {
           ${giro ? `${kv("GIRO", esc(giroLabel(r)))}${["giroReference", "applicantName", "applicantEmail", "applicantMobile", "giroStart", "giroEnd", "giroAmount", "giroRemarks"].filter(x => r[x]).map(x => kv(reqField(x).label, esc(r[x]))).join("")}`
           : r.form === "AR-ii" ? (r.urgentReason ? kv(reqField("urgentReason").label, esc(r.urgentReason)) : "")
           : r.form === "AR-x" ? kv("Expedited", r.ar10Expedited === "yes" ? "Yes" : "No") + (r.urgentReason ? kv(reqField("urgentReason").label, esc(r.urgentReason)) : "") + (r.colRemarks ? kv("Remarks", esc(r.colRemarks)) : "")
-          : r.form === "IMP" ? ["impDate", "impAction", "impAccount", "impSubject", "impDesc", "impFloat", "impUrgent", "urgentReason", "impCashbook", "impReconXl", "impBankStmt"].filter(x => r[x]).map(x => { const fl = reqField(x); return kv(fl.label, esc(fl.choices?.find(c => c[0] === r[x])?.[1] || r[x])); }).join("")
+          : r.form === "IMP" ? ["impUrgent", "urgentReason", "impDate", "impAction", "impAccount", "impSubject", "impDesc", "impFloat", "impCashbook", "impReconXl", "impBankStmt"].filter(x => r[x]).map(x => { const fl = reqField(x); return kv(fl.label, esc(fl.choices?.find(c => c[0] === r[x])?.[1] || r[x])); }).join("")
           : r.form === "COL" ? kv(reqField("colType").label, esc(reqField("colType").choices.find(c => c[0] === r.colType)?.[1] || r.colType || "—")) + (r.colRemarks ? kv("Remarks", esc(r.colRemarks)) : "")
           : `${kv("Billing", esc(linesLabel(r)))}${r.attnName || r.attnEmail ? kv("Attention to", esc([r.attnName, r.attnEmail].filter(Boolean).join(" · "))) : ""}${r.perPeriod ? kv("Amount per period", `<span class="mono">SGD ${fmt(r.perPeriod)}</span> before GST`) : ""}${r.invoiceTiming ? kv("Preferred invoice date", `${esc(reqField("invoiceTiming").choices.find(c => c[0] === r.invoiceTiming)?.[1] || r.invoiceTiming)}${r.expediteReason ? `<br><span class="small">${esc(r.expediteReason)}</span>` : ""}`) : ""}${reqLines(r).length ? kv("Billing line items", reqLines(r).sort((a, b) => a.seq - b.seq).map(it => `Item ${esc(it.seq)}: SGD ${fmt(it.total)} incl. GST`).join("<br>")) : ""}${r.giroOnContract ? kv("GIRO on contract", r.giroOnContract === "yes" ? "Yes" : "No") : ""}${finText(r) ? kv("Finance coding", esc(finText(r))) : ""}${kv("Request value", `<span class="mono">SGD ${fmt(r.amount)}</span>`)}`}
 ${r.poNumber ? kv("Customer PO", esc(r.poNumber)) : ""}${kv("Submitted", esc(r.opened))}</dl>

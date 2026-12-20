@@ -466,10 +466,11 @@ const LAYOUT = {
     ["5. Acknowledgement", ["ar10Ack"], isAR10],
     ["6. Supporting documents", ["@attachments"], isAR10],
     // Imprest account form view (D34, portal: PT-74, PT-75)
-    ["2. Imprest account", ["impDate", "impAction", "impAccount", "impSubject", "impDesc"], isImp],
-    ["3. Recoup", ["impFloat", "impUrgent", "urgentReason", "@attachments"], r => isImp(r) && r.impAction === "recoup"],
-    ["3. Reconcile", ["impCashbook", "impReconXl", "impBankStmt"], r => isImp(r) && r.impAction === "reconcile"],
-    ["4. Acknowledgement", ["ar10Ack"], isImp]],
+    ["2. Urgent request", ["impUrgent", "urgentReason"], isImp],   // AR-xiii decision 9
+    ["3. Imprest account", ["impDate", "impAction", "impAccount", "impSubject", "impDesc"], isImp],
+    ["4. Recoup", ["impFloat", "@attachments"], r => isImp(r) && r.impAction === "recoup"],
+    ["4. Reconcile", ["impCashbook", "impReconXl", "impBankStmt"], r => isImp(r) && r.impAction === "reconcile"],
+    ["5. Acknowledgement", ["ar10Ack"], isImp]],
   refundTasks: [["AR2 task", ["number", "requestId", "seq", "collectionRef", "reason", "amount", "caseRef", "payee", "nonSgd", "state", "assignedTo"]]],
   ar10Tasks: [["AR10 task", ["number", "requestId", "seq", "payee", "amount", "state", "assignedTo"]]],
   lines: [["Billing line", ["number", "requestId", "contractId", "seq", "amount", "gstApplicable", "gst", "total", "lpiRate", "accountCode", "costCenter"]]],   // CCI decision 23: PT-43 columns
@@ -557,7 +558,8 @@ function ribbon(table, rec, tab) {
   } else if (table === "requests" && isImp(rec)) {   // D34: the action (AR-xiii / AR-xiv) and the account; no lines, invoices or link
     const ch = k => TABLES.requests.fields.find(f => f.key === k).choices.find(c => c[0] === rec[k])?.[1] || "—";
     ws = [w("Action", esc(ch("impAction")), rec.impAction === "recoup" ? "AR-xiii" : rec.impAction === "reconcile" ? "AR-xiv" : ""), w("Imprest account", esc(ch("impAccount"))),
-      rec.impAction === "recoup" ? w("Urgent request", rec.impUrgent === "yes" ? `<span class="bad">Yes</span>` : "No") : w("Cashbook and bank recon statement", rec.impCashbook ? "Attached" : `<span class="bad">Missing</span>`)];
+      w("Urgent request", rec.impUrgent === "yes" ? `<span class="bad">Yes</span>` : "No"),
+      ...(rec.impAction === "reconcile" ? [w("Cashbook and bank recon statement", rec.impCashbook ? "Attached" : `<span class="bad">Missing</span>`)] : [])];
   } else if (table === "requests" && isCol(rec)) {
     const matched = Object.values(S.matches).filter(m => m && m.status === "accepted").flatMap(m => m.allocations).filter(a => a.requestId === rec.id).reduce((s, a) => s + a.amount, 0);
     ws = [w("Collection type", esc(rec.colType || "—")), w("Total Amount", `SGD ${fmt(rec.amount)}`), w("BSU deposits matched", `SGD ${fmt(matched)}`, rec.amount ? `${fmt(Math.max(0, rec.amount - matched))} still to match` : "", bar(matched, rec.amount, "var(--ok)"))];

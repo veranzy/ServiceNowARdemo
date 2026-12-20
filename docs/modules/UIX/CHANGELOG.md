@@ -16,3 +16,4 @@
 | 2026-11-18 | Fix: with Show IDs on, the `WS-01` tag covered the bottom of the AR logo in the workspace header; it now sits on the header's bottom edge. |
 | 2026-11-18 | Decision 17: *Recurring billing* group removed from the list menu (Billing periods due, Active schedules, All schedules); schedules are under contracts. No IDs added or retired. |
 | 2026-11-18 | Decision 17: landing card *Billing periods due* removed (owner). |
+| 2026-12-20 | D33: demo bar **Diagram** link opens `diagram.html` at the part matching the screen (a table's box, the BSU step or the core flow). Demo tooling; no IDs added or retired. |

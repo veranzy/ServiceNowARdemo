@@ -455,6 +455,7 @@ body.sn-notes label.ffield[data-snid]::before,body.sn-notes .ffield[data-snid]::
 body.sn-notes .ws-head[data-snid]::before{top:auto;bottom:-8px}   /* WS-01: straddle the bottom edge, clear of the AR logo */
 body.sn-notes .ws-rail[data-snid]::before{top:auto;bottom:6px;right:50%;transform:translateX(50%)}
 .db-hint{color:#e6c8ff;font-size:12px}
+.demobar .db-link{text-decoration:none}
 
 /* ---------- responsive ---------- */
 @media (max-width:1100px){.rec-body.two{grid-template-columns:minmax(0,1fr)}}

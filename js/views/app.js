@@ -18,6 +18,18 @@ export function toast(text) {
   toastTimer = setTimeout(() => { S.ui.toast = null; const t = $("toast"); if (t) t.hidden = true; }, 3800);
 }
 
+// D33: the demo bar's Diagram link opens the end-to-end Excalidraw canvas (diagram.html) at the part that matches
+// the screen shown: a table's box in the data model, the BSU step, or the core flow. Demo tooling, not product.
+const DIAGRAM_BOX = { requests: "m-request", invoices: "m-invoice", deposits: "m-deposit", uploads: "m-ritm", bankAccounts: "m-bank",
+  schedules: "m-schedule", contacts: "m-contacts", documents: "m-contacts", customers: "m-customer", contracts: "m-contract" };
+function diagramHash() {
+  if (S.ui.persona === "project") return "#core-flow";
+  const w = S.ui.ws, tab = w.active !== "main" ? w.tabs.find(t => t.key === w.active) : null;
+  const table = tab ? tab.table : w.main.kind === "list" ? w.main.table : null;
+  if (table) return `#${DIAGRAM_BOX[table] || "data-model"}`;
+  return w.main.kind === "bsu" || w.main.kind === "depid" ? "#b1" : "#core-flow";
+}
+
 function demoBar() {
   const p = S.ui.persona, u = me();
   return `<div class="demobar" role="region" aria-label="Demo controls">
@@ -30,6 +42,7 @@ function demoBar() {
     <span class="sp"></span>
     <label class="switch" title="Purple ID tags for change requests: write '<ID> - <change>'"><input type="checkbox" id="notesToggle"${S.ui.notes ? " checked" : ""}><span>Show IDs</span></label>
     ${S.ui.notes ? `<span class="db-hint">Alt/Option+click an element to copy its ID</span>` : ""}
+    <a class="btn small ghost db-link" href="diagram.html${diagramHash()}" title="End-to-end diagram (Excalidraw): core flow and data model, opened at this screen">Diagram</a>
     <button type="button" class="btn small ghost" id="resetDemo">Reset demo</button>
   </div>`;
 }

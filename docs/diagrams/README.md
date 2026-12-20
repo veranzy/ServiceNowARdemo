@@ -33,3 +33,54 @@ Box colours come from the demo's own tokens (`css/styles.css`), one per kind of 
 | Manual step or platform table (`core_company`, `sc_req_item`) | `#eef0f2` | `#5f6670` |
 
 Keep one kind per colour. A box that opens a demo screen gets a `link` (`./#/ws/…` or `./#/portal/…`).
+
+## Draw a diagram in a chat
+
+1. Use the **Excalidraw connector**: call `read_me` once per chat, then `create_view` with a JSON array of elements.
+2. Start the array with a `cameraUpdate` (sizes 4:3 only: 800×600, 1200×900 or 1600×1200). Add more camera moves to walk
+   the reader through a large diagram; end on the whole picture.
+3. Draw in reading order: section, then each box with its label, then its arrows, then the next box.
+4. Apply the style above on every element: `roughness: 0`, `fontFamily: 2` (also inside `label`), the box colours by
+   kind, arrows `#5f6670` with `endArrowhead: "triangle"`. Text 16 or larger (arrow labels 14).
+5. Boxes 200 × 80 with at least 50 px between them; keep labels to two short lines (about 22 characters each) or the
+   text spills out. Put a label on an arrow only when the arrow is long enough for it.
+6. To change a diagram already drawn in the chat, start a new `create_view` with `{"type": "restoreCheckpoint", "id": …}`
+   and add or `delete` elements.
+7. To show the end-to-end canvas in a chat, run the generator (below) and pass its `view.json` to `create_view`.
+
+## Update the end-to-end canvas
+
+The canvas is generated, so layout and style stay consistent. Change the source, not the `.excalidraw` file by hand.
+
+| File | What |
+|---|---|
+| [`../../tools/diagrams/end_to_end.py`](../../tools/diagrams/end_to_end.py) | The source: grid (6 columns, `C`), sections, lanes, boxes, arrows and the style. `box(id, column, y, text, kind, link)`, `arrow(id, from, side, to, side, label)` |
+| [`../../tools/diagrams/convert.cjs`](../../tools/diagrams/convert.cjs) | Turns the generated skeleton into a real `.excalidraw` file with the Excalidraw library |
+| [`end-to-end.excalidraw`](end-to-end.excalidraw) | The result, read by `diagram.html` |
+| `../../diagram.html` | The viewer: sections `#core-flow` (zone `zone-flow`), `#data-model` (zone `zone-model`), any box id |
+| `DIAGRAM_BOX` in [`../../js/views/app.js`](../../js/views/app.js) | Which box the demo bar's **Diagram** link opens for each workspace list |
+
+Steps:
+
+1. Edit `tools/diagrams/end_to_end.py`. **Box ids are stable** (they are shared links and used by `DIAGRAM_BOX`):
+   `p…` portal steps, `w…` workspace steps, `b…` bank statement steps, `m-<table>` data model tables. Add new ids;
+   don't rename or reuse old ones. A box that opens a demo screen gets a link such as `"/ws/list/invoices/all"`.
+2. Fetch the Excalidraw packages once per session:
+   ```
+   mkdir -p /tmp/excalidraw-npm && cd /tmp/excalidraw-npm
+   npm pack @excalidraw/excalidraw@0.17.6 react@18.2.0 react-dom@18.2.0
+   for f in *.tgz; do d=${f%.tgz}; mkdir -p $d && tar xzf $f -C $d; done
+   ```
+3. Generate and convert (from the repo root):
+   ```
+   python3 tools/diagrams/end_to_end.py /tmp/canvas
+   NODE_PATH=$(npm root -g) node tools/diagrams/convert.cjs /tmp/canvas/skeleton.json docs/diagrams/end-to-end.excalidraw
+   ```
+4. Look at it: serve the repo (`python3 -m http.server`) and open `diagram.html#all`, `#core-flow`, `#data-model`.
+   Check that no label spills out of its box and no arrow crosses a box. (`diagram.html` loads the library from
+   unpkg; if that host is blocked, route it to `/tmp/excalidraw-npm` in Playwright.)
+5. If a list's box changed, update `DIAGRAM_BOX`. Commit the source and the `.excalidraw` file together, in the same
+   commit as the flow or table change (D33).
+
+The owner may also edit the canvas by hand in `diagram.html` (**Edit**, **Download .excalidraw**). Then port the change
+into `end_to_end.py` too, or the next generated version will undo it.

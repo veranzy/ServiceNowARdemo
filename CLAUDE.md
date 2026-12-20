@@ -86,7 +86,8 @@ Singapore context: SGD, local bank CSV formats, UEN / ACRA.
 connector) rather than long text. The shared end-to-end canvas is `docs/diagrams/end-to-end.excalidraw`, viewed at
 `diagram.html` (links `#core-flow`, `#data-model`, `#<box id>`). When a change alters the core flow or how tables
 link, update the canvas in the same commit. Style: clean corporate (straight lines, sans-serif, soft tints from the
-demo's colours, grey arrows, no legend), for the canvas and chat diagrams alike; settings in `docs/diagrams/README.md`.
+demo's colours, grey arrows, no legend), for the canvas and chat diagrams alike. **All drawing instructions** (style,
+chat diagrams, updating the canvas from `tools/diagrams/end_to_end.py`) are in `docs/diagrams/README.md`: follow them.
 
 **Instruction changes**
 
@@ -126,6 +127,7 @@ demo's colours, grey arrows, no legend), for the canvas and chat diagrams alike;
 | 2026-11-27 | Core flow and checking: billing lines are the AR-i's billing line items rows (print-only, linked to case and contract); *Generate invoice* on the case replaces the 1st invoice on Closed complete (CCI decision 23). | Owner |
 | 2026-12-20 | Visuals: chats use Excalidraw diagrams; end-to-end canvas `docs/diagrams/end-to-end.excalidraw`, viewer `diagram.html`, Diagram link in the demo bar (D33). | Owner |
 | 2026-12-20 | Visuals: Excalidraw style is clean corporate for the canvas and chat diagrams; settings in `docs/diagrams/README.md` (D33 amended). | Owner |
+| 2026-12-20 | Visuals: all drawing instructions kept in the repo (`docs/diagrams/README.md`); the canvas is generated from `tools/diagrams/end_to_end.py` with `tools/diagrams/convert.cjs`. | Owner |
 
 ## How we work: modules, one at a time
 

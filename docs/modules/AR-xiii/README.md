@@ -3,7 +3,8 @@
 **Status:** In prototype
 **Persona(s):** Project team (portal), AR team (workspace)
 **Demo:** portal → AR forms → **AR-xiii · AR-xiv Imprest account** (`#/portal/form/AR-xiii`); workspace → AR requests →
-**All Imprest account**.
+**All Imprest account** (demo cases ARQ0001024 urgent Recoup, work in progress; ARQ0001025 Reconcile, New;
+ARQ0001026 Recoup, closed complete; numbers as on a fresh demo).
 
 Files in this folder: this spec, [DECISIONS.md](DECISIONS.md), [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md),
 [CHANGELOG.md](CHANGELOG.md). Cross-module decision: D34 (`../../DECISIONS.md`).

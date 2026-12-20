@@ -157,6 +157,34 @@ function refundCases() {
     ar10Payees: [{ payee: "Peter Lim", amount: 25000 }, { payee: "Kallang Events Pte Ltd", amount: 100000 }] }, pm2, 1, "ar10Tasks");
 }
 
+/** Imprest account (AR-xiii, AR-xiv; D34), demo: an urgent Recoup AR is working, a Reconcile still New with its files,
+ *  and a Recoup closed complete. Fictional data; account names are the placeholders (AR-xiii open question 2). */
+function imprestCases() {
+  const pm = S.users.find(u => u.id === "u_pm1"), pm2 = S.users.find(u => u.id === "u_pm2"); if (!pm || !pm2) return;
+  const mm = d => { const [y, m] = addDays(isoToday(), -d).split("-"); return `${m}/${y}`; };
+  const make = (vals, by, days, ar, state, notes = []) => {
+    const opened = addDays(isoToday(), -days), at = opened + "T11:00:00";
+    const r = createRequest({ form: "IMP", requesterName: by.name, requesterEmail: by.email, ccList: "", attachments: [], impDate: opened, ar10Ack: true, ...vals }, { requestedBy: by.id, opened });
+    if (ar) { r.assignedTo = ar; r.state = "work_in_progress"; journal(r, "system", `Assigned to ${S.users.find(u => u.id === ar)?.name || "AR"}.`, ar); }
+    for (const [kind, text] of notes) journal(r, kind, text, ar || "u_ar1");
+    if (state !== r.state) { r.state = state; journal(r, "system", `State changed to ${state === "closed_complete" ? "Closed complete" : state}.`, ar || "u_ar1"); }
+    r.activity.forEach(e => { e.at = at; }); r.updated = opened;
+    S.history.push({ table: "requests", id: r.id, at, by: by.id, kind: "created" });
+  };
+  make({ department: "Digital", deptSubBu: "Data & AI", impUrgent: "yes", urgentReason: "The float is almost used up and the team has site visits next week.",
+    impAction: "recoup", impAccount: "A", impFloat: "IF-0012", impSubject: `Imprest account A - ${mm(1)}`,
+    impDesc: "Recoup of petty cash spent on site visit transport and meeting refreshments. Receipts listed in the template.", attachments: ["Imprest_recoup_IF-0012.xlsx", "Receipts_batch_1.pdf"] },
+    pm, 1, "u_ar1", "work_in_progress", [["work_note", "Checking the receipts against the template totals."]]);
+  make({ department: "Logistics", deptSubBu: "Warehousing", impUrgent: "no",
+    impAction: "reconcile", impAccount: "B", impSubject: `Imprest account B - ${mm(20)}`,
+    impDesc: "Month-end reconciliation of imprest account B. Cashbook and bank balances agree.",
+    impCashbook: "Cashbook_bank_recon_B.pdf", impReconXl: "Cashbook_bank_recon_B.xlsx", impBankStmt: "Bank_statement_B.pdf" }, pm2, 3, null, "new");
+  make({ department: "Logistics", deptSubBu: "Freight", impUrgent: "no",
+    impAction: "recoup", impAccount: "C", impFloat: "IF-0007", impSubject: `Imprest account C - ${mm(40)}`,
+    impDesc: "Recoup of courier and parking expenses.", attachments: ["Imprest_recoup_IF-0007.xlsx"] },
+    pm2, 12, "u_ar2", "closed_complete", [["comment", "The recoup has been processed and the float topped up."]]);
+}
+
 /** Build cases from CSV text. Returns the number of cases added. */
 export function addCases(text) {
   const rows = parseCSV(text || ""); if (rows.length < 2) return 0;
@@ -196,6 +224,7 @@ export function addCases(text) {
   }
   collectionCases();   // AR-iii decision 23 (replaces the decision 21 set)
   refundCases();       // AR-ii (#13)
+  imprestCases();      // AR-xiii, AR-xiv (D34)
   scheduleHistory();
   for (const num of CLOSED_RECURRING) {
     const r = S.requests.find(x => x.number === num);

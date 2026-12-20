@@ -21,12 +21,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 1016142728,
+      "seed": 913922421,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510389,
+      "updated": 1797770908663,
       "link": null,
       "locked": false,
       "text": "GL tagging during BSU matching (proposal)",
@@ -57,12 +57,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 1699102968,
+      "seed": 192603227,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510391,
+      "updated": 1797770908664,
       "link": null,
       "locked": false,
       "text": "Tags are created when AR saves a match; AR confirms them later",
@@ -95,12 +95,12 @@
       "roundness": {
         "type": 3
       },
-      "seed": 703883912,
+      "seed": 693658325,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510391,
+      "updated": 1797770908665,
       "link": null,
       "locked": false
     },
@@ -122,12 +122,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 1841521144,
+      "seed": 15966459,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510392,
+      "updated": 1797770908666,
       "link": null,
       "locked": false,
       "text": "Where codes come from",
@@ -160,17 +160,17 @@
       "roundness": {
         "type": 3
       },
-      "seed": 1276500360,
+      "seed": 1917796405,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "V-pU3Snz-yZK-sQSC-T4m"
+          "id": "H4Nho_NSpO0jSJ8ke7iqb"
         }
       ],
-      "updated": 1797770510392,
+      "updated": 1797770908666,
       "link": null,
       "locked": false
     },
@@ -194,17 +194,17 @@
       "roundness": {
         "type": 3
       },
-      "seed": 200565496,
+      "seed": 225167771,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "rxrFC9LlcwawiljOkjQLP"
+          "id": "Qp8r-MGQmLNfxHkFT4LxQ"
         }
       ],
-      "updated": 1797770510392,
+      "updated": 1797770908666,
       "link": null,
       "locked": false
     },
@@ -228,17 +228,17 @@
       "roundness": {
         "type": 3
       },
-      "seed": 640772232,
+      "seed": 658731413,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "PpBDX2YTRhzQ3xUtAuPqp"
+          "id": "G6BvbA5pK0EZlNme6poBY"
         }
       ],
-      "updated": 1797770510392,
+      "updated": 1797770908666,
       "link": null,
       "locked": false
     },
@@ -262,17 +262,17 @@
       "roundness": {
         "type": 3
       },
-      "seed": 509428728,
+      "seed": 1981144635,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "PRhETmz2JPFeIPHi4Aq-o"
+          "id": "BjBkkTfSkKS6fp2H5_nbG"
         }
       ],
-      "updated": 1797770510392,
+      "updated": 1797770908666,
       "link": null,
       "locked": false
     },
@@ -296,17 +296,17 @@
       "roundness": {
         "type": 3
       },
-      "seed": 1946359688,
+      "seed": 90863349,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "dcBPNoyR6w7fha1BcZLuj"
+          "id": "GEz1HFgoaAwSMpoQi8IrB"
         }
       ],
-      "updated": 1797770510392,
+      "updated": 1797770908666,
       "link": null,
       "locked": false
     },
@@ -330,17 +330,17 @@
       "roundness": {
         "type": 3
       },
-      "seed": 318899448,
+      "seed": 903110363,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "aHX_PN0k2NiXA9EzKaan2"
+          "id": "hulKQkDTzlV2sgsUOoVri"
         }
       ],
-      "updated": 1797770510392,
+      "updated": 1797770908666,
       "link": null,
       "locked": false
     },
@@ -348,9 +348,9 @@
       "id": "m2",
       "type": "rectangle",
       "x": 420,
-      "y": 280,
+      "y": 260,
       "width": 330,
-      "height": 110,
+      "height": 170,
       "angle": 0,
       "strokeColor": "#b03a2e",
       "backgroundColor": "#f8e1de",
@@ -364,17 +364,17 @@
       "roundness": {
         "type": 3
       },
-      "seed": 432465544,
+      "seed": 122277973,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "F0tkLfL4PYlQI-BUV5v9J"
+          "id": "RYikD60VUfjyrzTyDJzMR"
         }
       ],
-      "updated": 1797770510392,
+      "updated": 1797770908666,
       "link": null,
       "locked": false
     },
@@ -384,7 +384,7 @@
       "x": 585,
       "y": 220,
       "width": 0,
-      "height": 60,
+      "height": 40,
       "angle": 0,
       "strokeColor": "#5f6670",
       "backgroundColor": "transparent",
@@ -396,12 +396,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 2003215864,
+      "seed": 1194969979,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510392,
+      "updated": 1797770908666,
       "link": null,
       "locked": false,
       "points": [
@@ -411,7 +411,7 @@
         ],
         [
           0,
-          59.5
+          39.5
         ]
       ],
       "lastCommittedPoint": null,
@@ -438,12 +438,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 339269000,
+      "seed": 985071029,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510392,
+      "updated": 1797770908667,
       "link": null,
       "locked": false,
       "points": [
@@ -480,12 +480,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 143599352,
+      "seed": 780706843,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510392,
+      "updated": 1797770908667,
       "link": null,
       "locked": false,
       "points": [
@@ -522,12 +522,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 1754588296,
+      "seed": 1456963349,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510392,
+      "updated": 1797770908667,
       "link": null,
       "locked": false,
       "points": [
@@ -564,12 +564,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 1124042744,
+      "seed": 1135831227,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510392,
+      "updated": 1797770908667,
       "link": null,
       "locked": false,
       "points": [
@@ -608,17 +608,17 @@
       "roundness": {
         "type": 3
       },
-      "seed": 345445256,
+      "seed": 304141429,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "GLXOqcg3ea5ryDktpQDPf"
+          "id": "ZyqHNvLaGwY3RAA9SXGgB"
         }
       ],
-      "updated": 1797770510392,
+      "updated": 1797770908667,
       "link": null,
       "locked": false
     },
@@ -626,9 +626,9 @@
       "id": "a23",
       "type": "arrow",
       "x": 585,
-      "y": 390,
+      "y": 430,
       "width": 0,
-      "height": 70,
+      "height": 30,
       "angle": 0,
       "strokeColor": "#5f6670",
       "backgroundColor": "transparent",
@@ -640,12 +640,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 1924909304,
+      "seed": 1012701531,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510392,
+      "updated": 1797770908667,
       "link": null,
       "locked": false,
       "points": [
@@ -655,7 +655,7 @@
         ],
         [
           0,
-          69.5
+          29.5
         ]
       ],
       "lastCommittedPoint": null,
@@ -682,17 +682,17 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 2122015368,
+      "seed": 945323477,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "BWETC_BPdI_2PAZ7PI2mM"
+          "id": "8UFOUNU33nr02RQ4pimIj"
         }
       ],
-      "updated": 1797770510392,
+      "updated": 1797770908667,
       "link": null,
       "locked": false,
       "points": [
@@ -731,17 +731,17 @@
       "roundness": {
         "type": 3
       },
-      "seed": 1128786424,
+      "seed": 1977005563,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "bA_0Y2mZ1nhGNgrYy_sW_"
+          "id": "mY-pNGSn34l20IBJube33"
         }
       ],
-      "updated": 1797770510392,
+      "updated": 1797770908667,
       "link": null,
       "locked": false
     },
@@ -763,12 +763,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 1694355848,
+      "seed": 9698101,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510392,
+      "updated": 1797770908667,
       "link": null,
       "locked": false,
       "points": [
@@ -807,17 +807,17 @@
       "roundness": {
         "type": 3
       },
-      "seed": 1336404728,
+      "seed": 2133081755,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "Nr_PHTtX_u-GpV4CsYm9Q"
+          "id": "R4Zu6GthLnCWWd6iZ6H3d"
         }
       ],
-      "updated": 1797770510392,
+      "updated": 1797770908667,
       "link": null,
       "locked": false
     },
@@ -839,12 +839,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 1331323016,
+      "seed": 590924949,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510392,
+      "updated": 1797770908667,
       "link": null,
       "locked": false,
       "points": [
@@ -867,9 +867,9 @@
       "id": "ex1",
       "type": "text",
       "x": 830,
-      "y": 140,
-      "width": 264.171875,
-      "height": 73.6,
+      "y": 110,
+      "width": 313.546875,
+      "height": 147.2,
       "angle": 0,
       "strokeColor": "#5f6670",
       "backgroundColor": "transparent",
@@ -881,22 +881,22 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 845138936,
+      "seed": 1660400443,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510393,
+      "updated": 1797770908668,
       "link": null,
       "locked": false,
-      "text": "Example: S$ 2,000 pays part of a\nS$ 5,000 invoice (lines 3,000 / 2,000)\n-> S$ 1,200 to line 1's codes\n-> S$ 800 to line 2's codes",
+      "text": "Partial match example: S$ 2,180 pays\n40% of a S$ 5,450 invoice\n(line 1: 3,000 + GST 270;\nline 2: 2,000 + GST 180)\n-> line 1 share 1,308 = net 1,200 + GST 108\n-> line 2 share 872 = net 800 + GST 72\nSeparate GST tags: four tags.\nIn line tags: 1,308 and 872.",
       "fontSize": 16,
       "fontFamily": 2,
       "textAlign": "left",
       "verticalAlign": "top",
-      "baseline": 69,
+      "baseline": 143,
       "containerId": null,
-      "originalText": "Example: S$ 2,000 pays part of a\nS$ 5,000 invoice (lines 3,000 / 2,000)\n-> S$ 1,200 to line 1's codes\n-> S$ 800 to line 2's codes",
+      "originalText": "Partial match example: S$ 2,180 pays\n40% of a S$ 5,450 invoice\n(line 1: 3,000 + GST 270;\nline 2: 2,000 + GST 180)\n-> line 1 share 1,308 = net 1,200 + GST 108\n-> line 2 share 872 = net 800 + GST 72\nSeparate GST tags: four tags.\nIn line tags: 1,308 and 872.",
       "lineHeight": 1.15
     },
     {
@@ -917,12 +917,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 2102202248,
+      "seed": 805073397,
       "version": 1,
       "versionNonce": 0,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510394,
+      "updated": 1797770908668,
       "link": null,
       "locked": false,
       "text": "Change a GL account: AR edits the tag\n(edited = true; history keeps old codes)\nExport to the external system: later",
@@ -936,11 +936,11 @@
       "lineHeight": 1.15
     },
     {
-      "id": "V-pU3Snz-yZK-sQSC-T4m",
+      "id": "H4Nho_NSpO0jSJ8ke7iqb",
       "type": "text",
-      "x": 54.59375,
+      "x": 51.71484375,
       "y": 161.6,
-      "width": 230.8125,
+      "width": 236.5703125,
       "height": 36.8,
       "angle": 0,
       "strokeColor": "#1d7a4f",
@@ -953,26 +953,26 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 359894264,
+      "seed": 833852379,
       "version": 2,
-      "versionNonce": 1460788872,
+      "versionNonce": 602172245,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510395,
+      "updated": 1797770908670,
       "link": null,
       "locked": false,
-      "text": "Invoice lines\naccount code + cost centre each",
+      "text": "Invoice lines\nnet and GST amounts with codes",
       "fontSize": 16,
       "fontFamily": 2,
       "textAlign": "center",
       "verticalAlign": "middle",
       "baseline": 32,
       "containerId": "s1",
-      "originalText": "Invoice lines\naccount code + cost centre each",
+      "originalText": "Invoice lines\nnet and GST amounts with codes",
       "lineHeight": 1.15
     },
     {
-      "id": "rxrFC9LlcwawiljOkjQLP",
+      "id": "Qp8r-MGQmLNfxHkFT4LxQ",
       "type": "text",
       "x": 57.9375,
       "y": 246.6,
@@ -989,12 +989,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 1114058232,
+      "seed": 1265262715,
       "version": 2,
-      "versionNonce": 1566887304,
+      "versionNonce": 1061566645,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510395,
+      "updated": 1797770908670,
       "link": null,
       "locked": false,
       "text": "AR4 rows\nAmount for Each Account Code",
@@ -1008,7 +1008,7 @@
       "lineHeight": 1.15
     },
     {
-      "id": "PpBDX2YTRhzQ3xUtAuPqp",
+      "id": "G6BvbA5pK0EZlNme6poBY",
       "type": "text",
       "x": 59.29296875,
       "y": 331.6,
@@ -1025,12 +1025,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 842968824,
+      "seed": 1776195867,
       "version": 2,
-      "versionNonce": 427941000,
+      "versionNonce": 466049557,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510396,
+      "updated": 1797770908671,
       "link": null,
       "locked": false,
       "text": "AR5 case lines\ncoding assumed (AR-iii OQ 22)",
@@ -1044,7 +1044,7 @@
       "lineHeight": 1.15
     },
     {
-      "id": "PRhETmz2JPFeIPHi4Aq-o",
+      "id": "BjBkkTfSkKS6fp2H5_nbG",
       "type": "text",
       "x": 60.6328125,
       "y": 416.6,
@@ -1061,12 +1061,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 494800888,
+      "seed": 1786953147,
       "version": 2,
-      "versionNonce": 220531592,
+      "versionNonce": 39669621,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510396,
+      "updated": 1797770908671,
       "link": null,
       "locked": false,
       "text": "AR3 rows: open (AR-iii OQ 21)\ne.g. lookup by collection type",
@@ -1080,7 +1080,7 @@
       "lineHeight": 1.15
     },
     {
-      "id": "dcBPNoyR6w7fha1BcZLuj",
+      "id": "GEz1HFgoaAwSMpoQi8IrB",
       "type": "text",
       "x": 89.5078125,
       "y": 501.6,
@@ -1097,12 +1097,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 204034296,
+      "seed": 1484344923,
       "version": 2,
-      "versionNonce": 579492488,
+      "versionNonce": 21862613,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510396,
+      "updated": 1797770908671,
       "link": null,
       "locked": false,
       "text": "Payment mode default\nfor the unmatched part",
@@ -1116,7 +1116,7 @@
       "lineHeight": 1.15
     },
     {
-      "id": "aHX_PN0k2NiXA9EzKaan2",
+      "id": "hulKQkDTzlV2sgsUOoVri",
       "type": "text",
       "x": 485.83203125,
       "y": 147.4,
@@ -1133,12 +1133,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 1707373048,
+      "seed": 915720955,
       "version": 2,
-      "versionNonce": 476957064,
+      "versionNonce": 1110292021,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510397,
+      "updated": 1797770908672,
       "link": null,
       "locked": false,
       "text": "1. AR saves a match\nNew allocation shows a\nGL tag preview before Save",
@@ -1152,12 +1152,12 @@
       "lineHeight": 1.15
     },
     {
-      "id": "F0tkLfL4PYlQI-BUV5v9J",
+      "id": "RYikD60VUfjyrzTyDJzMR",
       "type": "text",
-      "x": 466.265625,
-      "y": 298.2,
-      "width": 237.46875,
-      "height": 73.6,
+      "x": 450.515625,
+      "y": 280.6,
+      "width": 268.96875,
+      "height": 128.79999999999998,
       "angle": 0,
       "strokeColor": "#b03a2e",
       "backgroundColor": "transparent",
@@ -1169,26 +1169,26 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 22246136,
+      "seed": 156742555,
       "version": 2,
-      "versionNonce": 101406856,
+      "versionNonce": 534980501,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510397,
+      "updated": 1797770908672,
       "link": null,
       "locked": false,
-      "text": "2. GL tagger\nbusiness rule on x_ar_allocation\nsplits the allocation value pro rata\nover the source lines, cents exact",
+      "text": "2. GL tagger\nbusiness rule on x_ar_allocation\nsplits the matched amount pro rata\nover the source lines; each line share\nsplits into net + GST (GST first, cents,\nno rounding up). GST: own tag or in\nthe line's tag (AR chooses per line)",
       "fontSize": 16,
       "fontFamily": 2,
       "textAlign": "center",
       "verticalAlign": "middle",
-      "baseline": 69,
+      "baseline": 124,
       "containerId": "m2",
-      "originalText": "2. GL tagger\nbusiness rule on x_ar_allocation\nsplits the allocation value pro rata\nover the source lines, cents exact",
+      "originalText": "2. GL tagger\nbusiness rule on x_ar_allocation\nsplits the matched amount pro rata\nover the source lines; each line share\nsplits into net + GST (GST first, cents,\nno rounding up). GST: own tag or in\nthe line's tag (AR chooses per line)",
       "lineHeight": 1.15
     },
     {
-      "id": "GLXOqcg3ea5ryDktpQDPf",
+      "id": "ZyqHNvLaGwY3RAA9SXGgB",
       "type": "text",
       "x": 474.265625,
       "y": 486.6,
@@ -1205,12 +1205,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 895112184,
+      "seed": 552896571,
       "version": 2,
-      "versionNonce": 589236104,
+      "versionNonce": 2091085045,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510397,
+      "updated": 1797770908673,
       "link": null,
       "locked": false,
       "text": "3. GL tag rows on the bank line\nstate: Proposed",
@@ -1224,7 +1224,7 @@
       "lineHeight": 1.15
     },
     {
-      "id": "BWETC_BPdI_2PAZ7PI2mM",
+      "id": "8UFOUNU33nr02RQ4pimIj",
       "type": "text",
       "x": 338.486328125,
       "y": 509.45,
@@ -1241,12 +1241,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 1742542072,
+      "seed": 592300251,
       "version": 2,
-      "versionNonce": 1608832648,
+      "versionNonce": 1475610197,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510399,
+      "updated": 1797770908675,
       "link": null,
       "locked": false,
       "text": "remainder",
@@ -1260,7 +1260,7 @@
       "lineHeight": 1.15
     },
     {
-      "id": "bA_0Y2mZ1nhGNgrYy_sW_",
+      "id": "mY-pNGSn34l20IBJube33",
       "type": "text",
       "x": 886.9453125,
       "y": 477.4,
@@ -1277,12 +1277,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 509588984,
+      "seed": 1442182523,
       "version": 2,
-      "versionNonce": 1092142472,
+      "versionNonce": 615150517,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510399,
+      "updated": 1797770908676,
       "link": null,
       "locked": false,
       "text": "4. AR reviews and confirms\nCoding tab / Coding review list\nstate: Confirmed",
@@ -1296,7 +1296,7 @@
       "lineHeight": 1.15
     },
     {
-      "id": "Nr_PHTtX_u-GpV4CsYm9Q",
+      "id": "R4Zu6GthLnCWWd6iZ6H3d",
       "type": "text",
       "x": 459.8203125,
       "y": 647.4,
@@ -1313,12 +1313,12 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 233191160,
+      "seed": 674205211,
       "version": 2,
-      "versionNonce": 1408685192,
+      "versionNonce": 1592538389,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1797770510400,
+      "updated": 1797770908676,
       "link": null,
       "locked": false,
       "text": "Remove match\nallocation and its tags -> Removed;\nremainder recalculated",

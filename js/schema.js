@@ -41,10 +41,12 @@ export const IMPREST_ACTIONS = [["recoup", "Recoup"], ["reconcile", "Reconcile"]
 export const IMPREST_ACCOUNTS = [["A", "Imprest account A"], ["B", "Imprest account B"], ["C", "Imprest account C"]];
 export const COLLECTIONS_FORM = "COL";
 /** Workspace-created AR forms (D35): no portal form; AR creates the case in the workspace (New on the form's list) and picks the requester.
- *  AR-xi: deposit / imprest account reconciliation (AR-xi module). Form names are placeholders. */
-export const WS_FORMS = ["AR-xi"];
-export const WS_FORM_NAMES = { "AR-xi": "Deposit / imprest account reconciliation" };
+ *  AR-xi: deposit / imprest account reconciliation (AR-xi module); AR-xvi: bank reconciliation (AR-xvi module). Form names are placeholders. */
+export const WS_FORMS = ["AR-xi", "AR-xvi"];
+export const WS_FORM_NAMES = { "AR-xi": "Deposit / imprest account reconciliation", "AR-xvi": "Bank reconciliation" };
 /** AR-xi account type and account (AR-xi decisions 2, 3). Placeholder accounts until the client gives the real list (AR-xi open question 2). [value, label, account type] */
+/** AR-xvi bank account dropdown (AR-xvi decision 3): placeholders until the client gives the list (AR-xvi open question 2). */
+export const BANK_RECON_ACCOUNTS = [["A", "Bank account A"], ["B", "Bank account B"], ["C", "Bank account C"]];
 export const RECON_ACCT_TYPES = [["deposit", "Deposit account"], ["imprest", "Imprest account"]];
 export const RECON_ACCOUNTS = [["DEP-A", "Deposit account A", "deposit"], ["DEP-B", "Deposit account B", "deposit"], ["IMP-A", "Imprest account A", "imprest"], ["IMP-B", "Imprest account B", "imprest"], ["IMP-C", "Imprest account C", "imprest"]];
 export const AR_FORMS = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi"].map((r, n) => ({
@@ -142,7 +144,13 @@ export const TABLES = {
       { key: "docCashbookRecon", name: "doc_cashbook_recon_statement", label: "Cash book recon statement (PDF / Excel)", type: "Attachment", wsUpload: true, accept: ".pdf,.xlsx,.xls", showIf: { key: "reconAcctType", eq: "imprest" }, help: "AR-xi Imprest account. Optional; one file, PDF or Excel (AR-xi open question 3)" },
       { key: "docBankReconImp", name: "doc_bank_recon_imprest", label: "Bank recon statement (PDF / Excel)", type: "Attachment", wsUpload: true, accept: ".pdf,.xlsx,.xls", showIf: { key: "reconAcctType", eq: "imprest" }, help: "AR-xi Imprest account. Optional; one file, PDF or Excel (AR-xi open question 3)" },
       { key: "docBankStmtImp", name: "doc_bank_statement_imprest", label: "Bank statement", type: "Attachment", wsUpload: true, showIf: { key: "reconAcctType", eq: "imprest" }, help: "AR-xi Imprest account. Optional (AR-xi open question 3)" },
-      // Internal review (AR-xi decision 4): Assignment group, Assigned to, Date of endorsement, State (the case state), Remarks
+      // AR-xvi bank reconciliation (AR-xvi decisions 2, 3)
+      { key: "bankReconAccount", name: "bank_recon_account", label: "Bank account", type: "Choice", choices: BANK_RECON_ACCOUNTS, showIf: { key: "form", eq: "AR-xvi" }, help: "AR-xvi. Mandatory dropdown. Placeholder choices; real list and how it is managed (fixed list or the Bank accounts table): AR-xvi open question 2" },
+      { key: "docControlBook", name: "doc_control_book", label: "Control book", type: "Attachment", wsUpload: true, showIf: { key: "form", eq: "AR-xvi" }, help: "AR-xvi upload. Optional (AR-xvi open question 3)" },
+      { key: "docBankRecon", name: "doc_bank_recon_statement", label: "Bank recon statement", type: "Attachment", wsUpload: true, showIf: { key: "form", eq: "AR-xvi" }, help: "AR-xvi upload. Optional (AR-xvi open question 3)" },
+      { key: "docBankStatement", name: "doc_bank_statement", label: "Bank statement", type: "Attachment", wsUpload: true, showIf: { key: "form", eq: "AR-xvi" }, help: "AR-xvi upload. Optional (AR-xvi open question 3)" },
+      { key: "docGlBalance", name: "doc_gl_balance_activity", label: "GL balance and activity/transaction reports", type: "Attachment", wsUpload: true, showIf: { key: "form", eq: "AR-xvi" }, help: "AR-xvi upload. Optional; one file (AR-xvi open question 3)" },
+      // Internal review (AR-xi decision 4, AR-xvi decision 4): Assignment group, Assigned to, Date of endorsement, State (the case state), Remarks
       { key: "endorsementDate", name: "endorsement_date", label: "Date of endorsement", type: "Date", showIf: { key: "form", in: WS_FORMS }, help: "Workspace-created forms, Internal review. Optional; set by AR (AR-xi decision 4)" },
       { key: "colOrigin", name: "submission_origin", label: "Submission Origin", type: "Choice", choices: [["manual", "Manual"], ["system", "System-generated from unreconciled bank statement"]], readonly: true, help: "Collections (#9 §6). System-managed: Manual for portal submissions; system-generated cases are a later phase (AR-iii decision 10)" },
       { key: "colType", name: "collection_type", label: "Collection type", type: "Choice", choices: COLLECTION_TYPES, help: "Collections form (AR-iii module, D30). Mandatory; first question after General information, preselected from the catalogue tile. Choice labels are the codes until the owner gives the wording" },
@@ -689,8 +697,8 @@ export const RECORD_PRODUCER_IMP = {
 };
 /** Workspace-created AR forms (D35): no record producer. A list UI action New opens the case form with ar_form preset; a business rule fills the rest. */
 export const WORKSPACE_CASES = {
-  name: "Workspace-created AR cases (AR-xi)",
+  name: `Workspace-created AR cases (${WS_FORMS.join(", ")})`,
   forms: WS_FORMS,
-  script: "Before insert, ar_form in (AR-xi): current.opened_by = gs.getUserID() (the AR officer); requester_name / requester_email = requested_for.name / .email; department defaults from requested_for.department (client script on change, AR can change it); assignment_group = <AR team group> when empty; state = new when empty; short_description = '<account type> recon – <account> – <recon_date>'. Before update: requester_name / requester_email follow requested_for"
+  script: "Before insert, ar_form in (AR-xi, AR-xvi): current.opened_by = gs.getUserID() (the AR officer); requester_name / requester_email = requested_for.name / .email; department defaults from requested_for.department (client script on change, AR can change it); assignment_group = <AR team group> when empty; state = new when empty; short_description = AR-xi '<account type> recon – <account> – <recon_date>', AR-xvi 'Bank recon – <bank account> – <recon_date>'. Before update: requester_name / requester_email follow requested_for"
 };
 export const RECORD_PRODUCERS = [RECORD_PRODUCER, RECORD_PRODUCER_ARIX, RECORD_PRODUCER_COL, RECORD_PRODUCER_AR2, RECORD_PRODUCER_AR10, RECORD_PRODUCER_IMP];

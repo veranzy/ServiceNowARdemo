@@ -206,7 +206,8 @@ export const REQ_FORM_LISTS = [
   // D34: one list for the Imprest account form (AR-xiii, AR-xiv)
   { form: "IMP", filter: "all_imp", label: "All Imprest account", note: "LST-REQ-IMP", cols: [...REQ_COLS_DEFAULT] },
   // D35: workspace-created forms; the list has New (AR creates the case). No customer or value columns
-  { form: "AR-xi", filter: "all_arxi", label: "All AR-xi", note: "LST-REQ-ARXI", newable: "UA-REQ-newarxi", cols: ["number", "form", "title", "department", "state", "assignedTo", "requestedBy", "opened"] }
+  { form: "AR-xi", filter: "all_arxi", label: "All AR-xi", note: "LST-REQ-ARXI", newable: "UA-REQ-newarxi", cols: ["number", "form", "title", "department", "state", "assignedTo", "requestedBy", "opened"] },
+  { form: "AR-xvi", filter: "all_arxvi", label: "All AR-xvi", note: "LST-REQ-ARXVI", newable: "UA-REQ-newarxvi", cols: ["number", "form", "title", "department", "state", "assignedTo", "requestedBy", "opened"] }
 ];
 for (const l of REQ_FORM_LISTS) LISTS.requests.filters[l.filter] = [l.label, r => (r.form || "AR-i") === l.form];
 /** A list's filter; deposits also take ritm-<RITM number>: the lines of one upload (BSU decision 23). */
@@ -421,7 +422,7 @@ export function splitPlan(g, t) {
 }
 
 // ---------- record pages ----------
-const isWs = r => WS_FORMS.includes(r.form), isXi = r => r.form === "AR-xi";   // D35 workspace-created forms
+const isWs = r => WS_FORMS.includes(r.form), isXi = r => r.form === "AR-xi", isXvi = r => r.form === "AR-xvi";   // D35 workspace-created forms
 const has = k => r => !!r[k], not = k => r => !r[k], isIx = r => r.form === "AR-ix", isI = r => isARi(r), isCol = r => r.form === "COL", isAR2 = r => r.form === "AR-ii", isAR10 = r => r.form === "AR-x", isImp = r => r.form === "IMP";
 /** Task choice label and state chip (AR2 / AR10 tasks). */
 const choiceLabel = (t, k, v) => TABLES[t].fields.find(f => f.key === k).choices.find(c => c[0] === v)?.[1] || v || "—";
@@ -479,6 +480,9 @@ const LAYOUT = {
     // AR-xi form view (D35; AR-xi decisions 2–4). Section names: placeholders (AR-xi open question 1)
     ["2. Reconciliation details", ["reconAcctType", "reconAccount", "reconDate", "reconDesc"], isXi],
     ["3. Attachments", ["docGlActivity", "docDepReconPdf", "docDepReconXl", "docCashbookRecon", "docBankReconImp", "docBankStmtImp"], isXi],
+    // AR-xvi form view (D35; AR-xvi decisions 2–4)
+    ["2. Reconciliation details", ["bankReconAccount", "reconDate", "reconDesc"], isXvi],
+    ["3. Attachments", ["docControlBook", "docBankRecon", "docBankStatement", "docGlBalance"], isXvi],
     ["4. Internal review", ["assignmentGroup", "assignedTo", "endorsementDate", "state", "substate", "colRemarks"], isWs]],
   refundTasks: [["AR2 task", ["number", "requestId", "seq", "collectionRef", "reason", "amount", "caseRef", "payee", "nonSgd", "state", "assignedTo"]]],
   ar10Tasks: [["AR10 task", ["number", "requestId", "seq", "payee", "amount", "state", "assignedTo"]]],
@@ -524,7 +528,7 @@ function headerFields(table, rec) {
   // Common case header (UIX decision 16): the same fields on every form, plus the form's own identity
   if (table === "requests") {
     const ch = k => TABLES.requests.fields.find(f => f.key === k).choices.find(c => c[0] === rec[k])?.[1] || "—";
-    if (isWs(rec)) return [hf("State", reqChip(rec)), hf("Form", `${esc(rec.form)} · ${esc(linesLabel(rec))}`), hf("Account", esc(ch("reconAccount"))),
+    if (isWs(rec)) return [hf("State", reqChip(rec)), hf("Form", `${esc(rec.form)} · ${esc(linesLabel(rec))}`), isXvi(rec) ? hf("Bank account", esc(ch("bankReconAccount"))) : hf("Account", esc(ch("reconAccount"))),
       hf("Department", esc(rec.department || "—")), hf("Requester", esc(userById(rec.requestedFor)?.name || "—")), hf("Assigned to", esc(userById(rec.assignedTo)?.name || "Unassigned")), hf("Opened", esc(rec.opened))];
     const id = isCol(rec) ? [hf("Collection type", esc(rec.colType || "—"))] : isImp(rec) ? [hf("Imprest account", esc(TABLES.requests.fields.find(f => f.key === "impAccount").choices.find(c => c[0] === rec.impAccount)?.[1] || rec.impAccount || "—"))] : isAR2(rec) || isAR10(rec) ? []
       : [hf("Customer", rec.customerId ? refLink("customers", rec.customerId) : `${esc(rec.newCustName || "—")} <span class="chip c-warn">New</span>`),
@@ -570,7 +574,7 @@ function ribbon(table, rec, tab) {
   } else if (table === "requests" && isWs(rec)) {   // D35: account, recon date, attachments of the account type, endorsement
     const ch = k => TABLES.requests.fields.find(f => f.key === k).choices.find(c => c[0] === rec[k])?.[1] || "—";
     const docs = TABLES.requests.fields.filter(f => f.wsUpload && fieldVisible("requests", f, rec)), got = docs.filter(f => rec[f.key]).length;
-    ws = [w("Account", esc(ch("reconAccount")), esc(ch("reconAcctType"))), w("Recon date", esc(rec.reconDate || "—")),
+    ws = [isXvi(rec) ? w("Bank account", esc(ch("bankReconAccount"))) : w("Account", esc(ch("reconAccount")), esc(ch("reconAcctType"))), w("Recon date", esc(rec.reconDate || "—")),
       w("Attachments", `${got} of ${docs.length}`, docs.length ? "" : "Choose the account type", bar(got, docs.length, "var(--ok)")), w("Date of endorsement", rec.endorsementDate ? esc(rec.endorsementDate) : "Not endorsed")];
   } else if (table === "requests" && isImp(rec)) {   // D34: the action (AR-xiii / AR-xiv) and the account; no lines, invoices or link
     const ch = k => TABLES.requests.fields.find(f => f.key === k).choices.find(c => c[0] === rec[k])?.[1] || "—";
@@ -894,7 +898,7 @@ function recordPage(tab) {
   const tabs = table === "uploads" && !isNew ? [...related(table, rec), { key: "details", label: "Details" }, historyTab(table, rec)]   // BSU decision 24: lines first
     : [{ key: "details", label: "Details" }, ...(isNew ? [] : [...related(table, rec), historyTab(table, rec)])];
   const cur = tabs.find(x => x.key === tab.sub) || tabs[0];
-  const view = table === "requests" ? `<div${sn(isXi(shown) ? "REQ-FV-ARXI" : isIx(rec) ? "REQ-FV-ARIX" : isCol(rec) ? "REQ-FV-COL" : isAR2(rec) ? "REQ-FV-AR2" : isAR10(rec) ? "REQ-FV-AR10" : isImp(rec) ? "REQ-FV-IMP" : "REQ-FV-ARI")}>${sections}</div>` : sections;
+  const view = table === "requests" ? `<div${sn(isXi(shown) ? "REQ-FV-ARXI" : isXvi(shown) ? "REQ-FV-ARXVI" : isIx(rec) ? "REQ-FV-ARIX" : isCol(rec) ? "REQ-FV-COL" : isAR2(rec) ? "REQ-FV-AR2" : isAR10(rec) ? "REQ-FV-AR10" : isImp(rec) ? "REQ-FV-IMP" : "REQ-FV-ARI")}>${sections}</div>` : sections;
   const form = `<form class="rform" data-rform="${esc(tab.key)}" novalidate${sn(`FRM-${CODE[table]}`)}>${view}</form>`;
   // CCI 2026-11-16: customer and contract pages show every tab (no More menu)
   const MAXT = table === "customers" || table === "contracts" ? Infinity : window.innerWidth < 760 ? 2 : 5, shownT = tabs.slice(0, MAXT), moreT = tabs.slice(MAXT), curMore = moreT.includes(cur);

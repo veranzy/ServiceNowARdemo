@@ -149,13 +149,13 @@ export function validateIMP(d) {
   }
   return e;
 }
-// ---------- Workspace-created AR forms (D35): AR-xi ----------
-/** Mandatory fields on a workspace-created case (AR-xi decision 5): marked * on the form and checked on Save. */
+// ---------- Workspace-created AR forms (D35): AR-xi, AR-xvi ----------
+/** Mandatory fields on a workspace-created case (AR-xi decision 5, AR-xvi decision 5): marked * on the form and checked on Save. */
 export function wsMandatory(d) {
-  return ["requestedFor", "department", "reconDate", "reconDesc", "state", ...(d.form === "AR-xi" ? ["reconAcctType", "reconAccount"] : [])];
+  return ["requestedFor", "department", "reconDate", "reconDesc", "state", ...(d.form === "AR-xi" ? ["reconAcctType", "reconAccount"] : d.form === "AR-xvi" ? ["bankReconAccount"] : [])];
 }
 const WS_MSG = { requestedFor: "Choose the requester.", department: "Choose the requesting department.", reconDate: "Enter the recon date.", reconDesc: "Enter the description.",
-  state: "Choose the state.", reconAcctType: "Choose Deposit account or Imprest account.", reconAccount: "Choose the account." };
+  state: "Choose the state.", reconAcctType: "Choose Deposit account or Imprest account.", reconAccount: "Choose the account.", bankReconAccount: "Choose the bank account." };
 export function validateWS(d) {
   const e = {};
   for (const k of wsMandatory(d)) if (!String(d[k] ?? "").trim()) e[k] = WS_MSG[k];
@@ -167,8 +167,8 @@ export function validateWS(d) {
   return e;
 }
 const choiceText = (k, v) => TABLES.requests.fields.find(f => f.key === k)?.choices.find(c => c[0] === v)?.[1] || v || "";
-/** Short description of a workspace-created case (placeholder wording, AR-xi open question 1). */
-export const wsTitle = r => `${choiceText("reconAcctType", r.reconAcctType)} recon – ${choiceText("reconAccount", r.reconAccount)} – ${r.reconDate || ""}`;
+/** Short description of a workspace-created case (placeholder wording, AR-xi and AR-xvi open question 1). */
+export const wsTitle = r => r.form === "AR-xvi" ? `Bank recon – ${choiceText("bankReconAccount", r.bankReconAccount)} – ${r.reconDate || ""}` : `${choiceText("reconAcctType", r.reconAcctType)} recon – ${choiceText("reconAccount", r.reconAccount)} – ${r.reconDate || ""}`;
 /** Workspace New on the form's list (D35): the AR officer creates the case and names the requester. `o` sets the header for demo data. */
 export function createWsCase(vals, o = {}) {
   const u = userById(vals.requestedFor), by = o.openedBy || me().id;
@@ -375,6 +375,7 @@ export const reqLines = r => S.lines.filter(l => l.requestId === r.id);
 export function linesLabel(r) {
   if (r.form === "AR-ix") return giroLabel(r);
   if (r.form === "COL") return `Collections · ${r.colType || "type not set"}`;
+  if (r.form === "AR-xvi") return "Bank recon";
   if (r.form === "AR-xi") return `Recon · ${choiceText("reconAcctType", r.reconAcctType) || "account not set"}`;
   if (r.form === "IMP") return `Imprest · ${IMPREST_ACTIONS.find(c => c[0] === r.impAction)?.[1] || "action not set"}`;
   if (r.form === "AR-ii") { const n = S.refundTasks.filter(x => x.requestId === r.id).length; return `Refund · ${n} AR2 task${n === 1 ? "" : "s"}`; }

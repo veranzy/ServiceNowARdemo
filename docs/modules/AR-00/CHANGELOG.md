@@ -12,3 +12,4 @@
 | 2026-11-25 | Catalogue: AR-x tile active (*Refund (payment / journal)*, AR10, #14); `ar_form` gains AR-x; AR requests menu gains All AR-x and Open AR10 tasks. Shared Excel template upload (`PT-69`) for AR-ii and AR-x. |
 | 2026-12-20 | Catalogue: one tile *AR-xiii · AR-xiv Imprest account* active (AR-xiii module, D34); `ar_form` gains IMP; AR requests menu gains All Imprest account. |
 | 2026-12-21 | Workspace-created forms (D35, AR-xi module): catalogue tile AR-xi greyed out (`PT-81`); `ar_form` AR-xi named *Deposit / imprest account reconciliation*; My requests also shows cases where the user is the requester AR named (`requested_for`), not tagged CC. AR requests menu gains All AR-xi (with New). New IDs: `PT-81`. Retired IDs: none. |
+| 2026-12-21 | AR-xvi module (D35): catalogue tile AR-xvi greyed out (`PT-81`); `ar_form` AR-xvi named *Bank reconciliation*; AR requests menu gains All AR-xvi (with New). No new IDs. |

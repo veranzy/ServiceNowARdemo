@@ -46,11 +46,12 @@ for a module or a named part of it (e.g. *Portal form: Locked*) with the date.
 | [AR-ix](AR-ix/README.md) | AR-ix GIRO authorisation: a request to add / remove GIRO on a contract; AR updates the contract's GIRO status by hand, then completes the case (one active per contract) | Project team, AR team | Ready for build (Release 1) | Portal form: **Locked** (2026-11-17, Owner, after #8; first locked 2026-11-12) |
 | [AR-xiii](AR-xiii/README.md) | **Imprest account**: one form for AR-xiii (Recoup) and AR-xiv (Reconcile), action chosen first (D34); account, subject, description; Recoup and Reconcile sections; acknowledgement. Portal form built; processing parked | Project team, AR team | In prototype | Open |
 | [AR-xi](AR-xi/README.md) | AR-xi **Deposit / imprest account reconciliation**: workspace-created, no portal form (D35); AR picks the requester; account type decides the attachments; Internal review (assignment, date of endorsement, state, remarks) | AR team, Project team (follows it) | In prototype | Open |
+| [AR-xvi](AR-xvi/README.md) | AR-xvi **Bank reconciliation**: workspace-created, no portal form (D35); AR picks the requester; bank account, recon date, uploads; Internal review | AR team, Project team (follows it) | In prototype | Open |
 | [CCI](CCI/README.md) | Customers, contracts and invoices: master data, Contract ID and category (Contract / No contract), billing contacts, customer documents, billing schedules on contracts, daily invoice check, invoice lifecycle (draft → approval date → issued → cancelled) | AR team | In prototype | Open |
 | [BSU](BSU/README.md) | Bank statement upload and cash application: daily CSV upload per bank account as an RITM (D32), Deposit IDs, manual matching of deposits to invoices and Collections cases | AR team | In prototype | Open |
 | [UIX](UIX/README.md) | Workspace look and layout aligned to the Horizon Design System (app shell, list page, record page) | AR team | In prototype | Open |
 
-AR-vi … AR-viii, AR-xii, AR-xv and AR-xvi each get a module folder named after the form (e.g. `AR-ii/`) when the owner defines them.
+AR-vi … AR-viii, AR-xii and AR-xv each get a module folder named after the form (e.g. `AR-ii/`) when the owner defines them.
 
 ## Former module codes (before 2026-11-12)
 

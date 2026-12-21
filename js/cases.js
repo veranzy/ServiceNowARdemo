@@ -185,7 +185,7 @@ function imprestCases() {
     pm2, 12, "u_ar2", "closed_complete", [["comment", "The recoup has been processed and the float topped up."]]);
 }
 
-/** Workspace-created AR forms (D35), demo: AR raised each case and named the requester. Fictional data; accounts are placeholders. */
+/** Workspace-created AR forms (AR-xi, AR-xvi; D35), demo: AR raised each case and named the requester. Fictional data; accounts are placeholders. */
 function wsCases() {
   const pm = S.users.find(u => u.id === "u_pm1"), pm2 = S.users.find(u => u.id === "u_pm2"); if (!pm || !pm2) return;
   const eom = () => { const x = new Date(isoToday() + "T00:00:00"); x.setDate(0); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };   // last day of last month
@@ -203,6 +203,9 @@ function wsCases() {
     [["work_note", "Two reconciling items to clear with the department before endorsement."]]);
   make({ form: "AR-xi", reconAcctType: "imprest", reconAccount: "IMP-B", reconDate: eom(), reconDesc: "Month-end reconciliation of imprest account B.",
     docCashbookRecon: "Cashbook_recon_IMP-B.pdf", docBankReconImp: "Bank_recon_IMP-B.xlsx", docBankStmtImp: "Bank_statement_IMP-B.pdf" }, "u_pm2", 1, null, "new");
+  make({ form: "AR-xvi", bankReconAccount: "A", reconDate: eom(), reconDesc: "Month-end bank reconciliation of bank account A.", endorsementDate: addDays(isoToday(), -3),
+    colRemarks: "Reconciling items agreed to the bank statement. Endorsed.", docControlBook: "Control_book_A.xlsx", docBankRecon: "Bank_recon_A.pdf", docBankStatement: "Bank_statement_A.pdf",
+    docGlBalance: "GL_balance_activity_A.xlsx" }, "u_pm1", 6, "u_ar2", "closed_complete", [["comment", "The bank reconciliation for account A has been reviewed and endorsed."]]);
 }
 
 /** Build cases from CSV text. Returns the number of cases added. */
@@ -245,7 +248,7 @@ export function addCases(text) {
   collectionCases();   // AR-iii decision 23 (replaces the decision 21 set)
   refundCases();       // AR-ii (#13)
   imprestCases();      // AR-xiii, AR-xiv (D34)
-  wsCases();           // AR-xi (D35)
+  wsCases();           // AR-xi, AR-xvi (D35)
   scheduleHistory();
   for (const num of CLOSED_RECURRING) {
     const r = S.requests.find(x => x.number === num);

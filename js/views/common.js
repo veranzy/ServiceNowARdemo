@@ -109,7 +109,7 @@ function readValue(table, f, rec) {
 /** One form field from the schema. ctx: {prefix, readonly, errors, vals}. */
 export function fieldHtml(table, f, rec, ctx = {}) {
   const id = `${ctx.prefix || "fld"}-${f.key}`;
-  const ro = ctx.readonly || f.readonly || f.type === "Attachment";
+  const ro = ctx.readonly || f.readonly || (f.type === "Attachment" && !f.wsUpload);   // D35: AR attaches files on workspace-created cases
   const err = ctx.errors?.[f.key];
   if (ctx.label || ctx.mandatory !== undefined || ctx.help !== undefined) f = { ...f, label: ctx.label ?? f.label, mandatory: ctx.mandatory ?? f.mandatory, help: ctx.help === undefined ? f.help : ctx.help };
   if (f.type === "True/False" && !ro) {
@@ -128,6 +128,7 @@ export function fieldHtml(table, f, rec, ctx = {}) {
     else if (f.type === "Choice") ctl = `<select ${common}>${ctx.placeholder ? `<option value="">${esc(ctx.placeholder)}</option>` : f.mandatory ? "" : `<option value="">-- None --</option>`}${(ctx.choices || (f.choiceDependsOn ? f.choices.filter(c => c[2] === (ctx.vals || rec)[f.choiceDependsOn]) : f.choices)).map(([k, l]) => `<option value="${esc(k)}"${k === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
     else if (f.type.startsWith("String (")) ctl = `<textarea ${common} rows="3">${esc(f.key === "aliases" ? (v || []).join(", ") : v || "")}</textarea>`;
     else if (f.type === "Currency") ctl = `<div class="money-in"><span>SGD</span><input ${common} type="number" step="0.01" min="0" inputmode="decimal" value="${v ? (v / 100).toFixed(2) : ""}"></div>`;
+    else if (f.type === "Attachment") ctl = `${v ? `<span class="fro">${icon("clip", 14)} ${esc(v)}</span>` : ""}<input ${common} type="file"${f.accept ? ` accept="${esc(f.accept)}"` : ""} aria-label="${esc(v ? `Replace ${f.label}` : f.label)}">`;
     else if (f.type === "Date") ctl = `<input ${common} type="date" value="${esc(v || "")}">`;
     else if (f.type === "Integer" || f.type === "Decimal") ctl = `<input ${common} type="number" step="${f.type === "Decimal" ? "0.1" : "1"}" value="${esc(v ?? "")}">`;
     else ctl = `<input ${common} type="text" value="${esc(f.key === "aliases" ? (v || []).join(", ") : v || "")}">`;

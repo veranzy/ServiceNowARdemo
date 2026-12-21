@@ -53,7 +53,7 @@ js/matching.js          manual matching (BSU decision 21): allocate, act (remove
 js/bsu.js               BSU: parse bank CSV by template, Deposit IDs, saveUpload, sample CSV per bank
 js/io.js                CSV parser, matches CSV export
 js/sample-data.js       users, customers, contracts, invoices, BSU data (dates shift to today); no AR requests
-js/cases.js             loads AR request cases from data/AR_form.csv (UIX decision 13) + demo setup (ARQ0001009, schedule history, mock daily job) + demo Collections, AR-ii, AR-x and Imprest account (AR-xiii, AR-xiv) cases
+js/cases.js             loads AR request cases from data/AR_form.csv (UIX decision 13) + demo setup (ARQ0001009, schedule history, mock daily job) + demo Collections, AR-ii, AR-x, Imprest account (AR-xiii, AR-xiv) and workspace-created AR-xi cases (D35)
 js/excel.js             AR-ii / AR-x Excel templates: read .xlsx (SheetJS in vendor/, loaded on first use), rows that become AR2 / AR10 tasks, sample rows, blank template download
 diagram.html            end-to-end Excalidraw canvas viewer (D33): #core-flow, #data-model, #all, #<box id>; boxes link to demo screens
 docs/diagrams/end-to-end.excalidraw  the canvas (core flow + data model), generated; how to draw: docs/diagrams/README.md

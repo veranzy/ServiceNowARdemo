@@ -4,7 +4,7 @@
 // Each row goes through the same record-producer logic as a portal submission (createRequest), so a CSV case and a
 // portal case open on the same reusable Record page.
 import { parseCSV } from "./io.js";
-import { createRequest, itemCalc, caseRecurring, generateInvoice, termsDays, draftDate, journal, nextCycleDate, nextNumber, periodAmounts, periodDates, runDailyInvoiceCheck } from "./records.js";
+import { createRequest, createWsCase, itemCalc, caseRecurring, generateInvoice, termsDays, draftDate, journal, nextCycleDate, nextNumber, periodAmounts, periodDates, runDailyInvoiceCheck } from "./records.js";
 import { allocate } from "./matching.js";
 import { depositId } from "./bsu.js";
 import { TEMPLATES, sampleRows } from "./excel.js";
@@ -185,6 +185,26 @@ function imprestCases() {
     pm2, 12, "u_ar2", "closed_complete", [["comment", "The recoup has been processed and the float topped up."]]);
 }
 
+/** Workspace-created AR forms (D35), demo: AR raised each case and named the requester. Fictional data; accounts are placeholders. */
+function wsCases() {
+  const pm = S.users.find(u => u.id === "u_pm1"), pm2 = S.users.find(u => u.id === "u_pm2"); if (!pm || !pm2) return;
+  const eom = () => { const x = new Date(isoToday() + "T00:00:00"); x.setDate(0); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };   // last day of last month
+  const make = (vals, by, days, ar, state, notes = []) => {
+    const opened = addDays(isoToday(), -days), at = opened + "T10:00:00", u = S.users.find(x => x.id === by);
+    const r = createWsCase({ requestedFor: u.id, department: u.department, ccList: "", ...vals }, { openedBy: ar || "u_ar1", opened });
+    if (ar) { r.assignedTo = ar; r.state = "work_in_progress"; journal(r, "system", `Assigned to ${S.users.find(x => x.id === ar)?.name || "AR"}.`, ar); }
+    for (const [kind, text] of notes) journal(r, kind, text, ar || "u_ar1");
+    if (state !== r.state) { r.state = state; journal(r, "system", `State changed to ${TABLES.requests.fields.find(f => f.key === "state").choices.find(c => c[0] === state)?.[1] || state}.`, ar || "u_ar1"); }
+    r.activity.forEach(e => { e.at = at; }); r.updated = opened;
+    S.history.push({ table: "requests", id: r.id, at, by: ar || "u_ar1", kind: "created" });
+  };
+  make({ form: "AR-xi", reconAcctType: "deposit", reconAccount: "DEP-A", reconDate: eom(), reconDesc: "Month-end reconciliation of deposit account A against the GL.",
+    docGlActivity: "GL_activity_DEP-A.xlsx", docDepReconPdf: "Deposit_recon_DEP-A.pdf", docDepReconXl: "Deposit_recon_DEP-A.xlsx" }, "u_pm1", 2, "u_ar1", "work_in_progress",
+    [["work_note", "Two reconciling items to clear with the department before endorsement."]]);
+  make({ form: "AR-xi", reconAcctType: "imprest", reconAccount: "IMP-B", reconDate: eom(), reconDesc: "Month-end reconciliation of imprest account B.",
+    docCashbookRecon: "Cashbook_recon_IMP-B.pdf", docBankReconImp: "Bank_recon_IMP-B.xlsx", docBankStmtImp: "Bank_statement_IMP-B.pdf" }, "u_pm2", 1, null, "new");
+}
+
 /** Build cases from CSV text. Returns the number of cases added. */
 export function addCases(text) {
   const rows = parseCSV(text || ""); if (rows.length < 2) return 0;
@@ -225,6 +245,7 @@ export function addCases(text) {
   collectionCases();   // AR-iii decision 23 (replaces the decision 21 set)
   refundCases();       // AR-ii (#13)
   imprestCases();      // AR-xiii, AR-xiv (D34)
+  wsCases();           // AR-xi (D35)
   scheduleHistory();
   for (const num of CLOSED_RECURRING) {
     const r = S.requests.find(x => x.number === num);

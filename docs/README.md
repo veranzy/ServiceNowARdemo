@@ -37,6 +37,7 @@ If two of these disagree, the code (`js/schema.js`, `js/notes.js`) is what the d
 | [AR-xiii](modules/AR-xiii/README.md) | **Imprest account** (AR-xiii Recoup, AR-xiv Reconcile): one form, action chosen first; account, subject, description. | [form](https://veranzy.github.io/ServiceNowARdemo/#/portal/form/AR-xiii) |
 | [AR-x](modules/AR-x/README.md) | **AR10 Refund (payment / journal)**: payee rows, Expedited, the AR10 Excel; each Excel row becomes an AR10 task checked against the payee rows. | [form](https://veranzy.github.io/ServiceNowARdemo/#/portal/form/AR-x) |
 | [AR-ix](modules/AR-ix/README.md) | AR-ix GIRO authorisation | [form](https://veranzy.github.io/ServiceNowARdemo/#/portal/form/AR-ix) · [cases](https://veranzy.github.io/ServiceNowARdemo/#/ws/list/requests/all_arix) |
+| [AR-xi](modules/AR-xi/README.md) | **Deposit / imprest account reconciliation**: created by AR in the workspace (no portal form, D35); account type decides the attachments; Internal review. | [cases](https://veranzy.github.io/ServiceNowARdemo/#/ws/list/requests/all_arxi) |
 | [CCI](modules/CCI/README.md) | Customers, contracts, invoices, billing schedules | [contracts](https://veranzy.github.io/ServiceNowARdemo/#/ws/list/contracts/all) · [invoices](https://veranzy.github.io/ServiceNowARdemo/#/ws/list/invoices/all) |
 | [BSU](modules/BSU/README.md) | Bank statement upload and cash application (manual matching) | [upload](https://veranzy.github.io/ServiceNowARdemo/#/ws/bsu) · [cash application](https://veranzy.github.io/ServiceNowARdemo/#/ws/cash) |
 | [UIX](modules/UIX/README.md) | Workspace look and layout (Horizon) | [workspace](https://veranzy.github.io/ServiceNowARdemo/#/ws) |
@@ -45,7 +46,7 @@ Personas: switch between **Project team · Portal** and **AR team · Workspace**
 
 ## Words used here
 
-- **AR form**: a portal record producer (AR-i … AR-xvi) that creates an **AR request case** (`x_ar_request`).
+- **AR form**: a portal record producer (AR-i … AR-xvi) that creates an **AR request case** (`x_ar_request`). Workspace-created forms (AR-xi, D35) have no producer: AR creates the case in the workspace.
 - **BSU deposit**: money received, loaded from a bank statement upload. Never say "payment".
 - **Collections**: AR forms for money collected without an invoice (AR-iii, AR-iv, AR-v; D28).
 - **No contract**: a contract record of category No contract (formerly "shell") for billing without a contract.

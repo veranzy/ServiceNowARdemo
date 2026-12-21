@@ -71,7 +71,7 @@ Each account has payment modes (e.g. GIRO, FAST, Cheque) that set the Deposit ID
 
 16 forms, AR-i … AR-xvi. Defined: **AR-i** New AR request (billing with invoices), **Collections** (one form for
 AR-iii, AR-iv, AR-v: money collected without an invoice, D28, D30), **AR-ix** GIRO authorisation (direct debit,
-also called DDA). The rest are *To be defined*.
+also called DDA), **AR-xi** deposit / imprest account reconciliation (created by the AR Team in the workspace, no portal form, D35). The rest are *To be defined*.
 
 ## How to sanitise a requirement
 

@@ -40,14 +40,23 @@ export const IMPREST_ACTIONS = [["recoup", "Recoup"], ["reconcile", "Reconcile"]
 /** Imprest account dropdown (AR-xiii open question 2: the team confirms how the list is managed). Placeholders A / B / C. */
 export const IMPREST_ACCOUNTS = [["A", "Imprest account A"], ["B", "Imprest account B"], ["C", "Imprest account C"]];
 export const COLLECTIONS_FORM = "COL";
+/** Workspace-created AR forms (D35): no portal form; AR creates the case in the workspace (New on the form's list) and picks the requester.
+ *  AR-xi: deposit / imprest account reconciliation (AR-xi module). Form names are placeholders. */
+export const WS_FORMS = ["AR-xi"];
+export const WS_FORM_NAMES = { "AR-xi": "Deposit / imprest account reconciliation" };
+/** AR-xi account type and account (AR-xi decisions 2, 3). Placeholder accounts until the client gives the real list (AR-xi open question 2). [value, label, account type] */
+export const RECON_ACCT_TYPES = [["deposit", "Deposit account"], ["imprest", "Imprest account"]];
+export const RECON_ACCOUNTS = [["DEP-A", "Deposit account A", "deposit"], ["DEP-B", "Deposit account B", "deposit"], ["IMP-A", "Imprest account A", "imprest"], ["IMP-B", "Imprest account B", "imprest"], ["IMP-C", "Imprest account C", "imprest"]];
 export const AR_FORMS = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi"].map((r, n) => ({
-  code: `AR-${r}`, name: n === 12 || n === 13 ? IMPREST_NAME : n === 0 ? "New AR request" : n === 1 ? "Refund request" : n === 9 ? "Refund (payment / journal)" : n === 8 ? "GIRO authorisation" : n >= 2 && n <= 4 ? "Submission of Supporting Documents – Collections" : "To be defined",
+  code: `AR-${r}`, name: WS_FORM_NAMES[`AR-${r}`] || (n === 12 || n === 13 ? IMPREST_NAME : n === 0 ? "New AR request" : n === 1 ? "Refund request" : n === 9 ? "Refund (payment / journal)" : n === 8 ? "GIRO authorisation" : n >= 2 && n <= 4 ? "Submission of Supporting Documents – Collections" : "To be defined"),
   desc: n === 0 ? "Bill a customer: one-off and recurring lines, new or existing customer. Customer documents are given once."
     : n === 1 ? "Request refunds with the Excel template. Each Excel row becomes an AR2 task."
     : n === 9 ? "Refund by payment to a beneficiary / vendor, or by journal (forfeiture to state, reclassification), with the AR10 Excel template."
     : n === 8 ? "Add or remove GIRO (direct debit) on a contract: rental, carpark or other charges."
     : n >= 2 && n <= 4 ? "Money collected without an invoice. One form for AR-iii, AR-iv and AR-v."
-    : n === 12 || n === 13 ? "Recoup or reconcile an imprest account. One form for AR-xiii and AR-xiv." : "Form not yet specified.",
+    : n === 12 || n === 13 ? "Recoup or reconcile an imprest account. One form for AR-xiii and AR-xiv."
+    : WS_FORM_NAMES[`AR-${r}`] ? "Raised by Accounts Receivable in the workspace. No portal form." : "Form not yet specified.",
+  wsOnly: !!WS_FORM_NAMES[`AR-${r}`],   // D35: shown greyed out in the catalogue
   active: n === 0 || n === 1 || n === 8 || n === 9 || (n >= 2 && n <= 4) || n === 12 || n === 13
 }));
 /** AR-ii Reason for Refund (AR-ii decision 2): placeholders A / B / C until the client gives the list; Others last. */
@@ -108,7 +117,7 @@ export const TABLES = {
       { key: "urgentReason", name: "urgent_explanation", label: "Please provide an explanation on why this is an urgent request.", type: "String (4000)", wide: true, help: "AR-ii (#13): free text, optional, always shown (AR-ii decision 4); portal help text: To explain why this request is urgent. AR-x (#14): shown and mandatory only when Expedited = Yes (UI policy; AR-x decision 4)" },
       { key: "ar10Expedited", name: "expedited", label: "Expedited", type: "Choice", choices: YES_NO, showIf: { key: "form", eq: "AR-x" }, help: "AR-x (#14): Yes / No, default No. Yes shows the urgent explanation, mandatory (AR-x decision 4)" },
       { key: "ar10Ack", name: "acknowledgement", label: "I confirm the information above is correct.", type: "True/False", showIf: { key: "form", in: ["AR-x", "IMP"] }, help: "AR-x (#14): acknowledgement checkbox, optional (AR-x decision 5). Wording is a placeholder (AR-x open question 2). Imprest account: same checkbox at the end of the form, optional (AR-xiii decision 8)" },
-      { key: "colRemarks", name: "remarks", label: "Remarks", type: "String (4000)", wide: true, help: "Optional free text. Collections: section 4. Remarks, every type, before Supporting Documents (AR-iii decision 22, #12). AR-x: section 4. Remarks (#14)" },
+      { key: "colRemarks", name: "remarks", label: "Remarks", type: "String (4000)", wide: true, help: "Optional free text. Collections: section 4. Remarks, every type, before Supporting Documents (AR-iii decision 22, #12). AR-x: section 4. Remarks (#14). Workspace-created forms: Internal review, AR only (AR-xi decision 4)" },
       // Imprest account form (AR-xiii module, D34), section 2 (AR-xiii decisions 2–4). Recoup / Reconcile fields: to come from the owner
       { key: "impDate", name: "request_date", label: "Date of request", type: "Date", showIf: { key: "form", eq: "IMP" }, help: "Imprest account form. Mandatory, no default (AR-xiii decision 4). Why the date is needed: AR-xiii open question 1" },
       { key: "impAction", name: "imprest_action", label: "I'm here to ___ imprest Account", type: "Choice", choices: IMPREST_ACTIONS, showIf: { key: "form", eq: "IMP" }, help: "Imprest account form. Mandatory. Recoup = AR-xiii, Reconcile = AR-xiv (AR-xiii decision 1). Each choice will show its own fields (owner to send)" },
@@ -121,6 +130,20 @@ export const TABLES = {
       { key: "impCashbook", name: "doc_cashbook_recon", label: "Cashbook and bank recon statement (PDF)", type: "Attachment", showIf: { key: "impAction", eq: "reconcile" }, help: "Reconcile. Mandatory, PDF only (attachment variable, accepted extension pdf; AR-xiii decision 6)" },
       { key: "impReconXl", name: "doc_recon_excel", label: "Excel version", type: "Attachment", showIf: { key: "impAction", eq: "reconcile" }, help: "Reconcile. Optional; Excel version of the cashbook and bank recon statement (accepted extensions xlsx, xls; AR-xiii decision 6)" },
       { key: "impBankStmt", name: "doc_bank_statements", label: "Bank statements", type: "Attachment", showIf: { key: "impAction", eq: "reconcile" }, help: "Reconcile. Optional (AR-xiii decision 6)" },
+      // Workspace-created AR forms (D35; AR-xi module). General information: AR picks the requester; requester name and email follow the user
+      { key: "requestedFor", name: "requested_for", label: "Requester", type: "Reference", ref: "users", refFilter: "project", showIf: { key: "form", in: WS_FORMS }, help: "Workspace-created forms (D35). Mandatory; AR picks the requester (project team users). Saving copies the user's name and email to requester_name / requester_email and fills Requesting department from the user (changeable). The requester sees the case in My requests" },
+      { key: "reconDate", name: "recon_date", label: "Recon date", type: "Date", showIf: { key: "form", in: WS_FORMS }, help: "Workspace-created forms (D35). Mandatory, no default" },
+      { key: "reconDesc", name: "recon_description", label: "Description", type: "String (4000)", wide: true, showIf: { key: "form", in: WS_FORMS }, help: "Workspace-created forms (D35). Mandatory free text" },
+      { key: "reconAcctType", name: "recon_account_type", label: "Deposit or imprest account", type: "Choice", choices: RECON_ACCT_TYPES, showIf: { key: "form", eq: "AR-xi" }, help: "AR-xi. Mandatory. Decides the attachments shown (AR-xi decision 3). Label a placeholder (AR-xi open question 1)" },
+      { key: "reconAccount", name: "recon_account", label: "Account", type: "Choice", choices: RECON_ACCOUNTS, choiceDependsOn: "reconAcctType", showIf: { key: "form", eq: "AR-xi" }, help: "AR-xi. Mandatory dropdown, accounts of the chosen type. Placeholder choices; real list and how it is managed: AR-xi open question 2" },
+      { key: "docGlActivity", name: "doc_gl_activity_report", label: "GL activity report", type: "Attachment", wsUpload: true, showIf: { key: "reconAcctType", eq: "deposit" }, help: "AR-xi Deposit account. Optional (AR-xi open question 3)" },
+      { key: "docDepReconPdf", name: "doc_deposit_recon_pdf", label: "Deposit recon statement (PDF)", type: "Attachment", wsUpload: true, accept: ".pdf", showIf: { key: "reconAcctType", eq: "deposit" }, help: "AR-xi Deposit account. Optional, PDF only (AR-xi open question 3)" },
+      { key: "docDepReconXl", name: "doc_deposit_recon_excel", label: "Deposit recon statement (Excel)", type: "Attachment", wsUpload: true, accept: ".xlsx,.xls", showIf: { key: "reconAcctType", eq: "deposit" }, help: "AR-xi Deposit account. Optional, xlsx / xls (AR-xi open question 3)" },
+      { key: "docCashbookRecon", name: "doc_cashbook_recon_statement", label: "Cash book recon statement (PDF / Excel)", type: "Attachment", wsUpload: true, accept: ".pdf,.xlsx,.xls", showIf: { key: "reconAcctType", eq: "imprest" }, help: "AR-xi Imprest account. Optional; one file, PDF or Excel (AR-xi open question 3)" },
+      { key: "docBankReconImp", name: "doc_bank_recon_imprest", label: "Bank recon statement (PDF / Excel)", type: "Attachment", wsUpload: true, accept: ".pdf,.xlsx,.xls", showIf: { key: "reconAcctType", eq: "imprest" }, help: "AR-xi Imprest account. Optional; one file, PDF or Excel (AR-xi open question 3)" },
+      { key: "docBankStmtImp", name: "doc_bank_statement_imprest", label: "Bank statement", type: "Attachment", wsUpload: true, showIf: { key: "reconAcctType", eq: "imprest" }, help: "AR-xi Imprest account. Optional (AR-xi open question 3)" },
+      // Internal review (AR-xi decision 4): Assignment group, Assigned to, Date of endorsement, State (the case state), Remarks
+      { key: "endorsementDate", name: "endorsement_date", label: "Date of endorsement", type: "Date", showIf: { key: "form", in: WS_FORMS }, help: "Workspace-created forms, Internal review. Optional; set by AR (AR-xi decision 4)" },
       { key: "colOrigin", name: "submission_origin", label: "Submission Origin", type: "Choice", choices: [["manual", "Manual"], ["system", "System-generated from unreconciled bank statement"]], readonly: true, help: "Collections (#9 §6). System-managed: Manual for portal submissions; system-generated cases are a later phase (AR-iii decision 10)" },
       { key: "colType", name: "collection_type", label: "Collection type", type: "Choice", choices: COLLECTION_TYPES, help: "Collections form (AR-iii module, D30). Mandatory; first question after General information, preselected from the catalogue tile. Choice labels are the codes until the owner gives the wording" },
       // Collections section 3. Collection Details (#9 §7–9; AR-iii decisions 12–17). AR5 fields: none mandatory (owner, decision 14)
@@ -663,5 +686,11 @@ export const RECORD_PRODUCER_IMP = {
   table: "requests",
   variables: [...GENERAL_INFO, "impDate", "impAction", "impAccount", "impSubject", "impDesc", "impFloat", "impUrgent", "urgentReason", "impCashbook", "impReconXl", "impBankStmt", "ar10Ack"],
   script: "current.opened_by = gs.getUserID(); current.ar_form = 'IMP'; current.imprest_action = producer.imprest_action; current.short_description = producer.imprest_subject; urgent_explanation cleared unless urgent_request = yes; current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>. Catalogue: one item; the AR-xiv entry is not shown separately (D34)"
+};
+/** Workspace-created AR forms (D35): no record producer. A list UI action New opens the case form with ar_form preset; a business rule fills the rest. */
+export const WORKSPACE_CASES = {
+  name: "Workspace-created AR cases (AR-xi)",
+  forms: WS_FORMS,
+  script: "Before insert, ar_form in (AR-xi): current.opened_by = gs.getUserID() (the AR officer); requester_name / requester_email = requested_for.name / .email; department defaults from requested_for.department (client script on change, AR can change it); assignment_group = <AR team group> when empty; state = new when empty; short_description = '<account type> recon – <account> – <recon_date>'. Before update: requester_name / requester_email follow requested_for"
 };
 export const RECORD_PRODUCERS = [RECORD_PRODUCER, RECORD_PRODUCER_ARIX, RECORD_PRODUCER_COL, RECORD_PRODUCER_AR2, RECORD_PRODUCER_AR10, RECORD_PRODUCER_IMP];

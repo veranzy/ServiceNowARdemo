@@ -27,7 +27,7 @@ function openTab(table, id) {
 }
 function newTab(table, prefill, from) {
   const id = "new" + uid(""), key = `${table}:${id}`;
-  const defaults = Object.fromEntries((TABLES[table]?.fields || []).filter(f => f.default !== undefined).map(f => [f.key, f.default]));   // e.g. Active = true
+  const defaults = table === "requests" ? {} : Object.fromEntries((TABLES[table]?.fields || []).filter(f => f.default !== undefined).map(f => [f.key, f.default]));   // e.g. Active = true (AR request defaults are portal variable defaults)
   W().tabs.push({ key, table, id, draft: {}, vals: { ...defaults, ...(prefill || {}) }, from });
   W().active = key; render(); window.scrollTo(0, 0);
 }
@@ -306,6 +306,7 @@ document.addEventListener("click", e => {
     return newTab(d.new, { contractId: k?.id, customerId: k?.customerId, department: k?.department || "", frequency: "monthly", firstDate: nextCycleDate(k), lastDate: k?.end || "" });
   }
   if (d.new === "uploads") return showMain({ kind: "bsu" });
+  if (d.new === "requests" && d.prefillForm) return newTab("requests", { form: d.prefillForm, state: "new", assignmentGroup: "g_ar" });   // D35: New on a workspace-created form's list
   // #10: New billing line / invoice from the contract's tabs, prefilled with the contract (and its customer)
   if (d.new && d.prefillContractRef) { const k = S.contracts.find(x => x.id === d.prefillContractRef);
     return newTab(d.new, d.new === "invoices" ? { contractId: k?.id, customerId: k?.customerId } : { contractId: k?.id }); }   // New upload RITM: the upload form (BSU decision 16)
@@ -379,6 +380,8 @@ document.addEventListener("change", e => {
   if (rf && el.name) {
     const tab = W().tabs.find(x => x.key === rf.dataset.rform); if (!tab) return;
     (tab.vals ||= {})[el.name] = coerce(tab.table, el.name, el);
+    if (el.type === "file") render();   // D35: show the attached file name
+    if (el.name === "requestedFor") { const u = S.users.find(x => x.id === tab.vals.requestedFor); if (u?.department) Object.assign(tab.vals, { department: u.department, deptSubBu: "" }); render(); }   // D35: department defaults from the requester
     if (el.name === "linkCustomer") { const cur = tab.vals.linkContract ?? recById(tab.table, tab.id)?.linkContract; if (cur && S.contracts.find(k => k.id === cur)?.customerId !== tab.vals.linkCustomer) tab.vals.linkContract = null; render(); }
     // CCI decision 23: billing schedule "From AR request" fills the empty schedule fields from the case; AR can change them
     if (tab.table === "schedules" && el.name === "requestId" && tab.vals.requestId) {

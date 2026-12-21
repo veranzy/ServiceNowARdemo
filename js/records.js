@@ -1,7 +1,7 @@
 // Record lifecycle: AR request cases, invoices, journal entries, numbering, generic save.
 // Each function mirrors a ServiceNow UI action or business rule (named in the comments).
 import { companyById, ctrById, custById, invoiceUse, withCompany } from "./ledger.js";
-import { CONTRACT_CATEGORIES, DOC_TYPES, FREQUENCIES, GIRO_PURPOSES, GIRO_TYPES, GST_RATE, TABLES, clearHidden, NO_CUSTOMER_BILLING, IMPREST_ACTIONS } from "./schema.js";
+import { CONTRACT_CATEGORIES, DOC_TYPES, FREQUENCIES, GIRO_PURPOSES, GIRO_TYPES, GST_RATE, TABLES, clearHidden, NO_CUSTOMER_BILLING, IMPREST_ACTIONS, WS_FORMS } from "./schema.js";
 import { allocate } from "./matching.js";
 import { S } from "./state.js";
 import { addDays, cents, isoToday, today, uid } from "./util.js";
@@ -96,8 +96,8 @@ function generalInfoErrors(d, e) {
   const bad = ccEmails(d.ccList).filter(x => !EMAIL_RE.test(x));
   if (bad.length) e.ccList = `Not a valid email: ${bad.join(", ")}. Separate emails with commas.`;
 }
-/** Portal: requests the user raised, or is on the CC list of (CC'd people can view the case). */
-export const canViewReq = (r, u = me()) => r.requestedBy === u.id || ccEmails(r.ccList).map(x => x.toLowerCase()).includes(String(u.email || "").toLowerCase());
+/** Portal: requests the user raised, was named requester of by AR (workspace-created forms, D35), or is on the CC list of (CC'd people can view the case). */
+export const canViewReq = (r, u = me()) => r.requestedBy === u.id || r.requestedFor === u.id || ccEmails(r.ccList).map(x => x.toLowerCase()).includes(String(u.email || "").toLowerCase());
 
 // ---------- AR-ix GIRO authorisation (AR-ix module) ----------
 export const CONTRACT_CATEGORY = Object.fromEntries(CONTRACT_CATEGORIES);
@@ -149,6 +149,39 @@ export function validateIMP(d) {
   }
   return e;
 }
+// ---------- Workspace-created AR forms (D35): AR-xi ----------
+/** Mandatory fields on a workspace-created case (AR-xi decision 5): marked * on the form and checked on Save. */
+export function wsMandatory(d) {
+  return ["requestedFor", "department", "reconDate", "reconDesc", "state", ...(d.form === "AR-xi" ? ["reconAcctType", "reconAccount"] : [])];
+}
+const WS_MSG = { requestedFor: "Choose the requester.", department: "Choose the requesting department.", reconDate: "Enter the recon date.", reconDesc: "Enter the description.",
+  state: "Choose the state.", reconAcctType: "Choose Deposit account or Imprest account.", reconAccount: "Choose the account." };
+export function validateWS(d) {
+  const e = {};
+  for (const k of wsMandatory(d)) if (!String(d[k] ?? "").trim()) e[k] = WS_MSG[k];
+  const bad = ccEmails(d.ccList).filter(x => !EMAIL_RE.test(x));
+  if (bad.length) e.ccList = `Not a valid email: ${bad.join(", ")}. Separate emails with commas.`;
+  // file types from the attachment labels (accepted extensions on the attachment variable)
+  for (const f of TABLES.requests.fields.filter(x => x.wsUpload && x.accept && d[x.key]))
+    if (!f.accept.split(",").some(ext => String(d[f.key]).toLowerCase().endsWith(ext))) e[f.key] = f.accept === ".pdf" ? "Attach a PDF file." : f.accept === ".xlsx,.xls" ? "Attach an Excel file (.xlsx or .xls)." : "Attach a PDF or Excel file.";
+  return e;
+}
+const choiceText = (k, v) => TABLES.requests.fields.find(f => f.key === k)?.choices.find(c => c[0] === v)?.[1] || v || "";
+/** Short description of a workspace-created case (placeholder wording, AR-xi open question 1). */
+export const wsTitle = r => `${choiceText("reconAcctType", r.reconAcctType)} recon – ${choiceText("reconAccount", r.reconAccount)} – ${r.reconDate || ""}`;
+/** Workspace New on the form's list (D35): the AR officer creates the case and names the requester. `o` sets the header for demo data. */
+export function createWsCase(vals, o = {}) {
+  const u = userById(vals.requestedFor), by = o.openedBy || me().id;
+  const req = { id: uid("r"), number: nextNumber("requests"), state: "new", substate: "", assignmentGroup: "g_ar", assignedTo: null, activity: [], attachments: [], ...vals,
+    requestedBy: by, opened: o.opened || isoToday(), updated: o.opened || isoToday(), requesterName: u?.name || "", requesterEmail: u?.email || "", amount: 0 };
+  if (!req.state) req.state = "new"; if (!req.assignmentGroup) req.assignmentGroup = "g_ar";
+  clearHidden("requests", req);
+  req.title = wsTitle(req);
+  S.requests.push(req);
+  journal(req, "system", `Created in the workspace by ${userById(by)?.name || "AR"} for ${u?.name || "the requester"} (${req.form}).`, by);
+  return req;
+}
+
 export function validateCOL(d) {
   const e = {}; generalInfoErrors(d, e);
   if (!d.colType) e.colType = "Choose the collection type.";
@@ -342,6 +375,7 @@ export const reqLines = r => S.lines.filter(l => l.requestId === r.id);
 export function linesLabel(r) {
   if (r.form === "AR-ix") return giroLabel(r);
   if (r.form === "COL") return `Collections · ${r.colType || "type not set"}`;
+  if (r.form === "AR-xi") return `Recon · ${choiceText("reconAcctType", r.reconAcctType) || "account not set"}`;
   if (r.form === "IMP") return `Imprest · ${IMPREST_ACTIONS.find(c => c[0] === r.impAction)?.[1] || "action not set"}`;
   if (r.form === "AR-ii") { const n = S.refundTasks.filter(x => x.requestId === r.id).length; return `Refund · ${n} AR2 task${n === 1 ? "" : "s"}`; }
   if (r.form === "AR-x") { const n = S.ar10Tasks.filter(x => x.requestId === r.id).length; return `AR10 · ${n} AR10 task${n === 1 ? "" : "s"}`; }
@@ -612,10 +646,13 @@ export function saveRecord(table, id, raw) {
     if (f.type === "Reference" && v === "") v = null;
     vals[f.key] = v;
   }
-  const existing = id && id !== "new" ? recById(table, id) : null;
+  const existing = id && !String(id).startsWith("new") ? recById(table, id) : null;
   const merged = { ...(existing || {}), ...vals };
   if (table === "contracts" && !merged.contractType) merged.contractType = vals.contractType = "contract";
-  const errors = validate(table, merged);
+  // D35: workspace-created AR forms have their own mandatory fields (the AR-i ones don't apply); New creates the case
+  const wsForm = table === "requests" && WS_FORMS.includes(existing ? existing.form : raw.form);
+  if (wsForm && !existing) { const d = { ...vals, form: raw.form }; const e = validateWS(d); return Object.keys(e).length ? { errors: e } : { rec: createWsCase(d) }; }
+  const errors = wsForm ? validateWS(merged) : validate(table, merged);
   if (table === "contacts" && S.contacts.some(c => c.id !== merged.id && c.customerId === merged.customerId && c.department === merged.department)) errors.department = `This customer already has a ${merged.department} billing contact. Edit that one instead.`;
   if (table === "contracts" && S.contracts.some(k => k.id !== merged.id && k.number && k.number.toLowerCase() === String(merged.number || "").toLowerCase())) errors.number = `Contract ${merged.number} already exists.`;
   if (table === "contracts" && merged.contractType === "contract" && !String(merged.number || "").trim()) errors.number = "Enter the contract number.";
@@ -641,6 +678,9 @@ export function saveRecord(table, id, raw) {
   // AR-ix: setting Contract on the case replaces the retired Link contract (the customer follows the contract).
   if (table === "requests" && existing) {
     if (merged.state !== "awaiting_requestor_info") vals.substate = "";
+    if (wsForm && "requestedFor" in vals && vals.requestedFor !== existing.requestedFor) { const u = userById(vals.requestedFor);   // D35: name and email follow the requester
+      Object.assign(vals, { requesterName: u?.name || "", requesterEmail: u?.email || "" }); journal(existing, "system", `Requester changed to ${u?.name || "—"}.`); }
+    if (wsForm) { const m = { ...existing, ...vals }; for (const k of clearHidden("requests", m)) vals[k] = ""; vals.title = wsTitle(m); }   // UI policy: hidden attachments blanked
     if ("state" in vals && vals.state !== existing.state) journal(existing, "system", `State changed to ${def.fields.find(f => f.key === "state").choices.find(c => c[0] === vals.state)?.[1] || vals.state}.`);
     // D31 Link section: Link Customer Reference sets the case's customer; Link Contract Reference sets its contract
     // (AR-i: and every billing line's contract; AR-ix: the customer follows the contract)

@@ -53,14 +53,14 @@ master data says. This creates some scenarios the build must handle:
 ## Screens and flow
 
 **Portal**
-1. *AR forms* catalogue (`PT-14`): 16 tiles. Active forms: AR-i (`PT-15`), AR-iii, AR-iv and AR-v (all three open the Collections form, D30), AR-ix, AR-xiii and AR-xiv (one tile, the Imprest account form, D34). The rest show
+1. *AR forms* catalogue (`PT-14`): 16 tiles. Active forms: AR-i (`PT-15`), AR-iii, AR-iv and AR-v (all three open the Collections form, D30), AR-ix, AR-xiii and AR-xiv (one tile, the Imprest account form, D34). AR-xi is greyed out with *Raised by Accounts Receivable in the workspace. No portal form.* (`PT-81`, D35). The rest show
    "To be defined" (`PT-16`).
 2. Every form starts with **General information** (`PT-30`, D19): requester name (default: current user),
    email (SSO, read-only), requesting department (tooltip: change only when requesting for another
    department), **department sub-BU** (choices depend on the department; changing the department clears it),
    CC list (emails, comma-separated).
 3. Submit (`PT-09`) creates one `x_ar_request` case (state New) and shows a confirmation.
-4. **My requests** (`PT-10`): cases the user raised **or is CC'd on** (tagged *CC*).
+4. **My requests** (`PT-10`): cases the user raised, **was named requester of by AR** (workspace-created forms, `requested_for`, D35) **or is CC'd on** (tagged *CC*).
 5. **Ticket page** (`PT-11`, `PT-13`): read-only field summary, attachments and the conversation
    (comments only). A requester reply while *Awaiting requestor information* sets the case back to *Work in progress* (substate cleared). The portal shows the state only, never the substate. Each form
    adds its own block (AR-i: lines with their invoice / schedule; AR-ix: GIRO outcome `PT-35`).

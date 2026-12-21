@@ -1,7 +1,7 @@
 // Generates SERVICENOW_MAPPING.md from js/schema.js. Run: node tools/mapping.mjs
 import { writeFileSync } from "node:fs";
 import { UI_ACTIONS } from "../js/notes.js";
-import { BANKS, RECORD_PRODUCER, RECORD_PRODUCER_ARIX, RECORD_PRODUCER_COL, RECORD_PRODUCER_AR2, RECORD_PRODUCER_AR10, RECORD_PRODUCER_IMP, ROLES, SCOPE, TABLES, showIfText } from "../js/schema.js";
+import { BANKS, RECORD_PRODUCER, RECORD_PRODUCER_ARIX, RECORD_PRODUCER_COL, RECORD_PRODUCER_AR2, RECORD_PRODUCER_AR10, RECORD_PRODUCER_IMP, WORKSPACE_CASES, ROLES, SCOPE, TABLES, showIfText } from "../js/schema.js";
 
 const refName = r => r === "users" ? "sys_user" : r === "groups" ? "sys_user_group" : TABLES[r].table;
 // Preferred section order; any table missing from it is still listed (appended), so no table is ever left out.
@@ -58,7 +58,8 @@ md += `## Portal (project team)
   - Producer script: \`${RECORD_PRODUCER_IMP.script}\`
   - UI policy: every variable of section 2 mandatory; Subject help *please enter in this format:<Imprest account - MM/YYYY>.*
 - **Excel templates (AR-ii, AR-x):** a data source of type File on the attachment, an import set table per template and a transform map into \`${TABLES.refundTasks.table}\` / \`${TABLES.ar10Tasks.table}\`, run by the producer's flow after submit. Header row found by its column names; empty rows skipped. Blank templates are published as knowledge / catalog attachments.
-- **My requests**: list widget on \`${TABLES.requests.table}\` where \`opened_by = me\` **or the user's email is on the CC list** (\`watch_list\` contains me); CC'd cases are marked *CC*.
+- **Workspace-created forms (${WORKSPACE_CASES.forms.join(", ")}; D35):** no record producer and no portal form. AR creates the case in the workspace (see Workspace). The catalogue tile is greyed out (\`PT-81\`).
+- **My requests**: list widget on \`${TABLES.requests.table}\` where \`opened_by = me\` **or \`requested_for = me\`** (workspace-created forms, D35) **or the user's email is on the CC list** (\`watch_list\` contains me); CC'd cases are marked *CC*.
 - **Ticket page**: standard ticket conversation (comments only), field summary, attachments; requester can comment. Business rule: requester comment while *Awaiting info* sets state to *In progress*.
 - ACLs: \`${ROLES.project.role}\` create on \`${TABLES.requests.table}\` (via producer), read own records; read \`${TABLES.customers.table}\` and \`${TABLES.contracts.table}\` for reference selection; read invoice number/date/due of their own request's invoice. No workspace access.
 
@@ -70,6 +71,9 @@ md += `## Portal (project team)
 - **List page** (Horizon list page template): **list menu** on the left, list on the right. Menu: AR requests (one list per AR form, UIX decision 15); Invoices (Drafts, Issued unpaid, Overdue, All); Bank statements (Statement uploads, Bank lines, Bank accounts, Payment modes; BSU decision 25); GIRO; Master data (Customers, Contracts (both categories, CCI decision 20), Cost centres, Account codes; billing contacts and customer documents are tabs on the customer). No Recurring billing group: schedules are under contracts (UIX decision 17).
 - **Record pages** (Horizon Record page template): header (record name, description, label-value pairs, form record presence, **UI action bar** with overflow menu) › **ribbon** of metric widgets (collapsible) › **resizable pane** with record tabs (Details first, then related items, then one tab per related list; extra tabs in a More menu) and the **contextual side bar** (vertical icon tabs). AR request side bar: Customer setup, Activity stream, Attachments (side bar tools for other records: open, GitHub issue #1). Last tab on every record: **Record history** (sys_audit; turn Audit on for every \`x_ar_\` table). Theme: the default workspace theme.
 - **BSU (bank statement upload)** custom page: daily checklist of bank accounts for the statement date, upload form (bank account, statement date, CSV), preview of deposits with Deposit IDs, *Save to bank statements*, recent uploads. See \`docs/modules/BSU/README.md\`.
+- **${WORKSPACE_CASES.name}** (D35): list UI action *New* on the form's list opens a new \`${TABLES.requests.table}\` form (view per form) with \`ar_form\` preset; AR picks the requester (\`requested_for\`, project team users). Save checks the form's mandatory fields (UI policy) and file types.
+  - Business rule: \`${WORKSPACE_CASES.script}\`
+  - ACL: \`${ROLES.project.role}\` read where \`requested_for = me\` (portal ticket, comments only; Internal review fields not shown on the portal).
 - **Matching** (BSU decision 21): no custom page. Deposit, invoice and Collections case record pages get a *Suggested* related-list tab (ranked, row action *Match*) and an *Allocations* tab with *New* (allocation form). Entry points: the lists *Statement uploads* (daily statements) and *Bank lines* (a row opens the line).
 
 ### UI actions

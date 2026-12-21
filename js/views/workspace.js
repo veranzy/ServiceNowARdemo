@@ -204,7 +204,8 @@ export const REQ_FORM_LISTS = [
   // D30: one list for the Collections form (AR-iii, AR-iv, AR-v); the Form column shows the collection type
   { form: "COL", filter: "all_col", label: "All Collections", note: "LST-REQ-COL", cols: [...REQ_COLS_DEFAULT] },
   // D34: one list for the Imprest account form (AR-xiii, AR-xiv)
-  { form: "IMP", filter: "all_imp", label: "All Imprest account", note: "LST-REQ-IMP", cols: [...REQ_COLS_DEFAULT] },
+  { form: "AR-xiii", filter: "all_arxiii", label: "All AR-xiii", note: "LST-REQ-ARXIII", cols: [...REQ_COLS_DEFAULT] },   // D36
+  { form: "AR-xiv", filter: "all_arxiv", label: "All AR-xiv", note: "LST-REQ-ARXIV", cols: [...REQ_COLS_DEFAULT] },
   // D35: workspace-created forms; the list has New (AR creates the case). No customer or value columns
   { form: "AR-xi", filter: "all_arxi", label: "All AR-xi", note: "LST-REQ-ARXI", newable: "UA-REQ-newarxi", cols: ["number", "form", "title", "department", "state", "assignedTo", "requestedBy", "opened"] },
   { form: "AR-xvi", filter: "all_arxvi", label: "All AR-xvi", note: "LST-REQ-ARXVI", newable: "UA-REQ-newarxvi", cols: ["number", "form", "title", "department", "state", "assignedTo", "requestedBy", "opened"] }
@@ -423,7 +424,7 @@ export function splitPlan(g, t) {
 
 // ---------- record pages ----------
 const isWs = r => WS_FORMS.includes(r.form), isXi = r => r.form === "AR-xi", isXvi = r => r.form === "AR-xvi";   // D35 workspace-created forms
-const has = k => r => !!r[k], not = k => r => !r[k], isIx = r => r.form === "AR-ix", isI = r => isARi(r), isCol = r => r.form === "COL", isAR2 = r => r.form === "AR-ii", isAR10 = r => r.form === "AR-x", isImp = r => r.form === "IMP";
+const has = k => r => !!r[k], not = k => r => !r[k], isIx = r => r.form === "AR-ix", isI = r => isARi(r), isCol = r => r.form === "COL", isAR2 = r => r.form === "AR-ii", isAR10 = r => r.form === "AR-x", isImp = r => r.form === "AR-xiii" || r.form === "AR-xiv", isRecoup = r => r.form === "AR-xiii", isReconImp = r => r.form === "AR-xiv";
 /** Task choice label and state chip (AR2 / AR10 tasks). */
 const choiceLabel = (t, k, v) => TABLES[t].fields.find(f => f.key === k).choices.find(c => c[0] === v)?.[1] || v || "—";
 const taskChip = (t, x) => `<span class="chip ${x.state === "closed_complete" ? "c-ok" : x.state === "closed_incomplete" ? "c-bad" : x.state === "work_in_progress" ? "c-accent" : "c-neutral"}">${esc(choiceLabel(t, "state", x.state))}</span>`;
@@ -471,12 +472,14 @@ const LAYOUT = {
     ["4. Remarks", ["colRemarks"], isAR10],
     ["5. Acknowledgement", ["ar10Ack"], isAR10],
     ["6. Supporting documents", ["@attachments"], isAR10],
-    // Imprest account form view (D34, portal: PT-74, PT-75)
-    ["2. Urgent request", ["impUrgent", "urgentReason"], isImp],   // AR-xiii decision 9
-    ["3. Imprest account", ["impDate", "impAction", "impAccount", "impSubject", "impDesc"], isImp],
-    ["4. Recoup", ["impFloat", "@attachments"], r => isImp(r) && r.impAction === "recoup"],
-    ["4. Reconcile", ["impCashbook", "impReconXl", "impBankStmt"], r => isImp(r) && r.impAction === "reconcile"],
-    ["5. Acknowledgement", ["ar10Ack"], isImp],
+    // AR-xiii / AR-xiv form views (D36, portal: PT-74, PT-81)
+    ["2. Imprest account", ["impAccount", "recoupFrom", "recoupTo", "colRemarks"], isRecoup],
+    ["3. Supporting documents", ["@attachments"], isRecoup],
+    ["4. Expedited", ["ar10Expedited", "urgentReason", "docSupervisor"], isRecoup],
+    ["5. Acknowledgement", ["ar10Ack"], isRecoup],
+    ["2. Imprest account", ["impAccount", "reconMonth", "colRemarks"], isReconImp],
+    ["3. Supporting documents", ["impCashbook", "impBankRecon", "impBankStmt"], isReconImp],
+    ["4. Acknowledgement", ["ar10Ack"], isReconImp],
     // AR-xi form view (D35; AR-xi decisions 2–4). Section names: placeholders (AR-xi open question 1)
     ["2. Reconciliation details", ["reconAcctType", "reconAccount", "reconDate", "reconDesc"], isXi],
     ["3. Attachments", ["docGlActivity", "docDepReconPdf", "docDepReconXl", "docCashbookRecon", "docBankReconImp", "docBankStmtImp"], isXi],
@@ -533,7 +536,7 @@ function headerFields(table, rec) {
     const id = isCol(rec) ? [hf("Collection type", esc(rec.colType || "—"))] : isImp(rec) ? [hf("Imprest account", esc(TABLES.requests.fields.find(f => f.key === "impAccount").choices.find(c => c[0] === rec.impAccount)?.[1] || rec.impAccount || "—"))] : isAR2(rec) || isAR10(rec) ? []
       : [hf("Customer", rec.customerId ? refLink("customers", rec.customerId) : `${esc(rec.newCustName || "—")} <span class="chip c-warn">New</span>`),
         hf("Contract", rec.contractId ? refLink("contracts", rec.contractId) : rec.contractOption === "new" ? `${esc((isIx(rec) ? rec.giroReference : rec.newCtrNumber) || "—")} <span class="chip c-warn">${isIx(rec) ? "Not linked" : "New"}</span>` : rec.contractOption === "none" ? `<span class="chip c-warn">No contract</span>` : "—")];
-    return [hf("State", reqChip(rec)), hf("Form", `${esc(isCol(rec) ? "Collections" : isImp(rec) ? "Imprest account" : rec.form || "AR-i")} · ${esc(linesLabel(rec))}`), ...id, hf("Department", esc(rec.department || "—")),
+    return [hf("State", reqChip(rec)), hf("Form", `${esc(isCol(rec) ? "Collections" : isImp(rec) ? rec.form : rec.form || "AR-i")} · ${esc(linesLabel(rec))}`), ...id, hf("Department", esc(rec.department || "—")),
       hf("Requested by", esc(userById(rec.requestedBy)?.name || "—")), hf("Assigned to", esc(userById(rec.assignedTo)?.name || "Unassigned")), hf("Opened", esc(rec.opened))];
   }
   if (table === "invoices") return [hf("Status", invChip(rec)), hf("Customer", refLink("customers", rec.customerId)), hf("Contract", refLink("contracts", rec.contractId)), hf("AR request", refLink("requests", rec.requestId)), hf("Invoice date", esc(rec.date || "—"))];
@@ -576,11 +579,12 @@ function ribbon(table, rec, tab) {
     const docs = TABLES.requests.fields.filter(f => f.wsUpload && fieldVisible("requests", f, rec)), got = docs.filter(f => rec[f.key]).length;
     ws = [isXvi(rec) ? w("Bank account", esc(ch("bankReconAccount"))) : w("Account", esc(ch("reconAccount")), esc(ch("reconAcctType"))), w("Recon date", esc(rec.reconDate || "—")),
       w("Attachments", `${got} of ${docs.length}`, docs.length ? "" : "Choose the account type", bar(got, docs.length, "var(--ok)")), w("Date of endorsement", rec.endorsementDate ? esc(rec.endorsementDate) : "Not endorsed")];
-  } else if (table === "requests" && isImp(rec)) {   // D34: the action (AR-xiii / AR-xiv) and the account; no lines, invoices or link
+  } else if (table === "requests" && isImp(rec)) {   // D36: no lines, invoices or link
     const ch = k => TABLES.requests.fields.find(f => f.key === k).choices.find(c => c[0] === rec[k])?.[1] || "—";
-    ws = [w("Action", esc(ch("impAction")), rec.impAction === "recoup" ? "AR-xiii" : rec.impAction === "reconcile" ? "AR-xiv" : ""), w("Imprest account", esc(ch("impAccount"))),
-      w("Urgent request", rec.impUrgent === "yes" ? `<span class="bad">Yes</span>` : "No"),
-      ...(rec.impAction === "reconcile" ? [w("Cashbook and bank recon statement", rec.impCashbook ? "Attached" : `<span class="bad">Missing</span>`)] : [])];
+    ws = isRecoup(rec) ? [w("Imprest account", esc(ch("impAccount"))), w("Recoupment period", esc(rec.recoupFrom && rec.recoupTo ? `${rec.recoupFrom} to ${rec.recoupTo}` : "—")),
+      w("Expedited", rec.ar10Expedited === "yes" ? `<span class="bad">Yes</span>` : "No", rec.ar10Expedited === "yes" ? (rec.docSupervisor ? "Supervisor approval attached" : `<span class="bad">No supervisor approval</span>`) : "")]
+      : [w("Imprest account", esc(ch("impAccount"))), w("Month / year", esc(rec.reconMonth ? `${rec.reconMonth.slice(5, 7)}/${rec.reconMonth.slice(0, 4)}` : "—")),
+        w("Documents", `${[rec.impCashbook, rec.impBankRecon, rec.impBankStmt].filter(Boolean).length} PDF`, rec.impBankRecon ? "Cashbook, bank recon, bank statement" : "Cashbook, bank statement")];
   } else if (table === "requests" && isCol(rec)) {
     const matched = Object.values(S.matches).filter(m => m && m.status === "accepted").flatMap(m => m.allocations).filter(a => a.requestId === rec.id).reduce((s, a) => s + a.amount, 0);
     ws = [w("Collection type", esc(rec.colType || "—")), w("Total Amount", `SGD ${fmt(rec.amount)}`), w("BSU deposits matched", `SGD ${fmt(matched)}`, rec.amount ? `${fmt(Math.max(0, rec.amount - matched))} still to match` : "", bar(matched, rec.amount, "var(--ok)"))];
@@ -772,7 +776,7 @@ function related(table, rec) {
     for (const [pid, m] of Object.entries(S.matches)) { if (!m || m.status !== "accepted") continue; for (const a of m.allocations) if (a.requestId === rec.id) rows.push({ pid, a, m }); }
     return [...extra, rt("BSU deposits matched", "allocations", rows, [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.m.status === "accepted" ? rmCell(x.pid, idxOf(x.pid, x.a)) : ""]], { id: "RL-REQ-ALC", intro: allocDelta(rec.amount || 0, rows), actions: REQ_OPEN.includes(rec.state) && invoiceState(targetById(rec.id)).open > 0 ? newAllocBtn(`requests:${rec.id}`, "UA-REQ-newalloc") : "" }), targetSuggestions(rec, "RL-REQ-SUG")];
   }
-  if (table === "requests" && isImp(rec)) return [];   // D34: no billing lines, invoices or tasks
+  if (table === "requests" && isImp(rec)) return [];   // D36: no billing lines, invoices or tasks
   if (table === "requests" && isWs(rec)) return [];   // D35: workspace-created forms have no related lists
   if (table === "requests" && isAR2(rec)) {   // AR-ii decisions 6, 7: reason rows (summary) and AR2 tasks (from the Excel)
     const rs = S.refundReasons.filter(x => x.requestId === rec.id).sort((a, b) => a.seq - b.seq), ts = S.refundTasks.filter(x => x.requestId === rec.id).sort((a, b) => a.seq - b.seq);
@@ -898,7 +902,7 @@ function recordPage(tab) {
   const tabs = table === "uploads" && !isNew ? [...related(table, rec), { key: "details", label: "Details" }, historyTab(table, rec)]   // BSU decision 24: lines first
     : [{ key: "details", label: "Details" }, ...(isNew ? [] : [...related(table, rec), historyTab(table, rec)])];
   const cur = tabs.find(x => x.key === tab.sub) || tabs[0];
-  const view = table === "requests" ? `<div${sn(isXi(shown) ? "REQ-FV-ARXI" : isXvi(shown) ? "REQ-FV-ARXVI" : isIx(rec) ? "REQ-FV-ARIX" : isCol(rec) ? "REQ-FV-COL" : isAR2(rec) ? "REQ-FV-AR2" : isAR10(rec) ? "REQ-FV-AR10" : isImp(rec) ? "REQ-FV-IMP" : "REQ-FV-ARI")}>${sections}</div>` : sections;
+  const view = table === "requests" ? `<div${sn(isXi(shown) ? "REQ-FV-ARXI" : isXvi(shown) ? "REQ-FV-ARXVI" : isIx(rec) ? "REQ-FV-ARIX" : isCol(rec) ? "REQ-FV-COL" : isAR2(rec) ? "REQ-FV-AR2" : isAR10(rec) ? "REQ-FV-AR10" : isRecoup(rec) ? "REQ-FV-ARXIII" : isReconImp(rec) ? "REQ-FV-ARXIV" : "REQ-FV-ARI")}>${sections}</div>` : sections;
   const form = `<form class="rform" data-rform="${esc(tab.key)}" novalidate${sn(`FRM-${CODE[table]}`)}>${view}</form>`;
   // CCI 2026-11-16: customer and contract pages show every tab (no More menu)
   const MAXT = table === "customers" || table === "contracts" ? Infinity : window.innerWidth < 760 ? 2 : 5, shownT = tabs.slice(0, MAXT), moreT = tabs.slice(MAXT), curMore = moreT.includes(cur);

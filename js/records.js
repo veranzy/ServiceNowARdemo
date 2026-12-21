@@ -1,7 +1,7 @@
 // Record lifecycle: AR request cases, invoices, journal entries, numbering, generic save.
 // Each function mirrors a ServiceNow UI action or business rule (named in the comments).
 import { companyById, ctrById, custById, invoiceUse, withCompany } from "./ledger.js";
-import { CONTRACT_CATEGORIES, DOC_TYPES, FREQUENCIES, GIRO_PURPOSES, GIRO_TYPES, GST_RATE, TABLES, clearHidden, NO_CUSTOMER_BILLING, IMPREST_ACTIONS, WS_FORMS } from "./schema.js";
+import { CONTRACT_CATEGORIES, DOC_TYPES, FREQUENCIES, GIRO_PURPOSES, GIRO_TYPES, GST_RATE, TABLES, clearHidden, NO_CUSTOMER_BILLING, IMPREST_ACCOUNTS, IMPREST_NAMES, RECON_SPS_DEPTS, WS_FORMS } from "./schema.js";
 import { allocate } from "./matching.js";
 import { S } from "./state.js";
 import { addDays, cents, isoToday, today, uid } from "./util.js";
@@ -130,23 +130,29 @@ export function validateAR10(d) {
 const normName = x => String(x || "").trim().replace(/\s+/g, " ").toLowerCase();
 export const inExcel = p => S.ar10Tasks.some(t => t.requestId === p.requestId && normName(t.payee) === normName(p.payee) && t.amount === p.amount);
 export const onForm = t => S.ar10Payees.some(p => p.requestId === t.requestId && normName(p.payee) === normName(t.payee) && p.amount === t.amount);
-/** Imprest account form (AR-xiii module, D34; AR-xiii decision 4): every section 2 field mandatory. */
-export function validateIMP(d) {
+/** Imprest account recoup (AR-xiii decisions 11–13). Remarks optional. */
+export function validateARxiii(d) {
   const e = {}; generalInfoErrors(d, e);
-  if (!d.impDate) e.impDate = "Enter the date of request.";
-  if (!d.impAction) e.impAction = "Choose Recoup or Reconcile.";
   if (!d.impAccount) e.impAccount = "Choose the imprest account.";
-  if (!String(d.impSubject || "").trim()) e.impSubject = "Enter the subject.";
-  if (!String(d.impDesc || "").trim()) e.impDesc = "Enter the description.";
-  if (d.impAction === "recoup") {                     // AR-xiii decision 5
-    if (!String(d.impFloat || "").trim()) e.impFloat = "Enter the imprest float number.";
+  if (!d.recoupFrom) e.recoupFrom = "Enter the start of the recoupment period.";
+  if (!d.recoupTo) e.recoupTo = "Enter the end of the recoupment period.";
+  else if (d.recoupFrom && d.recoupTo < d.recoupFrom) e.recoupTo = "The end of the period can't be before the start.";
+  if (d.ar10Expedited === "yes") {
+    if (!String(d.urgentReason || "").trim()) e.urgentReason = "Explain why this request is urgent.";
+    if (!d.docSupervisor) e.docSupervisor = "Attach the supervisor approval.";
   }
-  if (d.impUrgent === "yes" && !String(d.urgentReason || "").trim()) e.urgentReason = "Explain why this request is urgent.";   // AR-xiii decision 9: both actions
-  if (d.impAction === "reconcile") {                  // AR-xiii decision 6
-    if (!d.impCashbook) e.impCashbook = "Attach the cashbook and bank recon statement (PDF).";
-    else if (!/\.pdf$/i.test(d.impCashbook)) e.impCashbook = "Attach a PDF file.";
-    if (d.impReconXl && !/\.xlsx?$/i.test(d.impReconXl)) e.impReconXl = "Attach an Excel file (.xlsx or .xls).";
-  }
+  return e;
+}
+/** Imprest account reconcile (AR-xiv decisions 2, 3): all PDFs; the bank recon statement only for SPS. Remarks optional. */
+export const reconNeedsBankRecon = d => RECON_SPS_DEPTS.includes(d.department);
+export function validateARxiv(d) {
+  const e = {}; generalInfoErrors(d, e);
+  const pdf = (k, msg) => { if (!d[k]) e[k] = msg; else if (!/\.pdf$/i.test(d[k])) e[k] = "Attach a PDF file."; };
+  if (!d.impAccount) e.impAccount = "Choose the imprest account.";
+  if (!d.reconMonth) e.reconMonth = "Enter the month and year of the reconcile.";
+  pdf("impCashbook", "Attach the cashbook (PDF).");
+  if (reconNeedsBankRecon(d)) pdf("impBankRecon", "Attach the bank recon statement (PDF).");
+  pdf("impBankStmt", "Attach the bank statement (PDF).");
   return e;
 }
 // ---------- Workspace-created AR forms (D35): AR-xi, AR-xvi ----------
@@ -281,7 +287,8 @@ export const giroTarget = d => d.contractOption === "existing" ? (d.contractId ?
 export function validateARi(d) {
   if (d.form === "AR-ix") return validateARix(d);
   if (d.form === "COL") return validateCOL(d);
-  if (d.form === "IMP") return validateIMP(d);
+  if (d.form === "AR-xiii") return validateARxiii(d);
+  if (d.form === "AR-xiv") return validateARxiv(d);
   if (d.form === "AR-ii") return validateAR2(d);
   if (d.form === "AR-x") return validateAR10(d);
   const e = {}, need = (k, msg) => { const v = d[k]; if (v === undefined || v === null || v === "" || v === false) e[k] = msg; };
@@ -377,7 +384,8 @@ export function linesLabel(r) {
   if (r.form === "COL") return `Collections · ${r.colType || "type not set"}`;
   if (r.form === "AR-xvi") return "Bank recon";
   if (r.form === "AR-xi") return `Recon · ${choiceText("reconAcctType", r.reconAcctType) || "account not set"}`;
-  if (r.form === "IMP") return `Imprest · ${IMPREST_ACTIONS.find(c => c[0] === r.impAction)?.[1] || "action not set"}`;
+  if (r.form === "AR-xiii") return "Imprest recoup";
+  if (r.form === "AR-xiv") return "Imprest reconcile";
   if (r.form === "AR-ii") { const n = S.refundTasks.filter(x => x.requestId === r.id).length; return `Refund · ${n} AR2 task${n === 1 ? "" : "s"}`; }
   if (r.form === "AR-x") { const n = S.ar10Tasks.filter(x => x.requestId === r.id).length; return `AR10 · ${n} AR10 task${n === 1 ? "" : "s"}`; }
   return caseRecurring(r) ? "1 recurring" : "1 one-off";   // CCI decision 23: one-off / recurring is the case's (contract type), not a line's
@@ -531,12 +539,18 @@ export function createRequest(vals, o = {}) {
     journal(req, "system", `Submitted from AR-x on the portal. ${xlRows.length ? `${xlFile || "Excel"} processed: ${xlRows.length} AR10 task${xlRows.length === 1 ? "" : "s"} created.` : "No Excel template attached: no AR10 tasks created."}`, req.requestedBy);
     return req;
   }
-  if (req.form === "IMP") {                           // Imprest account (D34): no lines or tasks; the Subject is the case's short description
+  if (req.form === "AR-xiii" || req.form === "AR-xiv") {   // Imprest account forms (D36): no lines or tasks
+    const acct = IMPREST_ACCOUNTS.find(c => c[0] === req.impAccount)?.[1] || "Imprest account", mm = v => v ? `${v.slice(5, 7)}/${v.slice(0, 4)}` : "";
     req.amount = 0;
-    req.title = req.impSubject || "Imprest account";
-    if (req.impUrgent !== "yes") req.urgentReason = "";
+    if (req.form === "AR-xiii") {
+      req.title = `Imprest recoup – ${acct} ${req.recoupFrom || ""} to ${req.recoupTo || ""}`;
+      if (req.ar10Expedited !== "yes") { req.urgentReason = ""; req.docSupervisor = ""; }
+    } else {
+      req.title = `Imprest reconcile – ${acct} ${mm(req.reconMonth)}`;
+      if (!reconNeedsBankRecon(req)) req.impBankRecon = "";
+    }
     S.requests.push(req);
-    journal(req, "system", `Submitted from the Imprest account form (${IMPREST_ACTIONS.find(c => c[0] === req.impAction)?.[1] || ""}) on the portal.`, req.requestedBy);
+    journal(req, "system", `Submitted from the ${req.form} ${IMPREST_NAMES[req.form]} form on the portal.`, req.requestedBy);
     return req;
   }
   if (req.form === "COL") {                           // Collections (D30): no billing lines; rows copied to their tables (#9)

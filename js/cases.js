@@ -8,7 +8,7 @@ import { createRequest, createWsCase, itemCalc, caseRecurring, generateInvoice, 
 import { allocate } from "./matching.js";
 import { depositId } from "./bsu.js";
 import { TEMPLATES, sampleRows } from "./excel.js";
-import { TABLES } from "./schema.js";
+import { TABLES, RECON_SPS_DEPTS } from "./schema.js";
 import { S } from "./state.js";
 import { addDays, cents, isoToday, uid } from "./util.js";
 
@@ -157,32 +157,30 @@ function refundCases() {
     ar10Payees: [{ payee: "Peter Lim", amount: 25000 }, { payee: "Kallang Events Pte Ltd", amount: 100000 }] }, pm2, 1, "ar10Tasks");
 }
 
-/** Imprest account (AR-xiii, AR-xiv; D34), demo: an urgent Recoup AR is working, a Reconcile still New with its files,
- *  and a Recoup closed complete. Fictional data; account names are the placeholders (AR-xiii open question 2). */
+/** Imprest account forms (D36), demo: an expedited AR-xiii recoup AR is working, an AR-xiv reconcile from the SPS stand-in department (three PDFs)
+ *  still New, an AR-xiv from another department (two PDFs) and an AR-xiii recoup closed complete. Fictional data; accounts are the placeholders. */
 function imprestCases() {
   const pm = S.users.find(u => u.id === "u_pm1"), pm2 = S.users.find(u => u.id === "u_pm2"); if (!pm || !pm2) return;
-  const mm = d => { const [y, m] = addDays(isoToday(), -d).split("-"); return `${m}/${y}`; };
+  const month = d => addDays(isoToday(), -d).slice(0, 7);
   const make = (vals, by, days, ar, state, notes = []) => {
     const opened = addDays(isoToday(), -days), at = opened + "T11:00:00";
-    const r = createRequest({ form: "IMP", requesterName: by.name, requesterEmail: by.email, ccList: "", attachments: [], impDate: opened, ar10Ack: true, ...vals }, { requestedBy: by.id, opened });
+    const r = createRequest({ requesterName: by.name, requesterEmail: by.email, ccList: "", attachments: [], ar10Ack: true, ...vals }, { requestedBy: by.id, opened });
     if (ar) { r.assignedTo = ar; r.state = "work_in_progress"; journal(r, "system", `Assigned to ${S.users.find(u => u.id === ar)?.name || "AR"}.`, ar); }
     for (const [kind, text] of notes) journal(r, kind, text, ar || "u_ar1");
     if (state !== r.state) { r.state = state; journal(r, "system", `State changed to ${state === "closed_complete" ? "Closed complete" : state}.`, ar || "u_ar1"); }
     r.activity.forEach(e => { e.at = at; }); r.updated = opened;
     S.history.push({ table: "requests", id: r.id, at, by: by.id, kind: "created" });
   };
-  make({ department: "Digital", deptSubBu: "Data & AI", impUrgent: "yes", urgentReason: "The float is almost used up and the team has site visits next week.",
-    impAction: "recoup", impAccount: "A", impFloat: "IF-0012", impSubject: `Imprest account A - ${mm(1)}`,
-    impDesc: "Recoup of petty cash spent on site visit transport and meeting refreshments. Receipts listed in the template.", attachments: ["Imprest_recoup_IF-0012.xlsx", "Receipts_batch_1.pdf"] },
+  make({ form: "AR-xiii", department: "Digital", deptSubBu: "DIG-1", impAccount: "A", recoupFrom: addDays(isoToday(), -31), recoupTo: addDays(isoToday(), -2),
+    colRemarks: "Site visit transport and meeting refreshments. Receipts listed in the template.", attachments: ["Imprest_recoup_A.xlsx", "Receipts_batch_1.pdf"],
+    ar10Expedited: "yes", urgentReason: "The float is almost used up and the team has site visits next week.", docSupervisor: "Supervisor_approval_A.pdf" },
     pm, 1, "u_ar1", "work_in_progress", [["work_note", "Checking the receipts against the template totals."]]);
-  make({ department: "Logistics", deptSubBu: "Warehousing", impUrgent: "no",
-    impAction: "reconcile", impAccount: "B", impSubject: `Imprest account B - ${mm(20)}`,
-    impDesc: "Month-end reconciliation of imprest account B. Cashbook and bank balances agree.",
-    impCashbook: "Cashbook_bank_recon_B.pdf", impReconXl: "Cashbook_bank_recon_B.xlsx", impBankStmt: "Bank_statement_B.pdf" }, pm2, 3, null, "new");
-  make({ department: "Logistics", deptSubBu: "Freight", impUrgent: "no",
-    impAction: "recoup", impAccount: "C", impFloat: "IF-0007", impSubject: `Imprest account C - ${mm(40)}`,
-    impDesc: "Recoup of courier and parking expenses.", attachments: ["Imprest_recoup_IF-0007.xlsx"] },
-    pm2, 12, "u_ar2", "closed_complete", [["comment", "The recoup has been processed and the float topped up."]]);
+  make({ form: "AR-xiv", department: RECON_SPS_DEPTS[0], deptSubBu: "FAC-1", impAccount: "B", reconMonth: month(25),
+    impCashbook: "Cashbook_B.pdf", impBankRecon: "Bank_recon_B.pdf", impBankStmt: "Bank_statement_B.pdf" }, pm2, 3, null, "new");
+  make({ form: "AR-xiv", department: "Logistics", deptSubBu: "LOG-1", impAccount: "C", reconMonth: month(25), colRemarks: "Balances agree.",
+    impCashbook: "Cashbook_C.pdf", impBankStmt: "Bank_statement_C.pdf" }, pm2, 2, "u_ar2", "work_in_progress");
+  make({ form: "AR-xiii", department: "Logistics", deptSubBu: "LOG-3", impAccount: "C", recoupFrom: addDays(isoToday(), -70), recoupTo: addDays(isoToday(), -40),
+    attachments: ["Imprest_recoup_C.xlsx"], ar10Expedited: "no" }, pm2, 12, "u_ar2", "closed_complete", [["comment", "The recoup has been processed and the float topped up."]]);
 }
 
 /** Workspace-created AR forms (AR-xi, AR-xvi; D35), demo: AR raised each case and named the requester. Fictional data; accounts are placeholders. */

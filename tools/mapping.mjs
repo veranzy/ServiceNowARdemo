@@ -1,7 +1,7 @@
 // Generates SERVICENOW_MAPPING.md from js/schema.js. Run: node tools/mapping.mjs
 import { writeFileSync } from "node:fs";
 import { UI_ACTIONS } from "../js/notes.js";
-import { BANKS, RECORD_PRODUCER, RECORD_PRODUCER_ARIX, RECORD_PRODUCER_COL, RECORD_PRODUCER_AR2, RECORD_PRODUCER_AR10, RECORD_PRODUCER_IMP, WORKSPACE_CASES, ROLES, SCOPE, TABLES, showIfText } from "../js/schema.js";
+import { BANKS, RECORD_PRODUCER, RECORD_PRODUCER_ARIX, RECORD_PRODUCER_COL, RECORD_PRODUCER_AR2, RECORD_PRODUCER_AR10, RECORD_PRODUCER_ARXIII, RECORD_PRODUCER_ARXIV, WORKSPACE_CASES, ROLES, SCOPE, TABLES, showIfText } from "../js/schema.js";
 
 const refName = r => r === "users" ? "sys_user" : r === "groups" ? "sys_user_group" : TABLES[r].table;
 // Preferred section order; any table missing from it is still listed (appended), so no table is ever left out.
@@ -54,9 +54,12 @@ md += `## Portal (project team)
   - Producer script: \`${RECORD_PRODUCER_AR2.script}\`
 - **Record producer "${RECORD_PRODUCER_AR10.name}"** on \`${TABLES.requests.table}\` (AR-x module, #14). Variables: ${RECORD_PRODUCER_AR10.variables.map(v => `\`${TABLES.requests.fields.find(f => f.key === v).name}\``).join(", ")}, the multi-row set *Payee and amount* (\`payee_name\`, \`amount\`), plus attachments (Supporting documents with the AR10 Excel template, whose rows become the AR10 tasks).
   - Producer script: \`${RECORD_PRODUCER_AR10.script}\`
-- **Record producer "${RECORD_PRODUCER_IMP.name}"** on \`${TABLES.requests.table}\` (AR-xiii module, D34). Variables: ${RECORD_PRODUCER_IMP.variables.map(v => `\`${TABLES.requests.fields.find(f => f.key === v).name}\``).join(", ")}. No attachments, multi-row sets or tasks yet.
-  - Producer script: \`${RECORD_PRODUCER_IMP.script}\`
-  - UI policy: every variable of section 2 mandatory; Subject help *please enter in this format:<Imprest account - MM/YYYY>.*
+- **Record producer "${RECORD_PRODUCER_ARXIII.name}"** on \`${TABLES.requests.table}\` (AR-xiii module, D36). Variables: ${RECORD_PRODUCER_ARXIII.variables.map(v => `\`${TABLES.requests.fields.find(f => f.key === v).name}\``).join(", ")}. No attachments, multi-row sets or tasks yet.
+  - Producer script: \`${RECORD_PRODUCER_ARXIII.script}\`
+  - UI policy: Imprest account and both Recoupment period dates mandatory; Expedited = Yes shows and requires urgent_explanation and doc_supervisor_approval; Remarks optional.
+- **Record producer "${RECORD_PRODUCER_ARXIV.name}"** on \`${TABLES.requests.table}\` (AR-xiv module, D36). Variables: ${RECORD_PRODUCER_ARXIV.variables.map(v => `\`${TABLES.requests.fields.find(f => f.key === v).name}\``).join(", ")}. No attachments, multi-row sets or tasks yet.
+  - Producer script: \`${RECORD_PRODUCER_ARXIV.script}\`
+  - UI policy: Imprest account, Month / year of reconcile, Cashbook and Bank statement mandatory; Bank recon statement shown and mandatory only for the SPS department; attachments PDF only; Remarks optional.
 - **Excel templates (AR-ii, AR-x):** a data source of type File on the attachment, an import set table per template and a transform map into \`${TABLES.refundTasks.table}\` / \`${TABLES.ar10Tasks.table}\`, run by the producer's flow after submit. Header row found by its column names; empty rows skipped. Blank templates are published as knowledge / catalog attachments.
 - **Workspace-created forms (${WORKSPACE_CASES.forms.join(", ")}; D35):** no record producer and no portal form. AR creates the case in the workspace (see Workspace). The catalogue tile is greyed out (\`PT-81\`).
 - **My requests**: list widget on \`${TABLES.requests.table}\` where \`opened_by = me\` **or \`requested_for = me\`** (workspace-created forms, D35) **or the user's email is on the CC list** (\`watch_list\` contains me); CC'd cases are marked *CC*.

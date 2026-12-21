@@ -126,7 +126,7 @@ function portalFieldUpdated(el) {
 
 /** AR-i contract step changed: drop a prefilled bill-to (it belonged to the previous choice) and prefill again. */
 function contractChanged(d) {
-  if (d.form === "AR-ii" || d.form === "AR-x" || d.form === "IMP") return;   // AR-ii, AR-x, Imprest: no customer or contract step
+  if (d.form === "AR-ii" || d.form === "AR-x" || d.form === "AR-xiii" || d.form === "AR-xiv") return;   // AR-ii, AR-x, Imprest: no customer or contract step
   if (d.form === "COL") {                           // Collections: no contract step. AC-10: cost centres follow the requesting department
     const ok = id => S.costCentres.some(c => c.id === id && c.department === d.department);
     for (const r of d.colAlloc || []) if (r.costCentre && !ok(r.costCentre)) r.costCentre = "";
@@ -196,7 +196,7 @@ function bsuAction(name) {
 
 /** AR-i invoice details typed into: refresh the billing summary and contract box in place. */
 function invUpdated() {
-  const d = P().draft; if (!d || d.form === "AR-ix" || d.form === "COL" || d.form === "AR-ii" || d.form === "AR-x" || d.form === "IMP") return;
+  const d = P().draft; if (!d || d.form === "AR-ix" || d.form === "COL" || d.form === "AR-ii" || d.form === "AR-x" || d.form === "AR-xiii" || d.form === "AR-xiv") return;
   const swap = (id, html) => { const n = $(id); if (n) n.outerHTML = html; };
   swap("pfInvSum", invSum(d));
   const box = document.querySelector(".pt-info.ctr-box"); if (box) box.outerHTML = contractBox(d);
@@ -436,7 +436,7 @@ document.addEventListener("submit", e => {
       const r = createRequest(vals); P().draft = null; P().errors = {}; P().page = "confirm"; P().id = r.id;
       render(); return window.scrollTo(0, 0);
     }
-    if (d.form === "IMP") {                       // Imprest account (D34)
+    if (d.form === "AR-xiii" || d.form === "AR-xiv") {   // Imprest account forms (D36)
       const { custQ, ...vals } = d;
       const r = createRequest(vals); P().draft = null; P().errors = {}; P().page = "confirm"; P().id = r.id;
       render(); return window.scrollTo(0, 0);

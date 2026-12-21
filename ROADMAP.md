@@ -24,8 +24,13 @@ shipped. Requirement questions still open for the client live in each module's
 - **UIX** Landing page cards still use old wording (*Recurring invoices to raise*, combined AR request lists): part of the workspace clean-up in the Inbox.
 - **AR-ix** Reconcile D21 / D22 wording with manual GIRO updates; automation of the contract update (next major release, [issue #4](https://github.com/veranzy/ServiceNowARdemo/issues/4)).
 
+## Release 2 (recorded, not built)
+
+- **AR-xiii**: read the recoup template to help with the payment voucher; link AR-ii (AR2) to AR-xiii (AR-xiii decision 14)
+
 ## Done
 
+- 2026-12-21 **AR-xiii / AR-xiv**: split into two forms (D36); recoupment period, Expedited with supervisor approval; reconcile PDFs by department
 - 2026-12-21 **AR-xvi**: bank reconciliation, created by AR in the workspace (D35): All AR-xvi with New, bank account, recon date, four uploads, Internal review
 - 2026-12-21 **AR-xi**: deposit / imprest account reconciliation, created by AR in the workspace (D35): All AR-xi with New, requester picked by AR, attachments by account type, Internal review; requester follows it in My requests
 - 2026-12-20 **AR-xiii**: Imprest account portal form for AR-xiii (Recoup) and AR-xiv (Reconcile), one tile (D34); All Imprest account list and form view

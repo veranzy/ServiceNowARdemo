@@ -1,8 +1,8 @@
 // Project team experience: Service Portal / Employee Center with the AR forms catalogue (AR-i … AR-xvi),
 // AR-i New AR request (record producer), My requests list and the ticket page (conversation with AR).
 import { ctrById, custById, rollup } from "../ledger.js";
-import { caseRecurring, giroPurposesFor, giroContracts, DOC_LABEL, GIRO_PURPOSE, LINE_TYPE, REQ_OPEN, activeGiroCase, billingMode, giroTarget, giroTypesFor, canViewReq, draftLine, draftPro, itemCalc, giroOnContractOf, ccEmails, contactFor, giroLabel, ctrLabel, docsOnFile, freqLabel, isShell, lineValue, linesLabel, linesSummary, me, needBillTo, periodDates, reqById, reqLines, shellFor, targetContract, validateARi } from "../records.js";
-import { COLLECTION_TILES, COLLECTIONS_FORM, COLLECTIONS_NAME, IMPREST_TILES, IMPREST_FORM, IMPREST_NAME, GIRO_PURPOSES, AR_FORMS, CONTRACT_OPTIONS, DOC_TYPES, GIRO_TYPES, GST_RATE, NO_CUSTOMER_BILLING, ROLES, TABLES, WS_FORMS, fieldVisible } from "../schema.js";
+import { caseRecurring, giroPurposesFor, giroContracts, DOC_LABEL, GIRO_PURPOSE, LINE_TYPE, REQ_OPEN, activeGiroCase, billingMode, giroTarget, giroTypesFor, canViewReq, draftLine, draftPro, itemCalc, giroOnContractOf, ccEmails, contactFor, giroLabel, ctrLabel, docsOnFile, freqLabel, isShell, lineValue, linesLabel, linesSummary, me, needBillTo, periodDates, reqById, reqLines, shellFor, targetContract, validateARi, reconNeedsBankRecon } from "../records.js";
+import { COLLECTION_TILES, COLLECTIONS_FORM, COLLECTIONS_NAME, IMPREST_TILES, IMPREST_NAMES, GIRO_PURPOSES, AR_FORMS, CONTRACT_OPTIONS, DOC_TYPES, GIRO_TYPES, GST_RATE, NO_CUSTOMER_BILLING, ROLES, TABLES, WS_FORMS, fieldVisible } from "../schema.js";
 import { CODE } from "../notes.js";
 import { S } from "../state.js";
 import { esc, fmt, nameSim } from "../util.js";
@@ -69,7 +69,7 @@ function catalogPage() {
     <section${sn("PT-14")}>
       <h1 class="pt-h1">AR forms</h1>
       <p class="pt-lead">Choose the form for what you need from Accounts Receivable. Each form creates a case for the AR team.</p>
-      <div class="pt-forms">${AR_FORMS.filter(f => !["AR-iv", "AR-v", "AR-xiv"].includes(f.code)).map(f => f.code === "AR-iii" ? { ...f, code: "AR-iii · AR-iv · AR-v" , open: "AR-iii" } : f.code === "AR-xiii" ? { ...f, code: "AR-xiii · AR-xiv", open: "AR-xiii" } : f).map(f => f.active
+      <div class="pt-forms">${AR_FORMS.filter(f => !["AR-iv", "AR-v"].includes(f.code)).map(f => f.code === "AR-iii" ? { ...f, code: "AR-iii · AR-iv · AR-v" , open: "AR-iii" } : f).map(f => f.active
         ? `<button type="button" class="pt-form-tile on" data-pnav="form" data-form="${f.open || f.code}"${sn("PT-15")}><span class="ft-code">${esc(f.code)}</span><b>${esc(f.name)}</b><span>${esc(f.desc)}</span></button>`
         : `<div class="pt-form-tile off" aria-disabled="true"${sn(f.wsOnly ? "PT-81" : "PT-16")}><span class="ft-code">${esc(f.code)}</span><b>${esc(f.name)}</b><span>${esc(f.desc)}</span></div>`).join("")}</div>
     </section>
@@ -237,13 +237,13 @@ function generalInfo(d, e, f) {
 }
 
 function formPage() {
-  const p = P(), code = p.formCode || "AR-i", col = COLLECTION_TILES.includes(code), imp = IMPREST_TILES.includes(code), form = col ? COLLECTIONS_FORM : imp ? IMPREST_FORM : code;
+  const p = P(), code = p.formCode || "AR-i", col = COLLECTION_TILES.includes(code), imp = IMPREST_TILES.includes(code), form = col ? COLLECTIONS_FORM : code;
   // Collections (D30): the AR-iii, AR-iv and AR-v tiles open one form with the type preselected
   if (!p.draft || p.draft.form !== form || (col && p.draft.tile !== code)) {
     const gen = { form, requesterName: me().name, requesterEmail: me().email || "", ccList: "", department: me().department || "", newCustomer: false, custQ: "", attachments: [] };
     p.draft = code === "AR-ix" ? { ...gen, contractOption: "", giroPurpose: "", giroType: "" }
       : col ? { ...gen, tile: code, colType: "" }
-      : imp ? { ...gen, impDate: "", impAction: "", impAccount: "", impSubject: "", impDesc: "", impUrgent: "no", ar10Ack: false }   // AR-xiii decisions 1, 4, 5: one tile; Urgent request defaults to No   // AR-iii decision 22: one tile; the type is chosen on the form
+      : imp ? { ...gen, impAccount: "", colRemarks: "", ar10Ack: false, attachments: [], ...(code === "AR-xiii" ? { recoupFrom: "", recoupTo: "", ar10Expedited: "no", urgentReason: "", docSupervisor: "" } : { reconMonth: "", impCashbook: "", impBankRecon: "", impBankStmt: "" }) }   // D36: two forms; Expedited defaults to No
       : code === "AR-ii" ? { ...gen, refundReasons: [{ reason: "", casesCount: 1 }] }   // AR-ii decision 3: starts with one row
       : code === "AR-x" ? { ...gen, ar10Payees: [{ payee: "", amount: 0 }], ar10Expedited: "no", ar10Ack: false }   // AR-x decision 4: Expedited defaults to No
       : { ...gen, needItems: "no", items: [] };
@@ -251,7 +251,7 @@ function formPage() {
   }
   if (code === "AR-ix") return giroFormPage();
   if (col) return colFormPage();
-  if (imp) return impFormPage();
+  if (imp) return impFormPage(code);
   if (code === "AR-ii") return refundFormPage();
   if (code === "AR-x") return ar10FormPage();
   const d = p.draft, e = p.errors || {};
@@ -344,38 +344,41 @@ function colFormPage() {
   </div>`;
 }
 
-/** Imprest account form (AR-xiii module, D34): one form for AR-xiii (Recoup) and AR-xiv (Reconcile). Labels and help in the owner's wording.
- *  The fields specific to Recoup and to Reconcile come later (AR-xiii open question 3). */
-function impFormPage() {
-  const p = P(), d = p.draft, e = p.errors || {};
+/** Imprest account forms (D36): AR-xiii recoup and AR-xiv reconcile, two forms. Labels in the owner's wording; form names placeholders. */
+function impFormPage(code) {
+  const p = P(), d = p.draft, e = p.errors || {}, recoup = code === "AR-xiii";
   const f = (k, o = {}) => fieldHtml("requests", reqField(k), d, { prefix: "pf", errors: e, vals: d, mandatory: true, help: null, ...o });
-  return `<div class="pt-inner pt-body">
-    <nav class="crumbs" aria-label="Breadcrumb"><button type="button" class="linkish" data-pnav="home">Home</button> › <button type="button" class="linkish" data-pnav="forms">AR forms</button> › <span>${esc(IMPREST_NAME)}</span></nav>
-    <div class="pt-item">
-      <form class="pt-form pt-card" id="arForm" novalidate${sn("PT-74")}>
-        <div><span class="ft-code">AR-xiii · AR-xiv</span><h1>${esc(IMPREST_NAME)}</h1></div>
-        <p class="pt-lead">Recoup or reconcile an imprest account.</p>
-        <div id="pfAlert">${formAlert(Object.keys(e).length)}</div>
-        ${generalInfo(d, e, f)}
-        <fieldset class="psec"${sn("PT-80")}><legend>2. Urgent request</legend>
-          <div class="fgrid">${f("impUrgent", { mandatory: false })}</div>
-          ${d.impUrgent === "yes" ? `<div class="fgrid">${f("urgentReason", { help: "To explain why this request is urgent" })}</div>` : ""}
+  const acct = f("impAccount", { placeholder: "-- Choose the imprest account --" }), remarks = `<div class="fgrid">${f("colRemarks", { mandatory: false })}</div>`;
+  const body = recoup ? `
+        <fieldset class="psec"${sn("PT-75")}><legend>2. Imprest account</legend>
+          <div class="fgrid">${acct}${f("recoupFrom")}${f("recoupTo")}</div>
+          ${remarks}
         </fieldset>
-        <fieldset class="psec"${sn("PT-75")}><legend>3. Imprest account</legend>
-          <div class="fgrid">${f("impDate")}${f("impAction", { placeholder: "-- Choose --" })}${f("impAccount", { placeholder: "-- Choose the imprest account --" })}</div>
-          <div class="fgrid">${f("impSubject", { help: "please enter in this format:<Imprest account - MM/YYYY>." })}</div>
-          <div class="fgrid">${f("impDesc")}</div>
-        </fieldset>
-        ${d.impAction === "recoup" ? `<fieldset class="psec"${sn("PT-76")}><legend>4. Recoup</legend>
-          <div class="fgrid">${f("impFloat")}</div>
+        <fieldset class="psec"${sn("PT-85")}><legend>3. Supporting documents</legend>
           <p class="callout small"${sn("PT-78")}>Please download the template, fill it in and attach it. <button type="button" class="linkish small" data-xltemplate${sn("UA-PT-xltemplate")}>Download template</button></p>
-          <p class="callout small"${sn("PT-79")}>This request needs your supervisor's approval.</p>
           ${otherDocs(d)}
-        </fieldset>` : ""}
-        ${d.impAction === "reconcile" ? `<fieldset class="psec"${sn("PT-77")}><legend>4. Reconcile</legend>
-          ${impDoc(d, e, "impCashbook", ".pdf", true)}${impDoc(d, e, "impReconXl", ".xlsx,.xls", false)}${impDoc(d, e, "impBankStmt", "", false)}
-        </fieldset>` : ""}
-        <fieldset class="psec"><legend>${d.impAction ? 5 : 4}. Acknowledgement</legend>
+        </fieldset>
+        <fieldset class="psec"${sn("PT-83")}><legend>4. Expedited</legend>
+          <p class="callout small"${sn("PT-79")}>Expedited requests need your supervisor's approval. Please attach it.</p>
+          <div class="fgrid">${f("ar10Expedited", { mandatory: false })}</div>
+          ${d.ar10Expedited === "yes" ? `<div class="fgrid">${f("urgentReason", { help: "To explain why this request is urgent" })}</div>${impDoc(d, e, "docSupervisor", "", true)}` : ""}
+        </fieldset>` : `
+        <fieldset class="psec"${sn("PT-82")}><legend>2. Imprest account</legend>
+          <div class="fgrid">${acct}${f("reconMonth")}</div>
+          ${remarks}
+        </fieldset>
+        <fieldset class="psec"${sn("PT-84")}><legend>3. Supporting documents</legend>
+          ${impDoc(d, e, "impCashbook", ".pdf", true)}${reconNeedsBankRecon(d) ? impDoc(d, e, "impBankRecon", ".pdf", true) : ""}${impDoc(d, e, "impBankStmt", ".pdf", true)}
+        </fieldset>`;
+  return `<div class="pt-inner pt-body">
+    <nav class="crumbs" aria-label="Breadcrumb"><button type="button" class="linkish" data-pnav="home">Home</button> › <button type="button" class="linkish" data-pnav="forms">AR forms</button> › <span>${esc(IMPREST_NAMES[code])}</span></nav>
+    <div class="pt-item">
+      <form class="pt-form pt-card" id="arForm" novalidate${sn(recoup ? "PT-74" : "PT-81")}>
+        <div><span class="ft-code">${code}</span><h1>${esc(IMPREST_NAMES[code])}</h1></div>
+        <p class="pt-lead">${recoup ? "Recoup an imprest account." : "Reconcile an imprest account."}</p>
+        <div id="pfAlert">${formAlert(Object.keys(e).length)}</div>
+        ${generalInfo(d, e, f)}${body}
+        <fieldset class="psec"><legend>${recoup ? 5 : 4}. Acknowledgement</legend>
           <div class="fgrid">${f("ar10Ack", { mandatory: false })}</div>
         </fieldset>
       </form>
@@ -384,7 +387,7 @@ function impFormPage() {
   </div>`;
 }
 
-/** Imprest account Reconcile upload (AR-xiii decision 6): one file per variable; the PDF is mandatory. */
+/** Imprest account upload (AR-xiii decision 13, AR-xiv decision 3): one file per attachment variable. */
 function impDoc(d, e, key, accept, mandatory) {
   const fl = reqField(key), err = e[key];
   return `<div class="docrow${err ? " has-err" : ""}"${sn(`REQ.${fl.name}`)}><div><b>${mandatory ? `<span class="req" aria-hidden="true">*</span> ` : ""}${esc(fl.label)}</b>
@@ -606,12 +609,12 @@ export function formSide(d) {
       </div><button type="submit" form="arForm" class="btn primary block"${sn("PT-09")}>Submit</button>
     </div>`;
   }
-  if (d.form === "IMP") {
+  if (d.form === "AR-xiii" || d.form === "AR-xiv") {
     const labels = [...new Set(Object.keys(validateARi(d)).map(k => reqField(k)?.label).filter(Boolean))];
     return `<div class="pt-card sticky"><div class="side-info">
-      <span class="ft-code">${esc(d.impAction === "reconcile" ? "AR-xiv" : d.impAction === "recoup" ? "AR-xiii" : "AR-xiii · AR-xiv")}</span><h2>Submit request</h2>
+      <span class="ft-code">${esc(d.form)}</span><h2>Submit request</h2>
       <p class="small muted">Goes to the Accounts Receivable team as a case. You and the people on the CC list can follow it on My requests.</p>
-      <p class="small"><b>${esc(d.impAction ? reqField("impAction").choices.find(c => c[0] === d.impAction)[1] : "Choose Recoup or Reconcile")}</b>${d.impAccount ? `<br>${esc(reqField("impAccount").choices.find(c => c[0] === d.impAccount)?.[1] || d.impAccount)}` : ""}</p>
+      ${d.impAccount ? `<p class="small"><b>${esc(reqField("impAccount").choices.find(c => c[0] === d.impAccount)?.[1] || d.impAccount)}</b>${d.ar10Expedited === "yes" ? `<br><span class="chip c-warn">Expedited</span>` : ""}</p>` : ""}
       ${labels.length ? `<p class="small"><b>Still needed</b><br>${labels.map(esc).join(", ")}</p>` : `<p class="small ok-t">All required information provided.</p>`}
       </div><button type="submit" form="arForm" class="btn primary block"${sn("PT-09")}>Submit</button>
     </div>`;
@@ -657,9 +660,9 @@ function confirmPage() {
     ${ccEmails(r.ccList).length ? `<p class="small">CC: ${esc(ccEmails(r.ccList).join(", "))} can view this case.</p>` : ""}
     <div class="row"><button type="button" class="btn primary" data-ticket="${r.id}">View request</button><button type="button" class="btn" data-pnav="forms">Back to AR forms</button></div>
   </section></div>`;
-  if (r.form === "IMP") return `<div class="pt-inner pt-body"><section class="pt-card pt-done" role="status">
+  if (r.form === "AR-xiii" || r.form === "AR-xiv") return `<div class="pt-inner pt-body"><section class="pt-card pt-done" role="status">
     <h1>Request submitted</h1>
-    <p>Your ${esc(IMPREST_NAME.toLowerCase())} request <b class="mono">${esc(r.number)}</b> (${esc(linesLabel(r))}) has been sent to Accounts Receivable.</p>
+    <p>Your ${esc(IMPREST_NAMES[r.form].toLowerCase())} request <b class="mono">${esc(r.number)}</b> (${esc(linesLabel(r))}) has been sent to Accounts Receivable.</p>
     ${ccEmails(r.ccList).length ? `<p class="small">CC: ${esc(ccEmails(r.ccList).join(", "))} can view this case.</p>` : ""}
     <div class="row"><button type="button" class="btn primary" data-ticket="${r.id}">View request</button><button type="button" class="btn" data-pnav="forms">Back to AR forms</button></div>
   </section></div>`;
@@ -722,7 +725,7 @@ function ticketPage() {
         <header class="tk-head"><div><span class="mono muted">${esc(r.number)}</span><h1 class="h2">${esc(r.title)}</h1></div>${reqChip(r)}</header>
         ${r.state === "awaiting_requestor_info" ? `<div class="pt-alert" role="status"><b>Accounts Receivable needs more information.</b> Reply below. Your reply sends the request back to AR.</div>` : ""}
         ${giro ? `<div class="tklines"${sn("PT-35")}><h2 class="small">GIRO</h2><ul><li><div><b>${esc(giroLabel(r))}</b><span class="desc">${esc([r.carplate, r.giroLocation, r.giroAmount, r.giroStart ? `from ${r.giroStart}` : "", r.giroEnd ? `until ${r.giroEnd}` : ""].filter(Boolean).join(" · "))}</span></div>
-          <div class="tkst">${r.state === "closed_complete" ? (cur?.id === r.id ? `<span class="chip c-ok">GIRO active</span><span class="desc">on ${esc(ctrNo(r.contractId))}</span>` : `<span class="chip c-ok">Closed complete</span>${r.contractId ? `<span class="desc">${esc(ctrNo(r.contractId))}</span>` : ""}`) : r.state === "rejected" ? `<span class="chip c-bad">Rejected</span>` : r.contractId ? `<span class="chip c-neutral">With AR</span>` : `<span class="chip c-warn">Contract to be linked</span><span class="desc">${esc(r.contractOption === "none" ? "No contract required" : r.newCtrRef || "")}</span>`}</div></li></ul></div>` : r.form === "COL" || r.form === "IMP" || WS_FORMS.includes(r.form) ? "" : r.form === "AR-ii" ? refundTicketRows(r) : r.form === "AR-x" ? ar10TicketRows(r) : `<div class="tklines"${sn("PT-27")}><h2 class="small">Billing</h2><ul>${(() => {   // CCI decision 23: the case's invoices and billing schedules (lines carry no status)
+          <div class="tkst">${r.state === "closed_complete" ? (cur?.id === r.id ? `<span class="chip c-ok">GIRO active</span><span class="desc">on ${esc(ctrNo(r.contractId))}</span>` : `<span class="chip c-ok">Closed complete</span>${r.contractId ? `<span class="desc">${esc(ctrNo(r.contractId))}</span>` : ""}`) : r.state === "rejected" ? `<span class="chip c-bad">Rejected</span>` : r.contractId ? `<span class="chip c-neutral">With AR</span>` : `<span class="chip c-warn">Contract to be linked</span><span class="desc">${esc(r.contractOption === "none" ? "No contract required" : r.newCtrRef || "")}</span>`}</div></li></ul></div>` : r.form === "COL" || r.form === "AR-xiii" || r.form === "AR-xiv" || WS_FORMS.includes(r.form) ? "" : r.form === "AR-ii" ? refundTicketRows(r) : r.form === "AR-x" ? ar10TicketRows(r) : `<div class="tklines"${sn("PT-27")}><h2 class="small">Billing</h2><ul>${(() => {   // CCI decision 23: the case's invoices and billing schedules (lines carry no status)
           const invs = S.invoices.filter(i => i.requestId === r.id && i.state !== "cancelled").sort((a, b) => String(a.date).localeCompare(String(b.date))), schs = S.schedules.filter(x => x.requestId === r.id);
           const rows = [...invs.map(inv => `<li><div><b>Invoice ${esc(inv.number)}</b><span class="desc">SGD ${fmt(inv.amount)}${inv.periodDate ? ` · period ${esc(inv.periodDate)}` : ""}</span></div>
             <div class="tkst">${inv.state === "issued" ? `<span class="chip c-ok">Invoiced</span><span class="desc">issued ${esc(inv.date)} · due ${esc(inv.due)}</span>` : `<span class="chip c-accent">Being invoiced</span>`}</div></li>`),
@@ -736,12 +739,12 @@ function ticketPage() {
       </section>
       <aside class="pt-card"${sn("PT-13")}>
         <h2>Details</h2>
-        <dl class="kvlist">${kv("Form", esc(r.form || "AR-i"))}${kv("Requester", esc(r.requesterName || ""))}${ccEmails(r.ccList).length ? kv("CC", esc(ccEmails(r.ccList).join(", "))) : ""}${["COL", "AR-ii", "AR-x", "IMP", ...WS_FORMS].includes(r.form) ? "" : kv("Customer", esc(reqCustName(r)))}${r.pocName || r.pocEmail ? kv("Customer POC", esc([r.pocName, r.pocEmail].filter(Boolean).join(" · "))) : ""}${kv("Department", esc([r.department || "—", reqField("deptSubBu").choices.find(c => c[0] === r.deptSubBu)?.[1]].filter(Boolean).join(" · ")))}${["COL", "AR-ii", "AR-x", "IMP", ...WS_FORMS].includes(r.form) ? "" : kv("Contract", esc(r.contractId ? ctrLabel(ctrById(r.contractId)) : giro ? `${r.contractOption === "none" ? "No contract required" : r.newCtrRef || "—"} (to be linked)` : ctrSummary(r)))}
+        <dl class="kvlist">${kv("Form", esc(r.form || "AR-i"))}${kv("Requester", esc(r.requesterName || ""))}${ccEmails(r.ccList).length ? kv("CC", esc(ccEmails(r.ccList).join(", "))) : ""}${["COL", "AR-ii", "AR-x", "AR-xiii", "AR-xiv", ...WS_FORMS].includes(r.form) ? "" : kv("Customer", esc(reqCustName(r)))}${r.pocName || r.pocEmail ? kv("Customer POC", esc([r.pocName, r.pocEmail].filter(Boolean).join(" · "))) : ""}${kv("Department", esc([r.department || "—", reqField("deptSubBu").choices.find(c => c[0] === r.deptSubBu)?.[1]].filter(Boolean).join(" · ")))}${["COL", "AR-ii", "AR-x", "AR-xiii", "AR-xiv", ...WS_FORMS].includes(r.form) ? "" : kv("Contract", esc(r.contractId ? ctrLabel(ctrById(r.contractId)) : giro ? `${r.contractOption === "none" ? "No contract required" : r.newCtrRef || "—"} (to be linked)` : ctrSummary(r)))}
           ${giro ? `${kv("GIRO", esc(giroLabel(r)))}${["giroReference", "applicantName", "applicantEmail", "applicantMobile", "giroStart", "giroEnd", "giroAmount", "giroRemarks"].filter(x => r[x]).map(x => kv(reqField(x).label, esc(r[x]))).join("")}`
           : r.form === "AR-ii" ? (r.urgentReason ? kv(reqField("urgentReason").label, esc(r.urgentReason)) : "")
           : r.form === "AR-x" ? kv("Expedited", r.ar10Expedited === "yes" ? "Yes" : "No") + (r.urgentReason ? kv(reqField("urgentReason").label, esc(r.urgentReason)) : "") + (r.colRemarks ? kv("Remarks", esc(r.colRemarks)) : "")
           : WS_FORMS.includes(r.form) ? ["reconAcctType", "reconAccount", "bankReconAccount", "reconDate", "reconDesc", ...TABLES.requests.fields.filter(f => f.wsUpload).map(f => f.key)].filter(x => r[x]).map(x => { const fl = reqField(x); return kv(fl.label, esc(fl.choices?.find(c => c[0] === r[x])?.[1] || r[x])); }).join("")   // D35: no Internal review fields on the portal
-          : r.form === "IMP" ? ["impUrgent", "urgentReason", "impDate", "impAction", "impAccount", "impSubject", "impDesc", "impFloat", "impCashbook", "impReconXl", "impBankStmt"].filter(x => r[x]).map(x => { const fl = reqField(x); return kv(fl.label, esc(fl.choices?.find(c => c[0] === r[x])?.[1] || r[x])); }).join("")
+          : r.form === "AR-xiii" || r.form === "AR-xiv" ? ["impAccount", "recoupFrom", "recoupTo", "reconMonth", "colRemarks", "impCashbook", "impBankRecon", "impBankStmt", "ar10Expedited", "urgentReason", "docSupervisor"].filter(x => r[x]).map(x => { const fl = reqField(x); return kv(fl.label, fl.type === "Month" ? esc(`${r[x].slice(5, 7)}/${r[x].slice(0, 4)}`) : esc(fl.choices?.find(c => c[0] === r[x])?.[1] || r[x])); }).join("")
           : r.form === "COL" ? kv(reqField("colType").label, esc(reqField("colType").choices.find(c => c[0] === r.colType)?.[1] || r.colType || "—")) + (r.colRemarks ? kv("Remarks", esc(r.colRemarks)) : "")
           : `${kv("Billing", esc(linesLabel(r)))}${r.attnName || r.attnEmail ? kv("Attention to", esc([r.attnName, r.attnEmail].filter(Boolean).join(" · "))) : ""}${r.perPeriod ? kv("Amount per period", `<span class="mono">SGD ${fmt(r.perPeriod)}</span> before GST`) : ""}${r.invoiceTiming ? kv("Preferred invoice date", `${esc(reqField("invoiceTiming").choices.find(c => c[0] === r.invoiceTiming)?.[1] || r.invoiceTiming)}${r.expediteReason ? `<br><span class="small">${esc(r.expediteReason)}</span>` : ""}`) : ""}${reqLines(r).length ? kv("Billing line items", reqLines(r).sort((a, b) => a.seq - b.seq).map(it => `Item ${esc(it.seq)}: SGD ${fmt(it.total)} incl. GST`).join("<br>")) : ""}${r.giroOnContract ? kv("GIRO on contract", r.giroOnContract === "yes" ? "Yes" : "No") : ""}${finText(r) ? kv("Finance coding", esc(finText(r))) : ""}${kv("Request value", `<span class="mono">SGD ${fmt(r.amount)}</span>`)}`}
 ${r.poNumber ? kv("Customer PO", esc(r.poNumber)) : ""}${kv("Submitted", esc(r.opened))}</dl>

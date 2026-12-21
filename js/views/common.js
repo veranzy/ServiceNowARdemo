@@ -102,6 +102,7 @@ function readValue(table, f, rec) {
   if (f.type === "Currency") return v ? `<span class="mono">SGD ${fmt(v)}</span>` : "—";
   if (f.key === "aliases") return (v || []).length ? v.map(a => `<span class="ref">${esc(a)}</span>`).join(" ") : "—";
   if (f.type === "True/False") return v ? "Yes" : "No";
+  if (f.type === "Month") return v ? esc(`${v.slice(5, 7)}/${v.slice(0, 4)}`) : "—";   // MM/YYYY
   if (f.type === "Attachment") return Array.isArray(v) ? (v.length ? v.map(x => `${icon("clip", 14)} ${esc(x)}`).join("<br>") : "—") : v ? `${icon("clip", 14)} ${esc(v)}` : "—";
   return esc(v === 0 ? "0" : v || "—");
 }
@@ -130,6 +131,7 @@ export function fieldHtml(table, f, rec, ctx = {}) {
     else if (f.type === "Currency") ctl = `<div class="money-in"><span>SGD</span><input ${common} type="number" step="0.01" min="0" inputmode="decimal" value="${v ? (v / 100).toFixed(2) : ""}"></div>`;
     else if (f.type === "Attachment") ctl = `${v ? `<span class="fro">${icon("clip", 14)} ${esc(v)}</span>` : ""}<input ${common} type="file"${f.accept ? ` accept="${esc(f.accept)}"` : ""} aria-label="${esc(v ? `Replace ${f.label}` : f.label)}">`;
     else if (f.type === "Date") ctl = `<input ${common} type="date" value="${esc(v || "")}">`;
+    else if (f.type === "Month") ctl = `<input ${common} type="month" value="${esc(v || "")}">`;   // AR-xiv: month and year
     else if (f.type === "Integer" || f.type === "Decimal") ctl = `<input ${common} type="number" step="${f.type === "Decimal" ? "0.1" : "1"}" value="${esc(v ?? "")}">`;
     else ctl = `<input ${common} type="text" value="${esc(f.key === "aliases" ? (v || []).join(", ") : v || "")}">`;
   }

@@ -31,6 +31,7 @@ shipped. Requirement questions still open for the client live in each module's
 ## Done
 
 - 2026-12-21 **AR-xiii / AR-xiv**: split into two forms (D36); recoupment period, Expedited with supervisor approval; reconcile PDFs by department
+- 2026-12-21 **AR-xi, AR-xvi**: Recon accounts master list, auto-created cases routed to the processing officer or by AWA, Assigned state with a 5-day reminder, recon period on AR-xi (D37)
 - 2026-12-21 **AR-xvi**: bank reconciliation, created by AR in the workspace (D35): All AR-xvi with New, bank account, recon date, four uploads, Internal review
 - 2026-12-21 **AR-xi**: deposit / imprest account reconciliation, created by AR in the workspace (D35): All AR-xi with New, requester picked by AR, attachments by account type, Internal review; requester follows it in My requests
 - 2026-12-20 **AR-xiii**: Imprest account portal form for AR-xiii (Recoup) and AR-xiv (Reconcile), one tile (D34); All Imprest account list and form view

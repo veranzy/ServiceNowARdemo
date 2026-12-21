@@ -255,6 +255,12 @@ export function loadSample() {
     ["bwo", "Facilities", "Hotel Finance (Orchard)", "finance.orchard@brightwater.example", "+65 6275 0002", "Brightwater Hospitality Holdings, Treasury, 1 Harbourfront Walk, Singapore 098585"],
     ["lume", "Advisory", "Lionel Tan", "lionel@lumenprint.example", "+65 9123 4567", "Lumen Print Studio, 51 Ubi Ave 1, Singapore 408933"]
   ];
+  // Recon accounts (D37): fictional master list for AR-xi / AR-xvi auto-creation; two accounts have no processing officer (routed by AWA)
+  S.reconAccounts = [["Digital collections", "DEP-0101-2201", "deposit", ["AR-xi", "AR-xvi"], "Digital", "u_ar1"], ["Logistics collections", "DEP-0101-2202", "deposit", ["AR-xi"], "Logistics", null],
+    ["Facilities rental deposits", "DEP-0101-2203", "deposit", ["AR-xvi"], "Facilities", "u_ar1"], ["Engineering site float", "IMP-0202-3101", "imprest", ["AR-xi"], "Engineering", "u_ar2"],
+    ["Marine petty cash", "IMP-0202-3102", "imprest", ["AR-xi"], "Marine", null]]
+    .map(([name, number, accountType, forms, department, officer]) => ({ id: uid("ra"), name, number, accountType, forms, department, assignmentGroup: "g_ar", officer, active: true }));
+  S.reconAccounts.push({ id: uid("ra"), name: "Rail collections (closed)", number: "DEP-0101-2299", accountType: "deposit", forms: ["AR-xi"], department: "Rail", assignmentGroup: "g_ar", officer: null, active: false });
   // Cost centres and account codes (CCI decision 11): fictional master data for the Collections form (AR4)
   S.costCentres = DEPARTMENTS.flatMap((d, di) => DEPT_SUB_BUS.filter(x => x[2] === d).map(([, n], i) => ({ id: uid("cc"), code: `CC-${d.slice(0, 3).toUpperCase()}-${i + 1}00`, name: `${d} – ${n}`, department: d, active: true })));
   S.costCentres.push({ id: uid("cc"), code: "CC-FAC-900", name: "Facilities – Former Car Park Ops", department: "Facilities", active: false });

@@ -145,7 +145,7 @@ def rel(id, pts, label="N : 1", dashed=False):
 A, B, Cc, D = MC; R = lambda col: MC[col] + CW          # right edge of a column
 MID = lambda col: MC[col] - 30                          # vertical lane in the gap left of a column
 GREY = "#5f6670"
-zone("zone-model", 0, 670, 1960, 1060, "#d3f9d8", "#22c55e", "Data model (schema; custom tables in the x_ar scope)")
+zone("zone-model", 0, 670, 1960, 1100, "#d3f9d8", "#22c55e", "Data model (schema; custom tables in the x_ar scope)")
 cam(-20, 640, 1200, 900)
 R1 = 730
 card("m-company", 0, R1, "core_company (platform)", "platform", [("PK", "sys_id", ""), ("", "name", "String")])
@@ -161,7 +161,8 @@ card("m-contract", 1, R2, "x_ar_contract", "master", [("PK", "sys_id", ""), ("",
      ("FK", "customer", "(arrow)"), ("FK", "giro_case", "x_ar_request (opt)")], "/ws/list/contracts/all")
 card("m-request", 2, R2, "x_ar_request (AR case)", "case", [("PK", "sys_id", ""), ("", "number", "String"), ("", "ar_form", "Choice"), ("", "state", "Choice"),
      ("FK", "contract", "(arrow) (opt)"), ("FK", "customer", "x_ar_customer (opt)"), ("FK", "link_customer", "x_ar_customer (opt)"),
-     ("FK", "link_contract", "x_ar_contract (opt)")], "/ws/list/requests/open")
+     ("FK", "link_contract", "x_ar_contract (opt)"), ("FK", "recon_account", "x_ar_recon_account (opt)"),
+     ("FK", "bank_recon_account", "as above (opt)")], "/ws/list/requests/open")
 card("m-lines", 3, R2, "x_ar_request_line (billing line)", "case", [("PK", "sys_id", ""), ("", "number", "String"), ("", "item_number", "Integer"),
      ("", "total_amount", "Currency"), ("FK", "ar_request", "(arrow) (opt)"), ("FK", "contract", "x_ar_contract (opt)")])
 R3 = R2 + max(cards[k]["h"] for k in ("m-schedule", "m-contract", "m-request", "m-lines")) + 90
@@ -177,6 +178,8 @@ card("m-paymode", 3, R3, "x_ar_payment_mode", "master", [("PK", "sys_id", ""), (
 R4 = R3 + max(cards[k]["h"] for k in ("m-invoice", "m-alloc", "m-deposit", "m-paymode")) + 90
 card("m-ritm", 2, R4, "sc_req_item (BSU upload, D32)", "platform", [("PK", "sys_id", ""), ("", "number", "String"), ("", "statement_date", "Date"),
      ("FK", "bank_account", "(arrow) (opt)")], "/ws/list/uploads/all")
+card("m-recon", 1, R4, "x_ar_recon_account (D37)", "master", [("PK", "sys_id", ""), ("", "account_name", "String"), ("", "account_type", "Choice"),
+     ("", "recon_forms", "List"), ("", "active", "True/False")], "/ws/list/reconAccounts/all")
 card("m-bank", 3, R4, "x_ar_bank_account", "master", [("PK", "sys_id", ""), ("", "bank", "Choice"), ("", "account_number", "String")], "/ws/list/bankAccounts/all")
 
 H = lambda id: cards[id]["y"] + HH / 2                  # header middle

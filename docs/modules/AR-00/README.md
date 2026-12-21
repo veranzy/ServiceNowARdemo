@@ -67,7 +67,7 @@ master data says. This creates some scenarios the build must handle:
 
 **Workspace** (case basics shared by every form; form-specific actions are in each form's module)
 - AR request case states (decision 4): **New**, **Work in progress**, **Awaiting requestor information**,
-  **Closed complete**, **Closed incomplete**, **Cancelled**. AR sets the state with the **State dropdown** on
+  **Closed complete**, **Closed incomplete**, **Cancelled**. AR sets the state with the **State dropdown** on AR-xi and AR-xvi also use **Assigned** (between New and Work in progress; AR-xi decision 9, D37); other forms never show it.
   the Details tab and **Save**; each change is journalled. **Substate** (only for Awaiting requestor
   information, optional): **Awaiting input**, **Awaiting comment**; cleared when the state changes; read-only
   for other states; AR only.

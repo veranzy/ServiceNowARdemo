@@ -12,7 +12,7 @@ export const ROLES = {
 };
 
 // AR-00 decision (2026-11-16): case states and substates, owner's wording. AR sets them with the State dropdown on the case.
-const STATE_REQ = [["new", "New"], ["work_in_progress", "Work in progress"], ["awaiting_requestor_info", "Awaiting requestor information"], ["closed_complete", "Closed complete"], ["closed_incomplete", "Closed incomplete"], ["cancelled", "Cancelled"]];
+const STATE_REQ = [["new", "New"], ["assigned", "Assigned"], ["work_in_progress", "Work in progress"], ["awaiting_requestor_info", "Awaiting requestor information"], ["closed_complete", "Closed complete"], ["closed_incomplete", "Closed incomplete"], ["cancelled", "Cancelled"]];
 const SUBSTATE_REQ = [["awaiting_input", "Awaiting input"], ["awaiting_comment", "Awaiting comment"]];
 
 /** The 11 operational departments (D11). Bank accounts may also belong to Finance. */
@@ -45,11 +45,12 @@ export const COLLECTIONS_FORM = "COL";
  *  AR-xi: deposit / imprest account reconciliation (AR-xi module); AR-xvi: bank reconciliation (AR-xvi module). Form names are placeholders. */
 export const WS_FORMS = ["AR-xi", "AR-xvi"];
 export const WS_FORM_NAMES = { "AR-xi": "Deposit / imprest account reconciliation", "AR-xvi": "Bank reconciliation" };
-/** AR-xi account type and account (AR-xi decisions 2, 3). Placeholder accounts until the client gives the real list (AR-xi open question 2). [value, label, account type] */
-/** AR-xvi bank account dropdown (AR-xvi decision 3): placeholders until the client gives the list (AR-xvi open question 2). */
-export const BANK_RECON_ACCOUNTS = [["A", "Bank account A"], ["B", "Bank account B"], ["C", "Bank account C"]];
+/** Assigned state (AR-xi decision 9): only workspace-created forms use it; other AR forms never show it. */
+export const WS_ONLY_STATES = ["assigned"];
+/** Reminder (AR-xi decision 10): a case still Assigned this many days after it was assigned gets a reminder to the processing officer. System property x_ar.recon_reminder_days. */
+export const RECON_REMINDER_DAYS = 5;
+/** AR-xi account type (AR-xi decisions 2, 3). The accounts themselves are the Recon accounts master table (D37). */
 export const RECON_ACCT_TYPES = [["deposit", "Deposit account"], ["imprest", "Imprest account"]];
-export const RECON_ACCOUNTS = [["DEP-A", "Deposit account A", "deposit"], ["DEP-B", "Deposit account B", "deposit"], ["IMP-A", "Imprest account A", "imprest"], ["IMP-B", "Imprest account B", "imprest"], ["IMP-C", "Imprest account C", "imprest"]];
 export const AR_FORMS = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi"].map((r, n) => ({
   code: `AR-${r}`, name: WS_FORM_NAMES[`AR-${r}`] || (n === 12 || n === 13 ? IMPREST_NAMES[`AR-${r}`] : n === 0 ? "New AR request" : n === 1 ? "Refund request" : n === 9 ? "Refund (payment / journal)" : n === 8 ? "GIRO authorisation" : n >= 2 && n <= 4 ? "Submission of Supporting Documents – Collections" : "To be defined"),
   desc: n === 0 ? "Bill a customer: one-off and recurring lines, new or existing customer. Customer documents are given once."
@@ -113,7 +114,7 @@ export const TABLES = {
     note: "Case raised by the project team through an AR form record producer (AR-i … AR-xvi). Extends Task for assignment, SLAs and the activity stream.",
     fields: [
       { key: "number", name: "number", label: "Number", type: "String", readonly: true, auto: "ARQ0001000" },
-      { key: "state", name: "state", label: "State", type: "Choice", choices: STATE_REQ, mandatory: true, help: "Set by AR with the dropdown on the case and Save (AR-00 decision, 2026-11-16). Assign to me moves New to Work in progress; a portal reply moves Awaiting requestor information to Work in progress" },
+      { key: "state", name: "state", label: "State", type: "Choice", choices: STATE_REQ, mandatory: true, help: "Set by AR with the dropdown on the case and Save (AR-00 decision, 2026-11-16). Assign to me moves New to Work in progress; a portal reply moves Awaiting requestor information to Work in progress. AR-xi / AR-xvi only: Assigned (New → Assigned when an officer is set, then the officer moves it to Work in progress; AR-xi decision 9)" },
       { key: "substate", name: "substate", label: "Substate", type: "Choice", choices: SUBSTATE_REQ, showIf: { key: "state", eq: "awaiting_requestor_info" }, help: "Only for Awaiting requestor information; optional; cleared when the state changes. AR only (not shown on the portal)" },
       { key: "requestedBy", name: "opened_by", label: "Requested by", type: "Reference", ref: "users", readonly: true },
       { key: "form", name: "ar_form", label: "AR form", type: "Choice", choices: [...AR_FORMS.filter(f => !COLLECTION_TILES.includes(f.code)).map(f => [f.code, `${f.code} ${f.name}`]), ["COL", "Collections (AR-iii, AR-iv, AR-v)"]] , readonly: true, help: "Collections cases: COL, with the type in collection_type (D30)" },
@@ -131,11 +132,12 @@ export const TABLES = {
       { key: "impBankRecon", name: "doc_bank_recon", label: "Bank recon statement (PDF)", type: "Attachment", accept: ".pdf", showIf: { key: "form", eq: "AR-xiv" }, help: "AR-xiv. Shown and mandatory only when the requesting department is SPS (RECON_SPS_DEPTS), PDF only (AR-xiv decision 3)" },
       { key: "impBankStmt", name: "doc_bank_statement", label: "Bank statement (PDF)", type: "Attachment", accept: ".pdf", showIf: { key: "form", eq: "AR-xiv" }, help: "AR-xiv. Mandatory, PDF only (AR-xiv decision 3)" },
       // Workspace-created AR forms (D35; AR-xi module). General information: AR picks the requester; requester name and email follow the user
-      { key: "requestedFor", name: "requested_for", label: "Requester", type: "Reference", ref: "users", refFilter: "project", showIf: { key: "form", in: WS_FORMS }, help: "Workspace-created forms (D35). Mandatory; AR picks the requester (project team users). Saving copies the user's name and email to requester_name / requester_email and fills Requesting department from the user (changeable). The requester sees the case in My requests" },
-      { key: "reconDate", name: "recon_date", label: "Recon date", type: "Date", showIf: { key: "form", in: WS_FORMS }, help: "Workspace-created forms (D35). Mandatory, no default" },
+      { key: "requestedFor", name: "requested_for", label: "Requester", type: "Reference", ref: "users", refFilter: "project", showIf: { key: "form", in: WS_FORMS }, help: "Workspace-created forms (D35). Mandatory on Save; AR picks the requester (project team users). Blank on auto-created cases until the officer selects one (AR-xi decision 12). Saving copies the user's name and email to requester_name / requester_email and fills Requesting department from the user (changeable). The requester sees the case in My requests" },
+      { key: "reconDate", name: "recon_date", label: "Recon date", type: "Date", showIf: { key: "form", eq: "AR-xvi" }, help: "AR-xvi. Mandatory. Auto-created cases: last day of the period (D37)" },
+      { key: "reconPeriod", name: "recon_period", label: "Recon period", type: "Month", showIf: { key: "form", eq: "AR-xi" }, help: "AR-xi (replaces Recon date, AR-xi decision 8). Mandatory month and year. ServiceNow: Date stored as the 1st of the month, shown as MM/YYYY. Auto-created cases: the period the job runs for (D37)" },
       { key: "reconDesc", name: "recon_description", label: "Description", type: "String (4000)", wide: true, showIf: { key: "form", in: WS_FORMS }, help: "Workspace-created forms (D35). Mandatory free text" },
       { key: "reconAcctType", name: "recon_account_type", label: "Deposit or imprest account", type: "Choice", choices: RECON_ACCT_TYPES, showIf: { key: "form", eq: "AR-xi" }, help: "AR-xi. Mandatory. Decides the attachments shown (AR-xi decision 3). Label a placeholder (AR-xi open question 1)" },
-      { key: "reconAccount", name: "recon_account", label: "Account", type: "Choice", choices: RECON_ACCOUNTS, choiceDependsOn: "reconAcctType", showIf: { key: "form", eq: "AR-xi" }, help: "AR-xi. Mandatory dropdown, accounts of the chosen type. Placeholder choices; real list and how it is managed: AR-xi open question 2" },
+      { key: "reconAccount", name: "recon_account", label: "Account", type: "Reference", ref: "reconAccounts", showIf: { key: "form", eq: "AR-xi" }, help: "AR-xi. Mandatory. Reference qualifier: active Recon accounts tagged AR-xi of the chosen account type (D37). Read-only on auto-created cases (AR-xi decision 11)" },
       { key: "docGlActivity", name: "doc_gl_activity_report", label: "GL activity report", type: "Attachment", wsUpload: true, showIf: { key: "reconAcctType", eq: "deposit" }, help: "AR-xi Deposit account. Optional (AR-xi open question 3)" },
       { key: "docDepReconPdf", name: "doc_deposit_recon_pdf", label: "Deposit recon statement (PDF)", type: "Attachment", wsUpload: true, accept: ".pdf", showIf: { key: "reconAcctType", eq: "deposit" }, help: "AR-xi Deposit account. Optional, PDF only (AR-xi open question 3)" },
       { key: "docDepReconXl", name: "doc_deposit_recon_excel", label: "Deposit recon statement (Excel)", type: "Attachment", wsUpload: true, accept: ".xlsx,.xls", showIf: { key: "reconAcctType", eq: "deposit" }, help: "AR-xi Deposit account. Optional, xlsx / xls (AR-xi open question 3)" },
@@ -143,12 +145,16 @@ export const TABLES = {
       { key: "docBankReconImp", name: "doc_bank_recon_imprest", label: "Bank recon statement (PDF / Excel)", type: "Attachment", wsUpload: true, accept: ".pdf,.xlsx,.xls", showIf: { key: "reconAcctType", eq: "imprest" }, help: "AR-xi Imprest account. Optional; one file, PDF or Excel (AR-xi open question 3)" },
       { key: "docBankStmtImp", name: "doc_bank_statement_imprest", label: "Bank statement", type: "Attachment", wsUpload: true, showIf: { key: "reconAcctType", eq: "imprest" }, help: "AR-xi Imprest account. Optional (AR-xi open question 3)" },
       // AR-xvi bank reconciliation (AR-xvi decisions 2, 3)
-      { key: "bankReconAccount", name: "bank_recon_account", label: "Bank account", type: "Choice", choices: BANK_RECON_ACCOUNTS, showIf: { key: "form", eq: "AR-xvi" }, help: "AR-xvi. Mandatory dropdown. Placeholder choices; real list and how it is managed (fixed list or the Bank accounts table): AR-xvi open question 2" },
+      { key: "bankReconAccount", name: "bank_recon_account", label: "Bank account", type: "Reference", ref: "reconAccounts", showIf: { key: "form", eq: "AR-xvi" }, help: "AR-xvi. Mandatory. Reference qualifier: active Recon accounts tagged AR-xvi (D37). Read-only on auto-created cases (AR-xvi decision 7)" },
       { key: "docControlBook", name: "doc_control_book", label: "Control book", type: "Attachment", wsUpload: true, showIf: { key: "form", eq: "AR-xvi" }, help: "AR-xvi upload. Optional (AR-xvi open question 3)" },
       { key: "docBankRecon", name: "doc_bank_recon_statement", label: "Bank recon statement", type: "Attachment", wsUpload: true, showIf: { key: "form", eq: "AR-xvi" }, help: "AR-xvi upload. Optional (AR-xvi open question 3)" },
       { key: "docBankStatement", name: "doc_bank_statement", label: "Bank statement", type: "Attachment", wsUpload: true, showIf: { key: "form", eq: "AR-xvi" }, help: "AR-xvi upload. Optional (AR-xvi open question 3)" },
       { key: "docGlBalance", name: "doc_gl_balance_activity", label: "GL balance and activity/transaction reports", type: "Attachment", wsUpload: true, showIf: { key: "form", eq: "AR-xvi" }, help: "AR-xvi upload. Optional; one file (AR-xvi open question 3)" },
       // Internal review (AR-xi decision 4, AR-xvi decision 4): Assignment group, Assigned to, Date of endorsement, State (the case state), Remarks
+      // D37: auto-creation and the Assigned reminder (AR-xi decisions 9–12)
+      { key: "autoCreated", name: "auto_created", label: "Auto-created", type: "True/False", readonly: true, showIf: { key: "form", in: WS_FORMS }, help: "Set by the scheduled job that creates one case per Recon account and form (D37). Makes the account read-only" },
+      { key: "assignedOn", name: "assigned_on", label: "Assigned on", type: "Date", readonly: true, showIf: { key: "form", in: WS_FORMS }, help: "Business rule: set when the case enters Assigned or its Assigned to changes while Assigned. Starts the reminder clock (AR-xi decision 10)" },
+      { key: "lastReminder", name: "last_reminder", label: "Last reminder", type: "Date", readonly: true, showIf: { key: "form", in: WS_FORMS }, help: "Set by the daily reminder job when it reminds the processing officer (AR-xi decision 10)" },
       { key: "endorsementDate", name: "endorsement_date", label: "Date of endorsement", type: "Date", showIf: { key: "form", in: WS_FORMS }, help: "Workspace-created forms, Internal review. Optional; set by AR (AR-xi decision 4)" },
       { key: "colOrigin", name: "submission_origin", label: "Submission Origin", type: "Choice", choices: [["manual", "Manual"], ["system", "System-generated from unreconciled bank statement"]], readonly: true, help: "Collections (#9 §6). System-managed: Manual for portal submissions; system-generated cases are a later phase (AR-iii decision 10)" },
       { key: "colType", name: "collection_type", label: "Collection type", type: "Choice", choices: COLLECTION_TYPES, help: "Collections form (AR-iii module, D30). Mandatory; first question after General information, preselected from the catalogue tile. Choice labels are the codes until the owner gives the wording" },
@@ -495,6 +501,20 @@ export const TABLES = {
       { key: "active", name: "active", label: "Active", type: "True/False", default: true, help: "Inactive records are not offered in forms (CCI decision 12)" }
     ]
   },
+  reconAccounts: {
+    table: `${SCOPE}_recon_account`, label: "Recon account", plural: "Recon accounts", display: "name",
+    note: "Master data (D37): the deposit and imprest accounts reconciled on AR-xi and AR-xvi, each tagged to an assignment group and, optionally, a processing officer. A scheduled job creates one case per active account and tagged form. Fictional sample values.",
+    fields: [
+      { key: "name", name: "account_name", label: "Account name", type: "String", mandatory: true, wide: true },
+      { key: "number", name: "account_number", label: "Account number", type: "String", mandatory: true },
+      { key: "accountType", name: "account_type", label: "Account type", type: "Choice", choices: RECON_ACCT_TYPES, mandatory: true, help: "Deposit account or Imprest account. AR-xi cases copy it to Deposit or imprest account" },
+      { key: "forms", name: "recon_forms", label: "Recon forms", type: "List", choices: [["AR-xi", "AR-xi"], ["AR-xvi", "AR-xvi"]], mandatory: true, help: "Which forms are created for this account (AR-xi open question 9)" },
+      { key: "department", name: "department", label: "Department", type: "Choice", choices: DEPT_CHOICES, mandatory: true, help: "Copied to the case's Requesting department" },
+      { key: "assignmentGroup", name: "assignment_group", label: "Assignment group", type: "Reference", ref: "groups", mandatory: true, help: "The case's assignment group (D37)" },
+      { key: "officer", name: "processing_officer", label: "Processing officer", type: "Reference", ref: "users", refFilter: "ar", help: "Optional. Set: the case is assigned to this officer (state Assigned). Empty: Advanced Work Assignment routes the case within the assignment group (D37)" },
+      { key: "active", name: "active", label: "Active", type: "True/False", default: true, help: "Only active accounts get cases and are offered on the forms (CCI decision 12)" }
+    ]
+  },
   accountCodes: {
     table: `${SCOPE}_account_code`, label: "Account code", plural: "Account codes", display: "code",
     note: "Master data (CCI decision 11, #9 §8): account codes for AR4 allocations with their GST / recovery treatment; only active ones are offered. Fictional sample values.",
@@ -704,6 +724,11 @@ export const RECORD_PRODUCER_ARXIV = {
 export const WORKSPACE_CASES = {
   name: `Workspace-created AR cases (${WS_FORMS.join(", ")})`,
   forms: WS_FORMS,
-  script: "Before insert, ar_form in (AR-xi, AR-xvi): current.opened_by = gs.getUserID() (the AR officer); requester_name / requester_email = requested_for.name / .email; department defaults from requested_for.department (client script on change, AR can change it); assignment_group = <AR team group> when empty; state = new when empty; short_description = AR-xi '<account type> recon – <account> – <recon_date>', AR-xvi 'Bank recon – <bank account> – <recon_date>'. Before update: requester_name / requester_email follow requested_for"
+  script: "Before insert, ar_form in (AR-xi, AR-xvi): current.opened_by = gs.getUserID() (the AR officer); requester_name / requester_email = requested_for.name / .email; department defaults from requested_for.department (client script on change, AR can change it); assignment_group = <AR team group> when empty; state = new when empty; short_description = AR-xi '<account type> recon – <account> – <recon_period MM/YYYY>', AR-xvi 'Bank recon – <bank account> – <recon_date>'. Assigned (AR-xi decision 9): when assigned_to is set and state is New, state = Assigned; on entering Assigned, or a new assigned_to while Assigned, assigned_on = today. Before update: requester_name / requester_email follow requested_for"
 };
+/** D37: scheduled jobs for workspace-created recon cases. */
+export const RECON_JOBS = [
+  { name: "Create recon cases", when: "Scheduled, once per period; run date to be given by the client (AR-xi open question 13)", script: "For each active x_ar_recon_account, for each form in recon_forms: insert x_ar_request with ar_form, auto_created = true; AR-xi: recon_account_type = account_type, recon_account = the account, recon_period = the period; AR-xvi: bank_recon_account = the account, recon_date = last day of the period; department and assignment_group from the account; recon_description 'Auto-created: <account name> reconciliation for MM/YYYY.'; requested_for empty (the officer selects it). processing_officer set: assigned_to = officer, state = Assigned. Empty: state New; Advanced Work Assignment (queue on x_ar_request, condition auto_created = true and assigned_to empty, routed by assignment_group) offers the case to an agent; on accept, state = Assigned" },
+  { name: "Recon reminder", when: "Daily", script: `For each x_ar_request with ar_form in (AR-xi, AR-xvi), state = Assigned, assigned_on <= today - x_ar.recon_reminder_days (default ${RECON_REMINDER_DAYS}) and (last_reminder empty or <= today - the same days): event x_ar.recon.reminder → email to assigned_to ('<number> is still Assigned. Change the state to Work in progress when you start.'); last_reminder = today; work note` }
+];
 export const RECORD_PRODUCERS = [RECORD_PRODUCER, RECORD_PRODUCER_ARIX, RECORD_PRODUCER_COL, RECORD_PRODUCER_AR2, RECORD_PRODUCER_AR10, RECORD_PRODUCER_ARXIII, RECORD_PRODUCER_ARXIV];

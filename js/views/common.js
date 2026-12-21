@@ -13,7 +13,7 @@ export const sn = id => {
   return ` data-snid="${esc(id)}" data-sn="${esc(text ?? "")}"${S.ui.notes ? ` title="${esc(`${id}: ${text ?? ""}`)}"` : ""}`;
 };
 
-const REQ_CHIP = { new: "c-accent", work_in_progress: "c-neutral", awaiting_requestor_info: "c-warn", closed_complete: "c-ok", closed_incomplete: "c-bad", cancelled: "c-neutral" };
+const REQ_CHIP = { new: "c-accent", assigned: "c-accent", work_in_progress: "c-neutral", awaiting_requestor_info: "c-warn", closed_complete: "c-ok", closed_incomplete: "c-bad", cancelled: "c-neutral" };
 export const reqChip = r => `<span class="chip ${REQ_CHIP[r.state] || "c-neutral"}">${esc(REQ_STATE[r.state] || r.state)}</span>`;
 
 export function invMoney(i) {
@@ -67,6 +67,8 @@ function refOptionsAll(f, rec, formVals) {
     return S.requests.filter(r => COLLECTION_FORMS.includes(r.form) && REQ_OPEN.includes(r.state) && (r.amount || 0) - (applied[r.id] || 0) > 0).map(r => [r.id, `${r.number} · ${r.colType || r.form} · ${fmt(r.amount - (applied[r.id] || 0))} to match`]); }
   if (f.ref === "bankAccounts") return S.bankAccounts.map(a => [a.id, `${BANKS[a.bank].name} · ${a.number} · ${a.name}`]);
   if (f.ref === "groups") return S.groups.map(g => [g.id, g.name]);
+  if (f.ref === "reconAccounts") { const v = { ...rec, ...(formVals || {}) };   // D37 reference qualifier: accounts tagged to the form (AR-xi: of the chosen account type)
+    return S.reconAccounts.filter(a => (a.forms || []).includes(v.form) && (v.form !== "AR-xi" || a.accountType === v.reconAcctType)).map(a => [a.id, `${a.name} · ${a.number}`]); }
   if (f.ref === "users") return S.users.filter(u => !f.refFilter || u.team === f.refFilter).map(u => [u.id, u.name]);
   if (f.ref === "companies") return S.companies.filter(co => co.id === rec.companyId || !S.customers.some(c => c.companyId === co.id)).sort((a, b) => a.name.localeCompare(b.name)).map(co => [co.id, co.name]);
   // Active GIRO case (contract): AR-ix cases on this contract (AR-ix decision 11)

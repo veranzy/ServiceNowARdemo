@@ -74,8 +74,8 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `REQ-FV-ARXIII` | Form view ar_xiii on x_ar_request (view rule: ar_form = AR-xiii), Details tab: Case, 1. General information, 2. Imprest account, 3. Supporting documents (attachment list), 4. Expedited, 5. Acknowledgement. Ribbon: imprest account, recoupment period, Expedited with supervisor approval status. No Link section, no amount |
 | `REQ-FV-ARXIV` | Form view ar_xiv on x_ar_request (view rule: ar_form = AR-xiv), Details tab: Case, 1. General information, 2. Imprest account, 3. Supporting documents, 4. Acknowledgement. Ribbon: imprest account, month / year, PDFs attached. No Link section, no amount |
 | `REQ-FV-IMP` | RETIRED 2026-12-21 (D36: AR-xiii and AR-xiv split into two forms): was the form view imprest for the combined form |
-| `REQ-FV-ARXI` | Form view ar_xi on x_ar_request (view rule: ar_form = AR-xi), Details tab: sections Case (ar_form, opened_at), 1. General information (requested_for, requester_email, department, department_sub_bu, cc_list), 2. Reconciliation details (recon_account_type, recon_account, recon_date, recon_description), 3. Attachments (by account type, UI policies), 4. Internal review (assignment_group, assigned_to, endorsement_date, state, substate, remarks). Ribbon: Account, Recon date, Attachments (attached of shown), Date of endorsement. Mandatory (UI policy): requested_for, department, recon_account_type, recon_account, recon_date, recon_description, state |
-| `REQ-FV-ARXVI` | Form view ar_xvi on x_ar_request (view rule: ar_form = AR-xvi), Details tab: sections Case (ar_form, opened_at), 1. General information (requested_for, requester_email, department, department_sub_bu, cc_list), 2. Reconciliation details (bank_recon_account, recon_date, recon_description), 3. Attachments (doc_control_book, doc_bank_recon_statement, doc_bank_statement, doc_gl_balance_activity), 4. Internal review (assignment_group, assigned_to, endorsement_date, state, substate, remarks). Ribbon: Bank account, Recon date, Attachments, Date of endorsement. Mandatory (UI policy): requested_for, department, bank_recon_account, recon_date, recon_description, state |
+| `REQ-FV-ARXI` | Form view ar_xi on x_ar_request (view rule: ar_form = AR-xi), Details tab: sections Case (ar_form, auto_created, opened_at), 1. General information (requested_for, requester_email, department, department_sub_bu, cc_list), 2. Reconciliation details (recon_account_type, recon_account, recon_period, recon_description), 3. Attachments (by account type, UI policies), 4. Internal review (assignment_group, assigned_to, assigned_on, last_reminder, endorsement_date, state, substate, remarks). Ribbon: Account, Recon period, Assigned (days in Assigned; reminder after x_ar.recon_reminder_days), Attachments (attached of shown), Date of endorsement. Mandatory (UI policy): requested_for, department, recon_account_type, recon_account, recon_period, recon_description, state. Auto-created (D37): recon_account_type and recon_account read-only |
+| `REQ-FV-ARXVI` | Form view ar_xvi on x_ar_request (view rule: ar_form = AR-xvi), Details tab: sections Case (ar_form, auto_created, opened_at), 1. General information (requested_for, requester_email, department, department_sub_bu, cc_list), 2. Reconciliation details (bank_recon_account, recon_date, recon_description), 3. Attachments (doc_control_book, doc_bank_recon_statement, doc_bank_statement, doc_gl_balance_activity), 4. Internal review (assignment_group, assigned_to, assigned_on, last_reminder, endorsement_date, state, substate, remarks). Ribbon: Bank account, Recon date, Assigned, Attachments, Date of endorsement. Mandatory (UI policy): requested_for, department, bank_recon_account, recon_date, recon_description, state. Auto-created (D37): bank_recon_account read-only |
 | `REQ-FV-ARIX` | Form view ar_ix on x_ar_request (view rule: ar_form = AR-ix), used by the workspace Details tab (UIX decision 12): sections Case, 1. General information, 2. Select Customer, 3. Select Contract, 4. GIRO details, 5. Attachments (attachment list), in the AR-ix portal order (section 6 Others removed 2026-11-17, AR-ix decision 23); every field shown, empty when not answered; editable while the case is open |
 | `REQ-LINKCTR` | RETIRED 2026-11-16 (AR-00: case actions are Assign to me and Save; state via the State dropdown): Contract to link picker in the AR-ix GIRO setup panel (Link contract retired) |
 | `REQ-LINKCO` | RETIRED 2026-11-17 (D31): Company (core_company) for the new customer; mandatory when Link to customer creates a new x_ar_customer. Lists companies with no customer yet, closest name first (D26) |
@@ -211,7 +211,7 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | ID | ServiceNow |
 |---|---|
 | `REQ.number` | x_ar_request.number · String · read-only |
-| `REQ.state` | x_ar_request.state · Choice · mandatory · Set by AR with the dropdown on the case and Save (AR-00 decision, 2026-11-16). Assign to me moves New to Work in progress; a portal reply moves Awaiting requestor information to Work in progress |
+| `REQ.state` | x_ar_request.state · Choice · mandatory · Set by AR with the dropdown on the case and Save (AR-00 decision, 2026-11-16). Assign to me moves New to Work in progress; a portal reply moves Awaiting requestor information to Work in progress. AR-xi / AR-xvi only: Assigned (New → Assigned when an officer is set, then the officer moves it to Work in progress; AR-xi decision 9) |
 | `REQ.substate` | x_ar_request.substate · Choice · Only for Awaiting requestor information; optional; cleared when the state changes. AR only (not shown on the portal) |
 | `REQ.opened_by` | x_ar_request.opened_by · Reference → sys_user · read-only |
 | `REQ.ar_form` | x_ar_request.ar_form · Choice · read-only · Collections cases: COL, with the type in collection_type (D30) |
@@ -227,22 +227,26 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `REQ.doc_cashbook` | x_ar_request.doc_cashbook · Attachment · AR-xiv. Mandatory, PDF only (AR-xiv decision 3) |
 | `REQ.doc_bank_recon` | x_ar_request.doc_bank_recon · Attachment · AR-xiv. Shown and mandatory only when the requesting department is SPS (RECON_SPS_DEPTS), PDF only (AR-xiv decision 3) |
 | `REQ.doc_bank_statement` | x_ar_request.doc_bank_statement · Attachment · AR-xiv. Mandatory, PDF only (AR-xiv decision 3) |
-| `REQ.requested_for` | x_ar_request.requested_for · Reference → sys_user · Workspace-created forms (D35). Mandatory; AR picks the requester (project team users). Saving copies the user's name and email to requester_name / requester_email and fills Requesting department from the user (changeable). The requester sees the case in My requests |
-| `REQ.recon_date` | x_ar_request.recon_date · Date · Workspace-created forms (D35). Mandatory, no default |
+| `REQ.requested_for` | x_ar_request.requested_for · Reference → sys_user · Workspace-created forms (D35). Mandatory on Save; AR picks the requester (project team users). Blank on auto-created cases until the officer selects one (AR-xi decision 12). Saving copies the user's name and email to requester_name / requester_email and fills Requesting department from the user (changeable). The requester sees the case in My requests |
+| `REQ.recon_date` | x_ar_request.recon_date · Date · AR-xvi. Mandatory. Auto-created cases: last day of the period (D37) |
+| `REQ.recon_period` | x_ar_request.recon_period · Month · AR-xi (replaces Recon date, AR-xi decision 8). Mandatory month and year. ServiceNow: Date stored as the 1st of the month, shown as MM/YYYY. Auto-created cases: the period the job runs for (D37) |
 | `REQ.recon_description` | x_ar_request.recon_description · String (4000) · Workspace-created forms (D35). Mandatory free text |
 | `REQ.recon_account_type` | x_ar_request.recon_account_type · Choice · AR-xi. Mandatory. Decides the attachments shown (AR-xi decision 3). Label a placeholder (AR-xi open question 1) |
-| `REQ.recon_account` | x_ar_request.recon_account · Choice · AR-xi. Mandatory dropdown, accounts of the chosen type. Placeholder choices; real list and how it is managed: AR-xi open question 2 |
+| `REQ.recon_account` | x_ar_request.recon_account · Reference → x_ar_recon_account · AR-xi. Mandatory. Reference qualifier: active Recon accounts tagged AR-xi of the chosen account type (D37). Read-only on auto-created cases (AR-xi decision 11) |
 | `REQ.doc_gl_activity_report` | x_ar_request.doc_gl_activity_report · Attachment · AR-xi Deposit account. Optional (AR-xi open question 3) |
 | `REQ.doc_deposit_recon_pdf` | x_ar_request.doc_deposit_recon_pdf · Attachment · AR-xi Deposit account. Optional, PDF only (AR-xi open question 3) |
 | `REQ.doc_deposit_recon_excel` | x_ar_request.doc_deposit_recon_excel · Attachment · AR-xi Deposit account. Optional, xlsx / xls (AR-xi open question 3) |
 | `REQ.doc_cashbook_recon_statement` | x_ar_request.doc_cashbook_recon_statement · Attachment · AR-xi Imprest account. Optional; one file, PDF or Excel (AR-xi open question 3) |
 | `REQ.doc_bank_recon_imprest` | x_ar_request.doc_bank_recon_imprest · Attachment · AR-xi Imprest account. Optional; one file, PDF or Excel (AR-xi open question 3) |
 | `REQ.doc_bank_statement_imprest` | x_ar_request.doc_bank_statement_imprest · Attachment · AR-xi Imprest account. Optional (AR-xi open question 3) |
-| `REQ.bank_recon_account` | x_ar_request.bank_recon_account · Choice · AR-xvi. Mandatory dropdown. Placeholder choices; real list and how it is managed (fixed list or the Bank accounts table): AR-xvi open question 2 |
+| `REQ.bank_recon_account` | x_ar_request.bank_recon_account · Reference → x_ar_recon_account · AR-xvi. Mandatory. Reference qualifier: active Recon accounts tagged AR-xvi (D37). Read-only on auto-created cases (AR-xvi decision 7) |
 | `REQ.doc_control_book` | x_ar_request.doc_control_book · Attachment · AR-xvi upload. Optional (AR-xvi open question 3) |
 | `REQ.doc_bank_recon_statement` | x_ar_request.doc_bank_recon_statement · Attachment · AR-xvi upload. Optional (AR-xvi open question 3) |
 | `REQ.doc_bank_statement` | x_ar_request.doc_bank_statement · Attachment · AR-xiv. Mandatory, PDF only (AR-xiv decision 3) |
 | `REQ.doc_gl_balance_activity` | x_ar_request.doc_gl_balance_activity · Attachment · AR-xvi upload. Optional; one file (AR-xvi open question 3) |
+| `REQ.auto_created` | x_ar_request.auto_created · True/False · read-only · Set by the scheduled job that creates one case per Recon account and form (D37). Makes the account read-only |
+| `REQ.assigned_on` | x_ar_request.assigned_on · Date · read-only · Business rule: set when the case enters Assigned or its Assigned to changes while Assigned. Starts the reminder clock (AR-xi decision 10) |
+| `REQ.last_reminder` | x_ar_request.last_reminder · Date · read-only · Set by the daily reminder job when it reminds the processing officer (AR-xi decision 10) |
 | `REQ.endorsement_date` | x_ar_request.endorsement_date · Date · Workspace-created forms, Internal review. Optional; set by AR (AR-xi decision 4) |
 | `REQ.submission_origin` | x_ar_request.submission_origin · Choice · read-only · Collections (#9 §6). System-managed: Manual for portal submissions; system-generated cases are a later phase (AR-iii decision 10) |
 | `REQ.collection_type` | x_ar_request.collection_type · Choice · Collections form (AR-iii module, D30). Mandatory; first question after General information, preselected from the catalogue tile. Choice labels are the codes until the owner gives the wording |
@@ -805,6 +809,28 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `ACT.gst_treatment` | x_ar_account_code.gst_treatment · Choice |
 | `ACT.active` | x_ar_account_code.active · True/False · Inactive records are not offered in forms (CCI decision 12) |
 
+## Recon account
+
+| ID | ServiceNow |
+|---|---|
+| `LST-RAC` | List: x_ar_recon_account · list view layout + list menu condition |
+| `RP-RAC` | Record page (UI Builder) · x_ar_recon_account |
+| `HDR-RAC` | Record header: highlighted values of x_ar_recon_account |
+| `FRM-RAC` | Form view: x_ar_recon_account (Default view) |
+
+## Recon account fields
+
+| ID | ServiceNow |
+|---|---|
+| `RAC.account_name` | x_ar_recon_account.account_name · String · mandatory |
+| `RAC.account_number` | x_ar_recon_account.account_number · String · mandatory |
+| `RAC.account_type` | x_ar_recon_account.account_type · Choice · mandatory · Deposit account or Imprest account. AR-xi cases copy it to Deposit or imprest account |
+| `RAC.recon_forms` | x_ar_recon_account.recon_forms · List · mandatory · Which forms are created for this account (AR-xi open question 9) |
+| `RAC.department` | x_ar_recon_account.department · Choice · mandatory · Copied to the case's Requesting department |
+| `RAC.assignment_group` | x_ar_recon_account.assignment_group · Reference → sys_user_group · mandatory · The case's assignment group (D37) |
+| `RAC.processing_officer` | x_ar_recon_account.processing_officer · Reference → sys_user · Optional. Set: the case is assigned to this officer (state Assigned). Empty: Advanced Work Assignment routes the case within the assignment group (D37) |
+| `RAC.active` | x_ar_recon_account.active · True/False · Only active accounts get cases and are offered on the forms (CCI decision 12) |
+
 ## Payment mode
 
 | ID | ServiceNow |
@@ -863,6 +889,7 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 
 | ID | ServiceNow |
 |---|---|
+| `RL-RAC-REQ` | Related list: x_ar_request where recon_account / bank_recon_account (D37: the AR-xi / AR-xvi cases created for the account; Number, Form, Request, State, Assigned to, Opened) = this recon account |
 | `RL-REQ-RQL` | Related list: x_ar_request_line where ar_request = this ar request |
 | `RL-REQ-INV` | Related list: x_ar_invoice where ar_request = this ar request |
 | `RL-REQ-SCH` | Related list: x_ar_billing_schedule where contract (the case's contract; read-only on the case) = this ar request |
@@ -960,6 +987,9 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `UA-CUS-save` | UI action: Save (update) |
 | `UA-CON-save` | UI action: Save (update) |
 | `UA-BNK-save` | UI action: Save (update) |
+| `UA-RAC-new` | UI action: New (list action) on Recon accounts (D37) |
+| `UA-RAC-insert` | UI action: Submit (insert) |
+| `UA-RAC-save` | UI action: Save (update) |
 | `UA-CUS-new` | UI action: New (list action) |
 | `UA-CON-new` | UI action: New (list action) |
 | `UA-CCT-new` | UI action: New (list action) |

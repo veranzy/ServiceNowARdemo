@@ -4,7 +4,7 @@
 // Each row goes through the same record-producer logic as a portal submission (createRequest), so a CSV case and a
 // portal case open on the same reusable Record page.
 import { parseCSV } from "./io.js";
-import { createRequest, createWsCase, itemCalc, caseRecurring, generateInvoice, termsDays, draftDate, journal, nextCycleDate, nextNumber, periodAmounts, periodDates, runDailyInvoiceCheck } from "./records.js";
+import { createRequest, autoCreateRecon, reconReminders, itemCalc, caseRecurring, generateInvoice, termsDays, draftDate, journal, nextCycleDate, nextNumber, periodAmounts, periodDates, runDailyInvoiceCheck } from "./records.js";
 import { allocate } from "./matching.js";
 import { depositId } from "./bsu.js";
 import { TEMPLATES, sampleRows } from "./excel.js";
@@ -183,27 +183,25 @@ function imprestCases() {
     attachments: ["Imprest_recoup_C.xlsx"], ar10Expedited: "no" }, pm2, 12, "u_ar2", "closed_complete", [["comment", "The recoup has been processed and the float topped up."]]);
 }
 
-/** Workspace-created AR forms (AR-xi, AR-xvi; D35), demo: AR raised each case and named the requester. Fictional data; accounts are placeholders. */
+/** Workspace-created AR forms (AR-xi, AR-xvi; D35, D37), demo: the monthly job created last month's cases a week ago (mock data, no demo button);
+ *  the daily reminder job has run. Officers moved two cases on and selected the requester. Fictional data. */
 function wsCases() {
-  const pm = S.users.find(u => u.id === "u_pm1"), pm2 = S.users.find(u => u.id === "u_pm2"); if (!pm || !pm2) return;
-  const eom = () => { const x = new Date(isoToday() + "T00:00:00"); x.setDate(0); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };   // last day of last month
-  const make = (vals, by, days, ar, state, notes = []) => {
-    const opened = addDays(isoToday(), -days), at = opened + "T10:00:00", u = S.users.find(x => x.id === by);
-    const r = createWsCase({ requestedFor: u.id, department: u.department, ccList: "", ...vals }, { openedBy: ar || "u_ar1", opened });
-    if (ar) { r.assignedTo = ar; r.state = "work_in_progress"; journal(r, "system", `Assigned to ${S.users.find(x => x.id === ar)?.name || "AR"}.`, ar); }
-    for (const [kind, text] of notes) journal(r, kind, text, ar || "u_ar1");
-    if (state !== r.state) { r.state = state; journal(r, "system", `State changed to ${TABLES.requests.fields.find(f => f.key === "state").choices.find(c => c[0] === state)?.[1] || state}.`, ar || "u_ar1"); }
-    r.activity.forEach(e => { e.at = at; }); r.updated = opened;
-    S.history.push({ table: "requests", id: r.id, at, by: ar || "u_ar1", kind: "created" });
-  };
-  make({ form: "AR-xi", reconAcctType: "deposit", reconAccount: "DEP-A", reconDate: eom(), reconDesc: "Month-end reconciliation of deposit account A against the GL.",
-    docGlActivity: "GL_activity_DEP-A.xlsx", docDepReconPdf: "Deposit_recon_DEP-A.pdf", docDepReconXl: "Deposit_recon_DEP-A.xlsx" }, "u_pm1", 2, "u_ar1", "work_in_progress",
+  if (!S.users.some(u => u.id === "u_pm1")) return;
+  const x = new Date(isoToday() + "T00:00:00"); x.setDate(0);
+  const period = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`, opened = addDays(isoToday(), -7), at = opened + "T07:00:00";
+  const made = autoCreateRecon(period, { opened });
+  for (const r of made) { r.activity.forEach(e => { e.at = at; }); r.updated = opened; S.history.push({ table: "requests", id: r.id, at, by: "system", kind: "created" }); }
+  const pick = (form, name) => made.find(r => r.form === form && S.reconAccounts.find(a => a.id === (r.reconAccount || r.bankReconAccount))?.name === name);
+  const work = (r, by, req, state, vals, notes) => { if (!r) return; const u = S.users.find(q => q.id === req);
+    Object.assign(r, { requestedFor: u.id, requesterName: u.name, requesterEmail: u.email, state, ...vals }); r.updated = addDays(isoToday(), -2);
+    journal(r, "system", `Requester set to ${u.name}; state changed to ${state === "work_in_progress" ? "Work in progress" : "Closed complete"}.`, by);
+    for (const [kind, text] of notes) journal(r, kind, text, by); };
+  work(pick("AR-xvi", "Digital collections"), "u_ar1", "u_pm1", "work_in_progress", { docControlBook: "Control_book_DEP-2201.xlsx", docBankStatement: "Bank_statement_DEP-2201.pdf" },
     [["work_note", "Two reconciling items to clear with the department before endorsement."]]);
-  make({ form: "AR-xi", reconAcctType: "imprest", reconAccount: "IMP-B", reconDate: eom(), reconDesc: "Month-end reconciliation of imprest account B.",
-    docCashbookRecon: "Cashbook_recon_IMP-B.pdf", docBankReconImp: "Bank_recon_IMP-B.xlsx", docBankStmtImp: "Bank_statement_IMP-B.pdf" }, "u_pm2", 1, null, "new");
-  make({ form: "AR-xvi", bankReconAccount: "A", reconDate: eom(), reconDesc: "Month-end bank reconciliation of bank account A.", endorsementDate: addDays(isoToday(), -3),
-    colRemarks: "Reconciling items agreed to the bank statement. Endorsed.", docControlBook: "Control_book_A.xlsx", docBankRecon: "Bank_recon_A.pdf", docBankStatement: "Bank_statement_A.pdf",
-    docGlBalance: "GL_balance_activity_A.xlsx" }, "u_pm1", 6, "u_ar2", "closed_complete", [["comment", "The bank reconciliation for account A has been reviewed and endorsed."]]);
+  work(pick("AR-xi", "Engineering site float"), "u_ar2", "u_pm2", "closed_complete", { endorsementDate: addDays(isoToday(), -2), colRemarks: "Balances agree. Endorsed.",
+    docCashbookRecon: "Cashbook_recon_IMP-3101.pdf", docBankReconImp: "Bank_recon_IMP-3101.xlsx", docBankStmtImp: "Bank_statement_IMP-3101.pdf" },
+    [["comment", "The imprest reconciliation has been reviewed and endorsed."]]);
+  reconReminders();   // daily job: the two cases still Assigned after 7 days get a reminder
 }
 
 /** Build cases from CSV text. Returns the number of cases added. */

@@ -3,9 +3,9 @@
 import { ctrById, ctrStatus, custById, invoiceState, rollup } from "../ledger.js";
 import { onForm, inExcel, caseRecurring, linesTotal, draftDate, isARi, DOC_LABEL, periodAmounts, GIRO_PURPOSE, LINE_TYPE, REQ_OPEN, ccEmails, contactFor, activeGiroCase, giroCases, giroLabel, ctrLabel, displayOf, historyOf, isShell, freqLabel, linesLabel, me, nextBilling, periodDates, periodsDue, recById, reqLines, schedulePeriods, setupStatus, userById, freeCompanies, wsMandatory } from "../records.js";
 import { CODE } from "../notes.js";
-import { COLLECTION_FORMS, ROLES, TABLES, WS_FORMS, fieldVisible } from "../schema.js";
+import { COLLECTION_FORMS, ROLES, TABLES, WS_FORMS, WS_ONLY_STATES, RECON_REMINDER_DAYS, fieldVisible } from "../schema.js";
 import { S } from "../state.js";
-import { DAY, esc, fmt, nameSim, today } from "../util.js";
+import { DAY, esc, fmt, isoToday, nameSim, today } from "../util.js";
 import { acctById, acctLabel, yesterday } from "../bsu.js";
 import { BANKS } from "../schema.js";
 import { acctType, bsuPage } from "./bsu.js";
@@ -149,6 +149,13 @@ const LISTS = {
       ["State", x => taskChip("ar10Tasks", x), "", "state"], ["Assigned to", x => esc(userById(x.assignedTo)?.name || "—"), "", "assignedTo"]],
     sort: (a, b) => String(b.number).localeCompare(String(a.number)), text: x => [x.number, recById("requests", x.requestId)?.number, x.payee].join(" ")
   },
+  reconAccounts: {   // D37: master list for AR-xi / AR-xvi auto-creation
+    filters: { all: ["Recon accounts", () => true], active: ["Active", x => x.active !== false], inactive: ["Inactive", x => x.active === false] },
+    cols: [["Account name", a => refLink("reconAccounts", a.id, a.name), "wrap", "name"], ["Account number", a => esc(a.number), "", "number"], ["Account type", a => esc(TABLES.reconAccounts.fields.find(f => f.key === "accountType").choices.find(c => c[0] === a.accountType)?.[1] || "—"), "", "accountType"],
+      ["Recon forms", a => esc((a.forms || []).join(", ")), "", "forms"], ["Department", a => esc(a.department), "", "department"], ["Assignment group", a => esc(S.groups.find(g => g.id === a.assignmentGroup)?.name || "—"), "", "assignmentGroup"],
+      ["Processing officer", a => a.officer ? esc(userById(a.officer)?.name || "—") : `<span class="muted">AWA routing</span>`, "", "officer"], ["Active", a => a.active !== false ? "Yes" : "No", "", "active"]],
+    sort: (a, b) => a.name.localeCompare(b.name), text: a => [a.name, a.number, a.department].join(" "), newable: true
+  },
   costCentres: {
     filters: { all: ["Cost centres", () => true], active: ["Active", x => x.active !== false], inactive: ["Inactive", x => x.active === false] },
     cols: [["Code", c => refLink("costCentres", c.id, c.code), "", "code"], ["Name", c => esc(c.name), "wrap", "name"], ["Department", c => esc(c.department), "", "department"], ["Active", c => c.active ? "Yes" : "No", "", "active"]],
@@ -224,7 +231,7 @@ const MENU = [
   ["Invoices", [["invoices", "draft"], ["invoices", "open"], ["invoices", "overdue"], ["invoices", "all"]]],
   ["Bank statements", [["uploads", "all"], ["deposits", "all"], ["bankAccounts", "all"], ["paymentModes", "all"]]],   // BSU decision 25: Statement uploads, Bank lines
   ["GIRO", [["requests", "giroall"], ["contracts", "giro"]]],
-  ["Master data", [["customers", "all"], ["contracts", "all"], ["costCentres", "all"], ["accountCodes", "all"]]]   // CCI decision 20: one Contracts list (both categories); contacts and documents live on the customer
+  ["Master data", [["customers", "all"], ["contracts", "all"], ["costCentres", "all"], ["accountCodes", "all"], ["reconAccounts", "all"]]]   // CCI decision 20: one Contracts list (both categories); contacts and documents live on the customer
 ];
 
 // ---------- shell ----------
@@ -439,7 +446,7 @@ const LAYOUT = {
     ["Case", ["form", "state", "substate", "requestedBy", "assignmentGroup", "assignedTo", "opened"], isAR2],
     ["Case", ["form", "state", "substate", "requestedBy", "assignmentGroup", "assignedTo", "opened", "amount"], isAR10],
     ["Case", ["form", "state", "substate", "requestedBy", "assignmentGroup", "assignedTo", "opened"], isImp],
-    ["Case", ["form", "opened"], isWs],   // D35: state and assignment are in Internal review
+    ["Case", ["form", "autoCreated", "opened"], isWs],   // D35: state and assignment are in Internal review; D37: Auto-created
     // D31: Link section right after Case. AR links the case to master data set up by hand (Link to customer retired)
     ["Link", ["linkCustomer", "linkContract"], isI],
     ["Link", ["linkContract"], isIx],
@@ -481,12 +488,12 @@ const LAYOUT = {
     ["3. Supporting documents", ["impCashbook", "impBankRecon", "impBankStmt"], isReconImp],
     ["4. Acknowledgement", ["ar10Ack"], isReconImp],
     // AR-xi form view (D35; AR-xi decisions 2–4). Section names: placeholders (AR-xi open question 1)
-    ["2. Reconciliation details", ["reconAcctType", "reconAccount", "reconDate", "reconDesc"], isXi],
+    ["2. Reconciliation details", ["reconAcctType", "reconAccount", "reconPeriod", "reconDesc"], isXi],   // AR-xi decision 8: Recon period
     ["3. Attachments", ["docGlActivity", "docDepReconPdf", "docDepReconXl", "docCashbookRecon", "docBankReconImp", "docBankStmtImp"], isXi],
     // AR-xvi form view (D35; AR-xvi decisions 2–4)
     ["2. Reconciliation details", ["bankReconAccount", "reconDate", "reconDesc"], isXvi],
     ["3. Attachments", ["docControlBook", "docBankRecon", "docBankStatement", "docGlBalance"], isXvi],
-    ["4. Internal review", ["assignmentGroup", "assignedTo", "endorsementDate", "state", "substate", "colRemarks"], isWs]],
+    ["4. Internal review", ["assignmentGroup", "assignedTo", "assignedOn", "lastReminder", "endorsementDate", "state", "substate", "colRemarks"], isWs]],
   refundTasks: [["AR2 task", ["number", "requestId", "seq", "collectionRef", "reason", "amount", "caseRef", "payee", "nonSgd", "state", "assignedTo"]]],
   ar10Tasks: [["AR10 task", ["number", "requestId", "seq", "payee", "amount", "state", "assignedTo"]]],
   lines: [["Billing line", ["number", "requestId", "contractId", "seq", "amount", "gstApplicable", "gst", "total", "lpiRate", "accountCode", "costCenter"]]],   // CCI decision 23: PT-43 columns
@@ -505,6 +512,7 @@ const LAYOUT = {
     ["Bill-to", ["billToName", "billToEmail", "billToPhone", "billToAddress"]],
     ["GIRO", ["giroStatus", "giroCaseId"]]],   // CCI decision 22: Documents (bulk upload) section removed
   costCentres: [["Cost centre", ["code", "name", "department", "active"]]],
+  reconAccounts: [["Recon account", ["name", "number", "accountType", "forms", "department", "assignmentGroup", "officer", "active"]]],
   accountCodes: [["Account code", ["code", "name", "treatment", "active"]]],
   contacts: [["Billing contact", ["customerId", "requestor", "department", "name", "email", "phone", "address", "requestId", "active"]]],
   documents: [["Customer document", ["number", "customerId", "requestor", "docType", "fileName", "contractId", "department", "requestId", "received"]]],
@@ -531,7 +539,7 @@ function headerFields(table, rec) {
   // Common case header (UIX decision 16): the same fields on every form, plus the form's own identity
   if (table === "requests") {
     const ch = k => TABLES.requests.fields.find(f => f.key === k).choices.find(c => c[0] === rec[k])?.[1] || "—";
-    if (isWs(rec)) return [hf("State", reqChip(rec)), hf("Form", `${esc(rec.form)} · ${esc(linesLabel(rec))}`), isXvi(rec) ? hf("Bank account", esc(ch("bankReconAccount"))) : hf("Account", esc(ch("reconAccount"))),
+    if (isWs(rec)) return [hf("State", reqChip(rec)), hf("Form", `${esc(rec.form)} · ${esc(linesLabel(rec))}`), isXvi(rec) ? hf("Bank account", refLink("reconAccounts", rec.bankReconAccount)) : hf("Account", refLink("reconAccounts", rec.reconAccount)),
       hf("Department", esc(rec.department || "—")), hf("Requester", esc(userById(rec.requestedFor)?.name || "—")), hf("Assigned to", esc(userById(rec.assignedTo)?.name || "Unassigned")), hf("Opened", esc(rec.opened))];
     const id = isCol(rec) ? [hf("Collection type", esc(rec.colType || "—"))] : isImp(rec) ? [hf("Imprest account", esc(TABLES.requests.fields.find(f => f.key === "impAccount").choices.find(c => c[0] === rec.impAccount)?.[1] || rec.impAccount || "—"))] : isAR2(rec) || isAR10(rec) ? []
       : [hf("Customer", rec.customerId ? refLink("customers", rec.customerId) : `${esc(rec.newCustName || "—")} <span class="chip c-warn">New</span>`),
@@ -542,6 +550,8 @@ function headerFields(table, rec) {
   if (table === "invoices") return [hf("Status", invChip(rec)), hf("Customer", refLink("customers", rec.customerId)), hf("Contract", refLink("contracts", rec.contractId)), hf("AR request", refLink("requests", rec.requestId)), hf("Invoice date", esc(rec.date || "—"))];
   if (table === "deposits") { const a = acctById(rec.bankAccountId); return [hf("Match", depositChip(rec)), hf("Value date", esc(rec.date)), hf("Bank account", refLink("bankAccounts", rec.bankAccountId)), hf("Department", esc(a?.department || "—")), hf("Account type", esc(a ? acctType(a) : "—"))]; }
   if (table === "uploads") return [hf("Bank account", refLink("bankAccounts", rec.bankAccountId)), hf("Statement date", esc(rec.statementDate)), hf("Deposits", String(rec.depositCount)), hf("Total", `<span class="mono">SGD ${fmt(rec.depositTotal)}</span>`), hf("Uploaded by", esc(userById(rec.uploadedBy)?.name || "—"))];
+  if (table === "reconAccounts") return [hf("Account type", esc(TABLES.reconAccounts.fields.find(f => f.key === "accountType").choices.find(c => c[0] === rec.accountType)?.[1] || "—")), hf("Recon forms", esc((rec.forms || []).join(", ") || "—")),
+    hf("Assignment group", esc(S.groups.find(g => g.id === rec.assignmentGroup)?.name || "—")), hf("Processing officer", rec.officer ? esc(userById(rec.officer)?.name || "—") : "None (AWA routing)"), hf("Active", rec.active !== false ? "Yes" : "No")];
   if (table === "bankAccounts") { const ups = S.uploads.filter(u => u.bankAccountId === rec.id); return [hf("Bank", esc(BANKS[rec.bank]?.name || "—")), hf("Department", esc(rec.department || "—")), hf("Type", esc(acctType(rec))), hf("Uploads", String(ups.length)), hf("Last statement", esc(ups.map(u => u.statementDate).sort().pop() || "—"))]; }
   if (table === "customers") return [hf("UEN", esc(rec.uen || "—")), hf("Parent group", esc(rec.parent || "—")), hf("Agency type", esc(rec.agencyType || "—")), hf("POC", esc(rec.pocName || "—"))];
   if (table === "contracts") { const r = rollup(S.invoices.filter(i => i.contractId === rec.id && i.state === "issued"));
@@ -577,7 +587,9 @@ function ribbon(table, rec, tab) {
   } else if (table === "requests" && isWs(rec)) {   // D35: account, recon date, attachments of the account type, endorsement
     const ch = k => TABLES.requests.fields.find(f => f.key === k).choices.find(c => c[0] === rec[k])?.[1] || "—";
     const docs = TABLES.requests.fields.filter(f => f.wsUpload && fieldVisible("requests", f, rec)), got = docs.filter(f => rec[f.key]).length;
-    ws = [isXvi(rec) ? w("Bank account", esc(ch("bankReconAccount"))) : w("Account", esc(ch("reconAccount")), esc(ch("reconAcctType"))), w("Recon date", esc(rec.reconDate || "—")),
+    const acct = S.reconAccounts.find(a => a.id === (isXvi(rec) ? rec.bankReconAccount : rec.reconAccount)), days = rec.state === "assigned" && rec.assignedOn ? Math.round((new Date(isoToday()) - new Date(rec.assignedOn)) / 864e5) : null;
+    ws = [w(isXvi(rec) ? "Bank account" : "Account", esc(acct?.name || "—"), isXvi(rec) ? esc(acct?.number || "") : esc(ch("reconAcctType"))), isXvi(rec) ? w("Recon date", esc(rec.reconDate || "—")) : w("Recon period", rec.reconPeriod ? esc(`${rec.reconPeriod.slice(5, 7)}/${rec.reconPeriod.slice(0, 4)}`) : "—"),
+      w("Assigned", days === null ? (rec.state === "new" ? (rec.assignedTo ? "—" : "Awaiting AWA") : "—") : `${days} day${days === 1 ? "" : "s"}`, days === null ? "" : days >= RECON_REMINDER_DAYS ? `<span class="bad">Reminder sent ${esc(rec.lastReminder || "")}</span>` : `Reminder after ${RECON_REMINDER_DAYS} days`),
       w("Attachments", `${got} of ${docs.length}`, docs.length ? "" : "Choose the account type", bar(got, docs.length, "var(--ok)")), w("Date of endorsement", rec.endorsementDate ? esc(rec.endorsementDate) : "Not endorsed")];
   } else if (table === "requests" && isImp(rec)) {   // D36: no lines, invoices or link
     const ch = k => TABLES.requests.fields.find(f => f.key === k).choices.find(c => c[0] === rec[k])?.[1] || "—";
@@ -846,6 +858,10 @@ function related(table, rec) {
       giroHistory(rec, "CON-GIRO")];
   }
   // Cost centre / account code (CCI decision 12): the AR4 allocation rows that use it
+  if (table === "reconAccounts") {   // D37: cases created for the account
+    const rows = S.requests.filter(r => r.reconAccount === rec.id || r.bankReconAccount === rec.id).sort((a, b) => b.number.localeCompare(a.number));
+    return [rt("AR requests", "requests", rows, [["Number", r => refLink("requests", r.id, r.number)], ["Form", r => esc(r.form)], ["Request", r => esc(r.title), "wrap"], ["State", r => reqChip(r)], ["Assigned to", r => esc(userById(r.assignedTo)?.name || "—")], ["Opened", r => esc(r.opened)]], { id: "RL-RAC-REQ" })];
+  }
   if (table === "costCentres" || table === "accountCodes") {
     const k = table === "costCentres" ? "costCentre" : "accountCode", rows = S.colAlloc.filter(x => x[k] === rec.id);
     return [rt("Amount for Each Account Code", "colAlloc", rows, [["AR request", x => refLink("requests", x.requestId, recById("requests", x.requestId)?.number)], ["Description", x => esc(x.desc), "wrap"], ["Amount", x => fmt(x.amount), "num"]], { id: table === "costCentres" ? "RL-CCT-CAL" : "RL-ACT-CAL" })];
@@ -891,9 +907,11 @@ function recordPage(tab) {
   const ro = isNew ? [] : RO[table] || [];   // a new record (e.g. a billing line added on the contract, #10) sets every field once
   // D35: a new AR request (workspace-created form) shows only its form's sections; its UI policies (showIf) apply and its mandatory fields are marked
   const ws = table === "requests" && isWs(shown), wsReq = ws ? wsMandatory(shown) : [];
+  const stateChoices = table === "requests" && !ws ? def.fields.find(f => f.key === "state").choices.filter(c => !WS_ONLY_STATES.includes(c[0])) : undefined;   // AR-xi decision 9: Assigned only on AR-xi / AR-xvi
+  const roExtra = ws && shown.autoCreated ? ["reconAcctType", "reconAccount", "bankReconAccount"] : [];   // AR-xi decision 11: the account from the master list is read-only
   const sections = LAYOUT[table].filter(([, , when]) => !when || (isNew && table !== "requests") || when(shown)).map(([title, keys]) => { if (keys[0] === "@attachments") return `<fieldset class="fsec"><legend>${esc(title)}</legend>${attList(rec)}</fieldset>`;
     const fs = keys.map(k => def.fields.find(f => f.key === k)).filter(Boolean).filter(f => !(isNew && f.readonly)).filter(f => (table === "requests" && !isCol(shown) && !ws) || fieldVisible(table, f, shown));
-    return fs.length || table !== "requests" ? `<fieldset class="fsec"><legend>${esc(title)}</legend><div class="fgrid">${fs.map(f => fieldHtml(table, f, shown, { prefix: `f-${tab.key}`, readonly: !canEdit || ro.includes(f.key) || (f.key === "substate" && shown.state !== "awaiting_requestor_info"), errors: tab.errors, vals: shown, mandatory: wsReq.includes(f.key) || undefined, placeholder: ws && f.type === "Choice" && !shown[f.key] ? "-- Choose --" : undefined })).join("")}</div></fieldset>` : ""; }).join("");
+    return fs.length || table !== "requests" ? `<fieldset class="fsec"><legend>${esc(title)}</legend><div class="fgrid">${fs.map(f => fieldHtml(table, f, shown, { prefix: `f-${tab.key}`, readonly: !canEdit || ro.includes(f.key) || roExtra.includes(f.key) || (f.key === "substate" && shown.state !== "awaiting_requestor_info"), errors: tab.errors, vals: shown, mandatory: wsReq.includes(f.key) || undefined, placeholder: ws && f.type === "Choice" && !shown[f.key] ? "-- Choose --" : undefined, choices: f.key === "state" ? stateChoices : undefined })).join("")}</div></fieldset>` : ""; }).join("");
   const title = isNew ? (ws ? `New ${shown.form} case` : `New ${def.label.toLowerCase()}`) : displayOf(table, rec);
   const sub = table === "requests" ? rec.title : table === "invoices" ? rec.desc : table === "contracts" ? rec.title : table === "deposits" ? `${rec.payer} · ${acctLabel(acctById(rec.bankAccountId))}`
     : table === "uploads" ? `${acctLabel(acctById(rec.bankAccountId))} · statement ${rec.statementDate}` : table === "bankAccounts" ? rec.name

@@ -30,6 +30,7 @@ concept: deposits come from BSU uploads, live in `x_ar_bank_statement` (code key
 - Matches (`S.matches[<deposit id>]`) hold the deposit's allocations; `status: "accepted"` applies them. An allocation
   has `invoiceId` or, for a Collections case, `requestId` (`allocKey()` in `js/ledger.js`).
   Only manual matching creates them (*Match* on a Suggested tab, or *New* allocation; BSU decision 21); *Remove match* clears them.
+- Recon accounts (D37) are the deposit and imprest accounts reconciled on AR-xi / AR-xvi, tagged to an assignment group and optional processing officer; a mock monthly job creates the cases (`autoCreateRecon`) and a daily job reminds officers (`reconReminders`), both in `js/records.js`.
 - Bank accounts have bank (MB/OB/US mock aliases), department and account type. Each bank's CSV
   layout is in `BANKS` in `js/schema.js`.
 

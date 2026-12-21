@@ -1,7 +1,7 @@
 // Generates SERVICENOW_MAPPING.md from js/schema.js. Run: node tools/mapping.mjs
 import { writeFileSync } from "node:fs";
 import { UI_ACTIONS } from "../js/notes.js";
-import { BANKS, RECORD_PRODUCER, RECORD_PRODUCER_ARIX, RECORD_PRODUCER_COL, RECORD_PRODUCER_AR2, RECORD_PRODUCER_AR10, RECORD_PRODUCER_ARXIII, RECORD_PRODUCER_ARXIV, WORKSPACE_CASES, ROLES, SCOPE, TABLES, showIfText } from "../js/schema.js";
+import { BANKS, RECORD_PRODUCER, RECORD_PRODUCER_ARIX, RECORD_PRODUCER_COL, RECORD_PRODUCER_AR2, RECORD_PRODUCER_AR10, RECORD_PRODUCER_ARXIII, RECORD_PRODUCER_ARXIV, WORKSPACE_CASES, RECON_JOBS, RECON_REMINDER_DAYS, ROLES, SCOPE, TABLES, showIfText } from "../js/schema.js";
 
 const refName = r => r === "users" ? "sys_user" : r === "groups" ? "sys_user_group" : TABLES[r].table;
 // Preferred section order; any table missing from it is still listed (appended), so no table is ever left out.
@@ -76,6 +76,11 @@ md += `## Portal (project team)
 - **BSU (bank statement upload)** custom page: daily checklist of bank accounts for the statement date, upload form (bank account, statement date, CSV), preview of deposits with Deposit IDs, *Save to bank statements*, recent uploads. See \`docs/modules/BSU/README.md\`.
 - **${WORKSPACE_CASES.name}** (D35): list UI action *New* on the form's list opens a new \`${TABLES.requests.table}\` form (view per form) with \`ar_form\` preset; AR picks the requester (\`requested_for\`, project team users). Save checks the form's mandatory fields (UI policy) and file types.
   - Business rule: \`${WORKSPACE_CASES.script}\`
+  - **Assigned** state (AR-xi decision 9): choice \`assigned\` on \`state\`, shown only on the AR-xi and AR-xvi form views (choice list filtered by a client script / UI policy on \`ar_form\`). Other AR forms never use it.
+  - Auto-created cases (D37): Account, Deposit or imprest account and Bank account read-only when \`auto_created\` is true (UI policy).
+  - Scheduled jobs (D37; master table \`${TABLES.reconAccounts.table}\`):
+${RECON_JOBS.map(j => `    - **${j.name}** (${j.when}): \`${j.script}\``).join("\n")}
+  - System property \`x_ar.recon_reminder_days\` = ${RECON_REMINDER_DAYS} (integer).
   - ACL: \`${ROLES.project.role}\` read where \`requested_for = me\` (portal ticket, comments only; Internal review fields not shown on the portal).
 - **Matching** (BSU decision 21): no custom page. Deposit, invoice and Collections case record pages get a *Suggested* related-list tab (ranked, row action *Match*) and an *Allocations* tab with *New* (allocation form). Entry points: the lists *Statement uploads* (daily statements) and *Bank lines* (a row opens the line).
 

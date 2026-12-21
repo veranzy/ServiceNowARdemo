@@ -1,7 +1,7 @@
 // Record lifecycle: AR request cases, invoices, journal entries, numbering, generic save.
 // Each function mirrors a ServiceNow UI action or business rule (named in the comments).
 import { companyById, ctrById, custById, invoiceUse, withCompany } from "./ledger.js";
-import { CONTRACT_CATEGORIES, DOC_TYPES, FREQUENCIES, GIRO_PURPOSES, GIRO_TYPES, GST_RATE, TABLES, clearHidden, NO_CUSTOMER_BILLING, IMPREST_ACCOUNTS, IMPREST_NAMES, RECON_SPS_DEPTS, WS_FORMS } from "./schema.js";
+import { CONTRACT_CATEGORIES, DOC_TYPES, FREQUENCIES, GIRO_PURPOSES, GIRO_TYPES, GST_RATE, TABLES, clearHidden, NO_CUSTOMER_BILLING, IMPREST_ACCOUNTS, IMPREST_NAMES, RECON_SPS_DEPTS, WS_FORMS, RECON_REMINDER_DAYS } from "./schema.js";
 import { allocate } from "./matching.js";
 import { S } from "./state.js";
 import { addDays, cents, isoToday, today, uid } from "./util.js";
@@ -43,7 +43,7 @@ export function nextNumber(table) {
 }
 
 export const REQ_STATE = Object.fromEntries(TABLES.requests.fields.find(f => f.key === "state").choices);
-export const REQ_OPEN = ["new", "work_in_progress", "awaiting_requestor_info"];
+export const REQ_OPEN = ["new", "assigned", "work_in_progress", "awaiting_requestor_info"];   // assigned: AR-xi / AR-xvi only (AR-xi decision 9)
 export const LINE_TYPE = { one_off: "One-off", recurring: "Recurring" };
 export const DOC_LABEL = Object.fromEntries(DOC_TYPES);
 const DOC_KEY = { contract: "docContract", acra: "docAcra", billing_form: "docBillingForm" };
@@ -158,9 +158,9 @@ export function validateARxiv(d) {
 // ---------- Workspace-created AR forms (D35): AR-xi, AR-xvi ----------
 /** Mandatory fields on a workspace-created case (AR-xi decision 5, AR-xvi decision 5): marked * on the form and checked on Save. */
 export function wsMandatory(d) {
-  return ["requestedFor", "department", "reconDate", "reconDesc", "state", ...(d.form === "AR-xi" ? ["reconAcctType", "reconAccount"] : d.form === "AR-xvi" ? ["bankReconAccount"] : [])];
+  return ["requestedFor", "department", "reconDesc", "state", ...(d.form === "AR-xi" ? ["reconAcctType", "reconAccount", "reconPeriod"] : d.form === "AR-xvi" ? ["bankReconAccount", "reconDate"] : [])];
 }
-const WS_MSG = { requestedFor: "Choose the requester.", department: "Choose the requesting department.", reconDate: "Enter the recon date.", reconDesc: "Enter the description.",
+const WS_MSG = { requestedFor: "Choose the requester.", department: "Choose the requesting department.", reconDate: "Enter the recon date.", reconPeriod: "Enter the recon period.", reconDesc: "Enter the description.",
   state: "Choose the state.", reconAcctType: "Choose Deposit account or Imprest account.", reconAccount: "Choose the account.", bankReconAccount: "Choose the bank account." };
 export function validateWS(d) {
   const e = {};
@@ -174,18 +174,50 @@ export function validateWS(d) {
 }
 const choiceText = (k, v) => TABLES.requests.fields.find(f => f.key === k)?.choices.find(c => c[0] === v)?.[1] || v || "";
 /** Short description of a workspace-created case (placeholder wording, AR-xi and AR-xvi open question 1). */
-export const wsTitle = r => r.form === "AR-xvi" ? `Bank recon – ${choiceText("bankReconAccount", r.bankReconAccount)} – ${r.reconDate || ""}` : `${choiceText("reconAcctType", r.reconAcctType)} recon – ${choiceText("reconAccount", r.reconAccount)} – ${r.reconDate || ""}`;
+const acctName = id => S.reconAccounts.find(a => a.id === id)?.name || "";
+const mmYyyy = v => v ? `${v.slice(5, 7)}/${v.slice(0, 4)}` : "";
+export const wsTitle = r => r.form === "AR-xvi" ? `Bank recon – ${acctName(r.bankReconAccount)} – ${r.reconDate || ""}` : `${choiceText("reconAcctType", r.reconAcctType)} recon – ${acctName(r.reconAccount)} – ${mmYyyy(r.reconPeriod)}`;
+/** Business rule (AR-xi decision 9): an officer on a New case moves it to Assigned; entering Assigned, or a new officer while Assigned, restarts the reminder clock. */
+function wsAssignedRule(r, prev = {}) {
+  if (r.assignedTo && r.state === "new") r.state = "assigned";
+  if (r.state === "assigned" && (prev.state !== "assigned" || prev.assignedTo !== r.assignedTo)) { r.assignedOn = isoToday(); r.lastReminder = ""; }
+}
 /** Workspace New on the form's list (D35): the AR officer creates the case and names the requester. `o` sets the header for demo data. */
 export function createWsCase(vals, o = {}) {
   const u = userById(vals.requestedFor), by = o.openedBy || me().id;
   const req = { id: uid("r"), number: nextNumber("requests"), state: "new", substate: "", assignmentGroup: "g_ar", assignedTo: null, activity: [], attachments: [], ...vals,
     requestedBy: by, opened: o.opened || isoToday(), updated: o.opened || isoToday(), requesterName: u?.name || "", requesterEmail: u?.email || "", amount: 0 };
   if (!req.state) req.state = "new"; if (!req.assignmentGroup) req.assignmentGroup = "g_ar";
-  clearHidden("requests", req);
+  clearHidden("requests", req); wsAssignedRule(req); if (o.opened && req.assignedOn) req.assignedOn = o.opened;
   req.title = wsTitle(req);
   S.requests.push(req);
   journal(req, "system", `Created in the workspace by ${userById(by)?.name || "AR"} for ${u?.name || "the requester"} (${req.form}).`, by);
   return req;
+}
+
+/** D37 scheduled job (mock): one case per active Recon account and tagged form, for the period (YYYY-MM). Routed to the account's processing officer (Assigned),
+ *  or left in the assignment group for Advanced Work Assignment when the account has none. The requester stays empty: the officer selects it (AR-xi decision 12). */
+export function autoCreateRecon(period, o = {}) {
+  const [y, m] = period.split("-").map(Number), last = new Date(y, m, 0).getDate(), out = [], at = o.opened || isoToday();
+  for (const a of S.reconAccounts.filter(x => x.active !== false)) for (const form of WS_FORMS.filter(f => (a.forms || []).includes(f))) {
+    const req = { id: uid("r"), number: nextNumber("requests"), form, autoCreated: true, requestedFor: "", requesterName: "", requesterEmail: "", requestedBy: null, department: a.department, deptSubBu: "", ccList: "",
+      assignmentGroup: a.assignmentGroup, assignedTo: a.officer || null, state: "new", substate: "", opened: at, updated: at, activity: [], attachments: [], amount: 0,
+      reconDesc: `Auto-created: ${a.name} reconciliation for ${mmYyyy(period + "-01")}.`,
+      ...(form === "AR-xi" ? { reconAcctType: a.accountType, reconAccount: a.id, reconPeriod: period } : { bankReconAccount: a.id, reconDate: `${period}-${String(last).padStart(2, "0")}` }) };
+    wsAssignedRule(req); if (req.assignedOn) req.assignedOn = at;
+    req.title = wsTitle(req);
+    S.requests.push(req); out.push(req);
+    journal(req, "system", `Auto-created for ${a.name} (${mmYyyy(period + "-01")}). ${a.officer ? `Assigned to ${userById(a.officer)?.name}, the account's processing officer.` : `No processing officer on the account: routed to ${S.groups.find(g => g.id === a.assignmentGroup)?.name || "the group"} by Advanced Work Assignment.`}`, "system");
+  }
+  return out;
+}
+/** D37 daily job (mock): remind the officer when a case is still Assigned RECON_REMINDER_DAYS after it was assigned, and again every RECON_REMINDER_DAYS (AR-xi decision 10). */
+export function reconReminders(today = isoToday()) {
+  const due = d => d && addDays(d, RECON_REMINDER_DAYS) <= today;
+  for (const r of S.requests.filter(x => WS_FORMS.includes(x.form) && x.state === "assigned" && x.assignedTo && due(x.assignedOn) && (!x.lastReminder || due(x.lastReminder)))) {
+    r.lastReminder = today;
+    journal(r, "work_note", `Reminder sent to ${userById(r.assignedTo)?.name}: still Assigned after ${RECON_REMINDER_DAYS} days. Change the state to Work in progress when you start.`, "system");
+  }
 }
 
 export function validateCOL(d) {
@@ -602,7 +634,8 @@ export function requestAction(id, action) {
   const r = reqById(id); if (!r) return "Record not found.";
   if (action === "assign") {
     r.assignedTo = me().id; r.assignmentGroup = r.assignmentGroup || "g_ar";
-    if (r.state === "new") { r.state = "work_in_progress"; journal(r, "system", `Assigned to ${me().name}; state changed to Work in progress.`); }
+    if (WS_FORMS.includes(r.form)) { const prev = { state: r.state, assignedTo: null }; wsAssignedRule(r, prev); journal(r, "system", `Assigned to ${me().name}${prev.state === "new" ? "; state changed to Assigned" : ""}.`); }   // AR-xi decision 9: AWA accept / Assign to me
+    else if (r.state === "new") { r.state = "work_in_progress"; journal(r, "system", `Assigned to ${me().name}; state changed to Work in progress.`); }
     else journal(r, "system", `Assigned to ${me().name}.`);
   }
   return null;
@@ -695,7 +728,8 @@ export function saveRecord(table, id, raw) {
     if (merged.state !== "awaiting_requestor_info") vals.substate = "";
     if (wsForm && "requestedFor" in vals && vals.requestedFor !== existing.requestedFor) { const u = userById(vals.requestedFor);   // D35: name and email follow the requester
       Object.assign(vals, { requesterName: u?.name || "", requesterEmail: u?.email || "" }); journal(existing, "system", `Requester changed to ${u?.name || "—"}.`); }
-    if (wsForm) { const m = { ...existing, ...vals }; for (const k of clearHidden("requests", m)) vals[k] = ""; vals.title = wsTitle(m); }   // UI policy: hidden attachments blanked
+    if (wsForm) { const m = { ...existing, ...vals }; for (const k of clearHidden("requests", m)) vals[k] = ""; wsAssignedRule(m, existing);
+      for (const k of ["state", "assignedOn", "lastReminder"]) if (m[k] !== existing[k]) vals[k] = m[k]; vals.title = wsTitle(m); }   // UI policy: hidden attachments blanked
     if ("state" in vals && vals.state !== existing.state) journal(existing, "system", `State changed to ${def.fields.find(f => f.key === "state").choices.find(c => c[0] === vals.state)?.[1] || vals.state}.`);
     // D31 Link section: Link Customer Reference sets the case's customer; Link Contract Reference sets its contract
     // (AR-i: and every billing line's contract; AR-ix: the customer follows the contract)

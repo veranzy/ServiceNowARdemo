@@ -4,11 +4,13 @@
 import { RECORD_PRODUCER, RECORD_PRODUCER_ARIX, ROLES, SCOPE, TABLES } from "./schema.js";
 
 /** Short code per table, used as the prefix of field IDs (e.g. INV.due_date) and record-page IDs. */
-export const CODE = { requests: "REQ", invoices: "INV", deposits: "DEP", uploads: "BSU", bankAccounts: "BNK", allocations: "ALC", companies: "CMP", customers: "CUS", contracts: "CON", contacts: "BCT", documents: "DOC", schedules: "SCH", lines: "RQL", colTx: "CTX", colAlloc: "CAL", ar5Lines: "C5L", refundTasks: "RFT", refundReasons: "RFR", ar10Payees: "PYR", ar10Tasks: "PYT", costCentres: "CCT", accountCodes: "ACT", reconAccounts: "RAC", paymentModes: "PMD" };
+export const CODE = { requests: "REQ", invoices: "INV", deposits: "DEP", uploads: "BSU", bankAccounts: "BNK", allocations: "ALC", companies: "CMP", customers: "CUS", contracts: "CON", contacts: "BCT", documents: "DOC", schedules: "SCH", lines: "RQL", colTx: "CTX", colAlloc: "CAL", ar5Lines: "C5L", refundTasks: "RFT", refundReasons: "RFR", ar10Payees: "PYR", ar10Tasks: "PYT", costCentres: "CCT", accountCodes: "ACT", reconAccounts: "RAC", paymentModes: "PMD", invLines: "IVL", glTags: "GLT" };
 const T = Object.fromEntries(Object.entries(CODE).map(([k, c]) => [c, k]));
 
 /** Screen elements that aren't a field, list, record page, related list or UI action. */
 export const NOTES = {
+  "ALC-GLPREV": "GL tag preview on the New allocation form (BSU decision 38): read-only list from Script Include x_ar.GLTagger.plan(deposit, target, allocation value): source, account code, cost centre and amount of each tag Save will create; refreshes when the target or the value changes",
+  "GLT-METER": "Coding summary on the bank line's Coding tab (BSU decision 38): coded amount of the line amount, coding state chip and progress bar (stored fields uncoded_amount, coding_state)",
   // workspace shell
   "WS-01": `Unified navigation header (Next Experience). Workspace "Receivables Workspace", role ${ROLES.ar.role}`,
   "WS-02": "Global search: AR request, invoice, Deposit ID and contract numbers, customer names",
@@ -167,6 +169,11 @@ export const NOTES = {
 
 /** UI actions per table: "UA-<CODE>-<action>". */
 export const UI_ACTIONS = {
+  "UA-IVL-save": "Save (update) on the invoice line (CCI decision 26): Description, Account code, Cost centre, GST coding, GST account code, GST cost centre. Existing GL tags keep their codes until AR rebuilds them on the bank line",
+  "UA-GLT-add": "Add row on the bank line's Coding tab (BSU decision 38): inserts an x_ar_gl_tag with source Added by AR, amount 0, no codes; AR enters the amount (taken from the unmatched part) and codes",
+  "UA-GLT-rebuild": "Rebuild from matches on the bank line's Coding tab (BSU decision 38): the line's GL tags from allocations are set to Removed and made again from the current source lines (invoice lines, Collections lines); tags added by AR stay",
+  "UA-GLT-confirm": "Confirm coding on the bank line's Coding tab (BSU decision 38): every GL tag with an account code and a cost centre, and the remainder coding when set, becomes Confirmed; rows without both codes stay Proposed and are reported",
+  "UA-DEP-setcoding": "Set coding on the Coding review list (BSU decision 38): one account code and cost centre (active master data) applied as the remainder coding of every bank line in the list as filtered and searched; state Proposed. List action (declarative action on the list) with a modal for the two references",
   "UA-PT-addrefund": "AR-ii: Add More in the Reason for Refund multi-row set (max 5 rows, AR-ii decision 3)",
   "UA-RFT-save": "Save (update) on the AR2 task: State, Assigned to",
   "UA-PYT-save": "Save (update) on the AR10 task: State, Assigned to",
@@ -238,12 +245,17 @@ export const RELATED = {
   "RL-CUS-BCT": "customer", "RL-CUS-DOC": "customer", "RL-CUS-SCH": "customer", "RL-SCH-INV": "billing_schedule",
   "RL-CUS-CON": "customer", "RL-CUS-INV": "customer", "RL-CUS-REQ": "customer",
   "RL-CON-INV": "contract", "RL-CON-REQ": "contract", "RL-CON-RQL": "contract", "RL-CON-SCH": "contract",
-  "RL-INV-ALC": "invoice", "RL-DEP-ALC": "deposit", "RL-REQ-ALC": "request", "RL-REQ-CTX": "ar_request", "RL-REQ-CAL": "ar_request", "RL-REQ-C5L": "ar_request", "RL-REQ-RFT": "ar_request", "RL-REQ-RFR": "ar_request", "RL-REQ-PYR": "ar_request", "RL-REQ-PYT": "ar_request", "RL-CCT-CAL": "cost_centre", "RL-INV-RQL": "invoice", "RL-BNK-PMD": "bank_account", "RL-ACT-CAL": "account_code",
-  "RL-BSU-DEP": "bsu", "RL-BNK-BSU": "bank_account", "RL-BNK-DEP": "bank_account"
+  "RL-INV-ALC": "invoice", "RL-DEP-ALC": "deposit", "RL-REQ-ALC": "request", "RL-REQ-CTX": "ar_request", "RL-REQ-CAL": "ar_request", "RL-REQ-C5L": "ar_request", "RL-REQ-RFT": "ar_request", "RL-REQ-RFR": "ar_request", "RL-REQ-PYR": "ar_request", "RL-REQ-PYT": "ar_request", "RL-CCT-CAL": "cost_centre", "RL-INV-RQL": "invoice (RETIRED 2026-12-20, CCI decision 26: replaced by RL-INV-IVL Invoice lines)", "RL-BNK-PMD": "bank_account", "RL-ACT-CAL": "account_code",
+  "RL-BSU-DEP": "bsu", "RL-BNK-BSU": "bank_account", "RL-BNK-DEP": "bank_account",
+  "RL-DEP-GLT": "bank_statement (tab Coding: GL tags, BSU decision 38)", "RL-INV-IVL": "invoice (tab Invoice lines, CCI decision 26)"
 };
 
 /** Calculated list columns: "<CODE>.<name>". */
 export const CALC_COLS = {
+  "DEP.coding_state": "Stored column Coding (BSU decision 38): Needs coding / Part coded / Coded, kept by the business rule on x_ar_gl_tag",
+  "DEP.uncoded_amount": "Stored column Uncoded (BSU decision 38): amount − confirmed, fully coded GL tags and remainder",
+  "DEP.gl_tag_count": "Calculated column GL tags (BSU decision 38): number of the line's GL tags that are not Removed",
+  "BSU.lines_coded": "Calculated column Lines coded (BSU decision 38): xx/yy, lines with coding state Coded / lines with this Deposit ID",
   "INV.amount_due": "Calculated: amount − matched BSU deposits",
   "INV.payment_status": "Calculated: Unpaid / Part paid / Paid / Overdue",
   "DEP.unmatched_amount": "Calculated: amount − allocations",

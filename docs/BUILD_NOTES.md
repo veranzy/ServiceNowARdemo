@@ -24,6 +24,8 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 
 | ID | ServiceNow |
 |---|---|
+| `ALC-GLPREV` | GL tag preview on the New allocation form (BSU decision 38): read-only list from Script Include x_ar.GLTagger.plan(deposit, target, allocation value): source, account code, cost centre and amount of each tag Save will create; refreshes when the target or the value changes |
+| `GLT-METER` | Coding summary on the bank line's Coding tab (BSU decision 38): coded amount of the line amount, coding state chip and progress bar (stored fields uncoded_amount, coding_state) |
 | `WS-01` | Unified navigation header (Next Experience). Workspace "Receivables Workspace", role x_ar.ar_team |
 | `WS-02` | Global search: AR request, invoice, Deposit ID and contract numbers, customer names |
 | `WS-03` | Workspace sidebar: Home, Lists, BSU page, Cash application page |
@@ -257,6 +259,8 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `REQ.g56_receipt_number` | x_ar_request.g56_receipt_number · String · AR-v Cash Bail only (AR-iii decision 19). Optional until confirmed |
 | `REQ.bail_amount` | x_ar_request.bail_amount · Currency · AR-v Cash Bail. Sets the Request value |
 | `REQ.bailor_name` | x_ar_request.bailor_name · String |
+| `REQ.bail_account_code` | x_ar_request.bail_account_code · Reference → x_ar_account_code · AR-v Cash Bail (owner, 2026-12-20; AR-iii open question 22): active account codes. A bank line matched to the case takes this coding (BSU decision 38) |
+| `REQ.bail_cost_centre` | x_ar_request.bail_cost_centre · Reference → x_ar_cost_centre · AR-v Cash Bail (owner, 2026-12-20): active cost centres of the Requesting Department |
 | `REQ.ib_case_number` | x_ar_request.ib_case_number · String |
 | `REQ.case_status` | x_ar_request.case_status · Choice · AR-v Cash Bail: one bailor / accused set per case (AR-iii decision 19). Seized Monies and Restitution have a status per case line |
 | `REQ.ar5_refund_to` | x_ar_request.ar5_refund_to · Choice · AR-v Cash Bail, when Case Status = Case Closed: whether the refund goes to the bailor or the accused (AR-iii decision 20, #11 E11.15) |
@@ -651,8 +655,8 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `RQL.total_amount` | x_ar_request_line.total_amount · Currency · read-only · Calculated: amount + GST |
 | `RQL.gst_applicable` | x_ar_request_line.gst_applicable · Choice · Yes / No, default Yes (AR-i decision 43). No: GST amount 0 and Total amount = Amount |
 | `RQL.late_payment_interest` | x_ar_request_line.late_payment_interest · Decimal · Rate % (to be confirmed with the users) |
-| `RQL.account_code` | x_ar_request_line.account_code · String |
-| `RQL.cost_center` | x_ar_request_line.cost_center · String · Optional, free text. To be filled by GA (AR-i decision 42) |
+| `RQL.account_code` | x_ar_request_line.account_code · Reference → x_ar_account_code · Optional. Active account codes (owner, 2026-12-20: was free text). Copied to the invoice line (CCI decision 26) |
+| `RQL.cost_center` | x_ar_request_line.cost_center · Reference → x_ar_cost_centre · Optional. Active cost centres (owner, 2026-12-20: was free text). To be filled by GA (AR-i decision 42) |
 
 ## Collection
 
@@ -671,6 +675,8 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `CTX.row_number` | x_ar_collection_tx.row_number · Integer · read-only |
 | `CTX.collection_type` | x_ar_collection_tx.collection_type · Choice · mandatory |
 | `CTX.transaction_amount` | x_ar_collection_tx.transaction_amount · Currency · mandatory · Positive, at most two decimals (AR-iii decisions 19, 20: replaces Number of Transactions; label Amount, #11). The rows' total is the case's Total Amount |
+| `CTX.account_code` | x_ar_collection_tx.account_code · Reference → x_ar_account_code · Optional for now (owner, 2026-12-20): active account codes. A bank line matched to the case takes this row's coding (BSU decision 38) |
+| `CTX.cost_centre` | x_ar_collection_tx.cost_centre · Reference → x_ar_cost_centre · Optional for now (owner, 2026-12-20): active cost centres of the Requesting Department |
 
 ## Case line
 
@@ -690,6 +696,8 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `C5L.case_number` | x_ar_collection_case_line.case_number · String |
 | `C5L.amount` | x_ar_collection_case_line.amount · Currency · Positive, at most two decimals |
 | `C5L.case_status` | x_ar_collection_case_line.case_status · Choice · Choices depend on the case's category: Seized Monies Case Pending / Case Closed; Restitution to be confirmed (AR-iii open question 12) |
+| `C5L.account_code` | x_ar_collection_case_line.account_code · Reference → x_ar_account_code · Optional for now (owner, 2026-12-20): active account codes. A bank line matched to the case takes this row's coding (BSU decision 38) |
+| `C5L.cost_centre` | x_ar_collection_case_line.cost_centre · Reference → x_ar_cost_centre · Optional for now (owner, 2026-12-20): active cost centres of the Requesting Department |
 
 ## AR2 task
 
@@ -852,10 +860,66 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `PMD.cost_centre` | x_ar_payment_mode.cost_centre · Reference → x_ar_cost_centre · Optional. Active cost centres (CCI decision 11). Purpose to be confirmed (BSU open question 11) |
 | `PMD.active` | x_ar_payment_mode.active · True/False · Inactive payment modes are not used for new uploads (CCI decision 12) |
 
+## Invoice line
+
+| ID | ServiceNow |
+|---|---|
+| `LST-IVL` | List: x_ar_invoice_line · list view layout + list menu condition |
+| `RP-IVL` | Record page (UI Builder) · x_ar_invoice_line |
+| `HDR-IVL` | Record header: highlighted values of x_ar_invoice_line |
+| `FRM-IVL` | Form view: x_ar_invoice_line (Default view) |
+
+## Invoice line fields
+
+| ID | ServiceNow |
+|---|---|
+| `IVL.invoice` | x_ar_invoice_line.invoice · Reference → x_ar_invoice · read-only |
+| `IVL.item_number` | x_ar_invoice_line.item_number · Integer · read-only |
+| `IVL.description` | x_ar_invoice_line.description · String |
+| `IVL.amount_excl_gst` | x_ar_invoice_line.amount_excl_gst · Currency · read-only |
+| `IVL.account_code` | x_ar_invoice_line.account_code · Reference → x_ar_account_code · Active account codes. Copied from the billing line; AR may change it |
+| `IVL.cost_centre` | x_ar_invoice_line.cost_centre · Reference → x_ar_cost_centre · Active cost centres. Copied from the billing line; AR may change it |
+| `IVL.gst_amount` | x_ar_invoice_line.gst_amount · Currency · read-only |
+| `IVL.gst_coding` | x_ar_invoice_line.gst_coding · Choice · Owner, 2026-12-20: AR chooses per line. Separate GST tag: the GST part of a matched amount gets its own GL tag (GST account code and cost centre). In the line's tag: the GST stays in the line's tag, with the line's codes |
+| `IVL.gst_account_code` | x_ar_invoice_line.gst_account_code · Reference → x_ar_account_code · Used when GST coding = Separate GST tag. Default: system property x_ar.gst_account_code (GST output tax) |
+| `IVL.gst_cost_centre` | x_ar_invoice_line.gst_cost_centre · Reference → x_ar_cost_centre · Used when GST coding = Separate GST tag. Default: the line's cost centre |
+| `IVL.total_amount` | x_ar_invoice_line.total_amount · Currency · read-only |
+| `IVL.billing_line` | x_ar_invoice_line.billing_line · Reference → x_ar_request_line · read-only |
+
+## GL tag
+
+| ID | ServiceNow |
+|---|---|
+| `LST-GLT` | List: x_ar_gl_tag · list view layout + list menu condition |
+| `RP-GLT` | Record page (UI Builder) · x_ar_gl_tag |
+| `HDR-GLT` | Record header: highlighted values of x_ar_gl_tag |
+| `FRM-GLT` | Form view: x_ar_gl_tag (Default view) |
+
+## GL tag fields
+
+| ID | ServiceNow |
+|---|---|
+| `GLT.bank_statement` | x_ar_gl_tag.bank_statement · Reference → x_ar_bank_statement · mandatory · read-only |
+| `GLT.allocation` | x_ar_gl_tag.allocation · Reference → x_ar_allocation · read-only · Empty for a tag AR added by hand |
+| `GLT.source_type` | x_ar_gl_tag.source_type · Choice · read-only |
+| `GLT.invoice_line` | x_ar_gl_tag.invoice_line · Reference → x_ar_invoice_line · read-only |
+| `GLT.ar3_row` | x_ar_gl_tag.ar3_row · Reference → x_ar_collection_tx · read-only |
+| `GLT.ar4_row` | x_ar_gl_tag.ar4_row · Reference → x_ar_collection_allocation · read-only |
+| `GLT.ar5_line` | x_ar_gl_tag.ar5_line · Reference → x_ar_collection_case_line · read-only |
+| `GLT.account_code` | x_ar_gl_tag.account_code · Reference → x_ar_account_code |
+| `GLT.cost_centre` | x_ar_gl_tag.cost_centre · Reference → x_ar_cost_centre |
+| `GLT.amount` | x_ar_gl_tag.amount · Currency |
+| `GLT.state` | x_ar_gl_tag.state · Choice · read-only |
+| `GLT.edited` | x_ar_gl_tag.edited · True/False · read-only |
+
 ## Calculated columns
 
 | ID | ServiceNow |
 |---|---|
+| `DEP.coding_state` | Stored column Coding (BSU decision 38): Needs coding / Part coded / Coded, kept by the business rule on x_ar_gl_tag |
+| `DEP.uncoded_amount` | Stored column Uncoded (BSU decision 38): amount − confirmed, fully coded GL tags and remainder |
+| `DEP.gl_tag_count` | Calculated column GL tags (BSU decision 38): number of the line's GL tags that are not Removed |
+| `BSU.lines_coded` | Calculated column Lines coded (BSU decision 38): xx/yy, lines with coding state Coded / lines with this Deposit ID |
 | `INV.amount_due` | Calculated: amount − matched BSU deposits |
 | `INV.payment_status` | Calculated: Unpaid / Part paid / Paid / Overdue |
 | `DEP.unmatched_amount` | Calculated: amount − allocations |
@@ -915,17 +979,24 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `RL-REQ-PYR` | Related list: x_ar_ar10_payee where ar_request = this ar request |
 | `RL-REQ-PYT` | Related list: x_ar_ar10_task where ar_request = this ar request |
 | `RL-CCT-CAL` | Related list: x_ar_collection_allocation where cost_centre = this cost centre |
-| `RL-INV-RQL` | Related list: x_ar_request_line where invoice = this invoice |
+| `RL-INV-RQL` | Related list: x_ar_request_line where invoice (RETIRED 2026-12-20, CCI decision 26: replaced by RL-INV-IVL Invoice lines) = this invoice |
 | `RL-BNK-PMD` | Related list: x_ar_payment_mode where bank_account = this bank account |
 | `RL-ACT-CAL` | Related list: x_ar_collection_allocation where account_code = this account code |
 | `RL-BSU-DEP` | Related list: x_ar_bank_statement where bsu = this statement upload |
 | `RL-BNK-BSU` | Related list: sc_req_item where bank_account = this bank account |
 | `RL-BNK-DEP` | Related list: x_ar_bank_statement where bank_account = this bank account |
+| `RL-DEP-GLT` | Related list: x_ar_gl_tag where bank_statement (tab Coding: GL tags, BSU decision 38) = this bsu deposit |
+| `RL-INV-IVL` | Related list: x_ar_invoice_line where invoice (tab Invoice lines, CCI decision 26) = this invoice |
 
 ## UI actions
 
 | ID | ServiceNow |
 |---|---|
+| `UA-IVL-save` | UI action: Save (update) on the invoice line (CCI decision 26): Description, Account code, Cost centre, GST coding, GST account code, GST cost centre. Existing GL tags keep their codes until AR rebuilds them on the bank line |
+| `UA-GLT-add` | UI action: Add row on the bank line's Coding tab (BSU decision 38): inserts an x_ar_gl_tag with source Added by AR, amount 0, no codes; AR enters the amount (taken from the unmatched part) and codes |
+| `UA-GLT-rebuild` | UI action: Rebuild from matches on the bank line's Coding tab (BSU decision 38): the line's GL tags from allocations are set to Removed and made again from the current source lines (invoice lines, Collections lines); tags added by AR stay |
+| `UA-GLT-confirm` | UI action: Confirm coding on the bank line's Coding tab (BSU decision 38): every GL tag with an account code and a cost centre, and the remainder coding when set, becomes Confirmed; rows without both codes stay Proposed and are reported |
+| `UA-DEP-setcoding` | UI action: Set coding on the Coding review list (BSU decision 38): one account code and cost centre (active master data) applied as the remainder coding of every bank line in the list as filtered and searched; state Proposed. List action (declarative action on the list) with a modal for the two references |
 | `UA-PT-addrefund` | UI action: AR-ii: Add More in the Reason for Refund multi-row set (max 5 rows, AR-ii decision 3) |
 | `UA-RFT-save` | UI action: Save (update) on the AR2 task: State, Assigned to |
 | `UA-PYT-save` | UI action: Save (update) on the AR10 task: State, Assigned to |

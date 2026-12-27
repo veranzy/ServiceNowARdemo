@@ -1,5 +1,6 @@
 // Demo dataset: customers, contracts, invoices and payments loaded on start.
 import { loadCases } from "./cases.js";
+import { initCoding } from "./gltags.js";
 import { S } from "./state.js";
 import { DEPARTMENTS, DEPT_SUB_BUS } from "./schema.js";
 import { DAY, cents, today, uid } from "./util.js";
@@ -265,8 +266,12 @@ export function loadSample() {
   S.costCentres = DEPARTMENTS.flatMap((d, di) => DEPT_SUB_BUS.filter(x => x[2] === d).map(([, n], i) => ({ id: uid("cc"), code: `CC-${d.slice(0, 3).toUpperCase()}-${i + 1}00`, name: `${d} – ${n}`, department: d, active: true })));
   S.costCentres.push({ id: uid("cc"), code: "CC-FAC-900", name: "Facilities – Former Car Park Ops", department: "Facilities", active: false });
   S.accountCodes = [["4100", "Card and NETS collections", "no_gst"], ["4200", "Rental and carpark income", "gst"], ["4300", "Service recoveries", "recovery"], ["2400", "Deposits held", "no_gst"],
-    ["2500", "Cash bail held", "no_gst"], ["2600", "Seized monies held", "no_gst"], ["4900", "Miscellaneous income (closed)", "gst", false]]
+    ["2500", "Cash bail held", "no_gst"], ["2600", "Seized monies held", "no_gst"], ["4500", "Service and project income", "gst"], ["2310", "GST output tax", "no_gst"],
+    ["4900", "Miscellaneous income (closed)", "gst", false]]
     .map(([code, name, treatment, active = true]) => ({ id: uid("ac"), code, name, treatment, active }));
+  // BSU decision 38: a payment mode's account code and cost centre code the unmatched part of its lines (answers BSU open question 11). Demo: the deposit accounts' modes
+  for (const m of S.paymentModes) { const a = S.bankAccounts.find(x => x.id === m.bankAccountId);
+    if (a?.accountType === "deposit") Object.assign(m, { accountCode: S.accountCodes.find(x => x.code === "2400").id, costCentre: S.costCentres.find(c => c.active && c.department === a.department)?.id || null }); }
   S.contacts = ct.map(r => ({ id: uid("t"), customerId: cid[r[0]].id, department: r[1], name: r[2], email: r[3], phone: r[4], address: r[5], requestId: null }));
   // Contracts: owning department and bill-to person (D16). HL-2026-02 has no bill-to yet (the requester is asked for one).
   const ctrDept = { "HL-2026-01": "Logistics", "HL-2026-02": "Logistics", "MF-2025-07": "Logistics", "KE-2026-03": "Engineering", "TR-2026-02": "Digital", "OC-2026-01": "Healthcare",
@@ -411,5 +416,5 @@ export function loadSample() {
   assignContractIds();   // CCI 2026-11-16: system Contract ID on every contract and No contract record
   for (const t of ["customers", "contacts", "bankAccounts"]) for (const r of S[t]) r.active ??= true;   // CCI decision 12
   S.contacts.forEach((c, n) => { c.requestor ??= n % 2 ? "u_pm2" : "u_pm1"; }); S.documents.forEach((d, n) => { d.requestor ??= n % 2 ? "u_pm1" : "u_pm2"; });   // #10 E10.1–E10.2
-  return loadCases().then(n => { if (n) render(); });
+  return loadCases().then(() => { initCoding(); render(); });   // BSU decision 38, CCI decision 26: invoice lines and GL tags for the demo data
 }

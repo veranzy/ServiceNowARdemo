@@ -169,6 +169,8 @@ Case raised by the project team through an AR form record producer (AR-i … AR-
 | `g56_receipt_number` | G56 Receipt Number | String | Shown when Category = Cash Bail (UI policy). AR-v Cash Bail only (AR-iii decision 19). Optional until confirmed |
 | `bail_amount` | Bail Amount Received | Currency | Shown when Category = Cash Bail (UI policy). AR-v Cash Bail. Sets the Request value |
 | `bailor_name` | Bailor Name | String | Shown when Category = Cash Bail (UI policy) |
+| `bail_account_code` | Account Code | Reference | → `x_ar_account_code`. Shown when Category = Cash Bail (UI policy). AR-v Cash Bail (owner, 2026-12-20; AR-iii open question 22): active account codes. A bank line matched to the case takes this coding (BSU decision 38) |
+| `bail_cost_centre` | Cost Centre | Reference | → `x_ar_cost_centre`. Shown when Category = Cash Bail (UI policy). AR-v Cash Bail (owner, 2026-12-20): active cost centres of the Requesting Department |
 | `ib_case_number` | IB Case Number / WEU Number | String | Shown when Category = Cash Bail (UI policy) |
 | `case_status` | Case Status | Choice | Choices: Case Pending (`pending`), Case Closed (`case_closed`), Case Pending (`pending`), Case Closed (`case_closed`), Case Pending (`pending`), Case Closed (`case_closed`). Shown when Category = Cash Bail (UI policy). AR-v Cash Bail: one bailor / accused set per case (AR-iii decision 19). Seized Monies and Restitution have a status per case line |
 | `ar5_refund_to` | Refund to | Choice | Choices: Bailor (`bailor`), Accused (`accused`). Shown when Case Status = Case Closed (UI policy). AR-v Cash Bail, when Case Status = Case Closed: whether the refund goes to the bailor or the accused (AR-iii decision 20, #11 E11.15) |
@@ -267,8 +269,8 @@ One row of the AR-i form's Billing line items table (PT-43), saved by the produc
 | `total_amount` | Total amount | Currency | Read-only on form. Calculated: amount + GST |
 | `gst_applicable` | GST | Choice | Choices: Yes (`yes`), No (`no`). Yes / No, default Yes (AR-i decision 43). No: GST amount 0 and Total amount = Amount. Default: yes |
 | `late_payment_interest` | Late payment interest (%) | Decimal | Rate % (to be confirmed with the users) |
-| `account_code` | Account code | String |  |
-| `cost_center` | Cost center | String | Optional, free text. To be filled by GA (AR-i decision 42). Tooltip: "To be filled by GA" |
+| `account_code` | Account code | Reference | → `x_ar_account_code`. Optional. Active account codes (owner, 2026-12-20: was free text). Copied to the invoice line (CCI decision 26) |
+| `cost_center` | Cost center | Reference | → `x_ar_cost_centre`. Optional. Active cost centres (owner, 2026-12-20: was free text). To be filled by GA (AR-i decision 42). Tooltip: "To be filled by GA" |
 
 ### Billing schedule — `x_ar_billing_schedule`
 
@@ -363,10 +365,15 @@ The only record of money received (D7): one row per deposit (credit) loaded by B
 | `payment_mode` | Payment mode | Reference | → `x_ar_payment_mode`. Read-only on form. Payment mode equal to the statement line's transaction code (BSU decision 19); empty when none matched (fallback Deposit ID) |
 | `match_state` | Match state | Choice | Calculated: Stored field (BSU decision 37): Unmatched / Part matched / Matched, from Applied allocations; set by the business rule on x_ar_allocation |
 | `unmatched_amount` | Unmatched amount | Currency | Calculated: Stored field (BSU decision 37): amount − Applied allocations; set by the business rule on x_ar_allocation |
+| `coding_state` | Coding state | Choice | Calculated: Stored field (BSU decision 38): Needs coding / Part coded / Coded. Coded = confirmed GL tags (plus the confirmed remainder coding) add up to the amount and each has an account code and a cost centre; set by the business rule on x_ar_gl_tag |
+| `uncoded_amount` | Uncoded amount | Currency | Calculated: Stored field (BSU decision 38): amount − confirmed, fully coded GL tags and remainder |
+| `remainder_account_code` | Remainder account code | Reference | Calculated: BSU decision 38: coding of the unmatched part of the line (default: the payment mode's account code); AR edits it on the Coding tab |
+| `remainder_cost_centre` | Remainder cost centre | Reference | Calculated: BSU decision 38: as above, default from the payment mode's cost centre |
+| `remainder_state` | Remainder coding state | Choice | Calculated: BSU decision 38: Proposed / Confirmed, as on a GL tag |
 
 ### Allocation — `x_ar_allocation`
 
-Applies part or all of a BSU deposit to an invoice, or to an open Collections case (AR-iii, AR-iv, AR-v; D29). One table with two references (BSU decision 37): exactly one of invoice or request is set (business rule or data policy). Remove sets the state to Removed; the record is never deleted. A business rule recalculates the stored totals of the deposit, invoice and Collections case from Applied allocations. Always created manually by the AR team (no auto-matching, D5).
+Applies part or all of a BSU deposit to an invoice, or to an open Collections case (AR-iii, AR-iv, AR-v; D29). Saving it creates the bank line's GL tags (BSU decision 38). One table with two references (BSU decision 37): exactly one of invoice or request is set (business rule or data policy). Remove sets the state to Removed; the record is never deleted. A business rule recalculates the stored totals of the deposit, invoice and Collections case from Applied allocations. Always created manually by the AR team (no auto-matching, D5).
 
 | Column | Label | Type | Notes |
 |---|---|---|---|
@@ -392,6 +399,44 @@ Payment modes per bank account (BSU decisions 18–19), defined by AR. A stateme
 | `cost_centre` | Cost centre | Reference | → `x_ar_cost_centre`. Optional. Active cost centres (CCI decision 11). Purpose to be confirmed (BSU open question 11). Tooltip: "To check: why is it needed?" |
 | `active` | Active | True/False | Inactive payment modes are not used for new uploads (CCI decision 12). Default: true |
 
+### Invoice line — `x_ar_invoice_line`
+
+Lines of an invoice (CCI decisions 25, 26): copied from the AR-i case's billing lines when the invoice is made (Generate invoice, daily invoice check), or one line from the invoice description and amount when there are none (interim, CCI open question 21). The invoice prints these lines. A bank line matched to the invoice takes its GL tags from them (BSU decision 38). Number prefix: `IVL`.
+
+| Column | Label | Type | Notes |
+|---|---|---|---|
+| `invoice` | Invoice | Reference | → `x_ar_invoice`. Read-only on form |
+| `item_number` | Item number | Integer | Read-only on form |
+| `description` | Description | String |  |
+| `amount_excl_gst` | Amount (w/o GST) | Currency | Read-only on form |
+| `account_code` | Account code | Reference | → `x_ar_account_code`. Active account codes. Copied from the billing line; AR may change it |
+| `cost_centre` | Cost centre | Reference | → `x_ar_cost_centre`. Active cost centres. Copied from the billing line; AR may change it |
+| `gst_amount` | GST amount | Currency | Read-only on form |
+| `gst_coding` | GST coding | Choice | Choices: Separate GST tag (`separate`), In the line's tag (`inline`). Owner, 2026-12-20: AR chooses per line. Separate GST tag: the GST part of a matched amount gets its own GL tag (GST account code and cost centre). In the line's tag: the GST stays in the line's tag, with the line's codes. Default: separate |
+| `gst_account_code` | GST account code | Reference | → `x_ar_account_code`. Used when GST coding = Separate GST tag. Default: system property x_ar.gst_account_code (GST output tax) |
+| `gst_cost_centre` | GST cost centre | Reference | → `x_ar_cost_centre`. Used when GST coding = Separate GST tag. Default: the line's cost centre |
+| `total_amount` | Total amount | Currency | Read-only on form |
+| `billing_line` | Billing line | Reference | → `x_ar_request_line`. Read-only on form |
+
+### GL tag — `x_ar_gl_tag`
+
+GL tags of a bank line (BSU decision 38). Created by the business rule on x_ar_allocation when AR saves a match (manual only, D5): the allocation value is split over the target's source lines pro rata (largest remainder, so the tags add up to the cent); an invoice line's share splits into net and GST (GST worked out first, kept at cents, no rounding up; net = share − GST), the GST as its own tag or in the line's tag per the line's GST coding. Source lines: invoice lines; AR3 rows; AR4 rows; AR5 case lines or the Cash Bail case. Remove match sets the allocation's tags to Removed (records kept). AR edits and confirms tags on the bank line's Coding tab; the unmatched part is coded on the bank line (remainder fields).
+
+| Column | Label | Type | Notes |
+|---|---|---|---|
+| `bank_statement` | Bank line | Reference | → `x_ar_bank_statement`. Mandatory. Read-only on form |
+| `allocation` | Allocation | Reference | → `x_ar_allocation`. Read-only on form. Empty for a tag AR added by hand |
+| `source_type` | Source | Choice | Choices: Invoice line (`invoice_line`), GST of an invoice line (`gst`), AR3 row (`ar3`), AR4 row (`ar4`), AR5 case line (`ar5`), Cash Bail case (`cash_bail`), No coding on the source (`none`), Added by AR (`manual`). Read-only on form |
+| `invoice_line` | Invoice line | Reference | → `x_ar_invoice_line`. Read-only on form |
+| `ar3_row` | AR3 row | Reference | → `x_ar_collection_tx`. Read-only on form |
+| `ar4_row` | AR4 row | Reference | → `x_ar_collection_allocation`. Read-only on form |
+| `ar5_line` | AR5 case line | Reference | → `x_ar_collection_case_line`. Read-only on form |
+| `account_code` | Account code | Reference | → `x_ar_account_code` |
+| `cost_centre` | Cost centre | Reference | → `x_ar_cost_centre` |
+| `amount` | Amount | Currency |  |
+| `state` | State | Choice | Choices: Proposed (`proposed`), Confirmed (`confirmed`), Removed (`removed`). Read-only on form |
+| `edited` | Edited by AR | True/False | Read-only on form |
+
 ### Collection — `x_ar_collection_tx`
 
 AR3 rows of a Collections case (#9 §7): multi-row variable set on the Collections form, copied to this table by the producer script. 1 to 99 rows; duplicate collection types allowed (owner). The Transaction Amount total is the case's Total Amount (amount), used for BSU matching (AR-iii decision 19).
@@ -402,6 +447,8 @@ AR3 rows of a Collections case (#9 §7): multi-row variable set on the Collectio
 | `row_number` | Row | Integer | Read-only on form |
 | `collection_type` | Collection Type | Choice | Choices: Cashcard, Credit Card, NETS, NETS FlashPay, NETS Scan/QR. Mandatory |
 | `transaction_amount` | Amount | Currency | Mandatory. Positive, at most two decimals (AR-iii decisions 19, 20: replaces Number of Transactions; label Amount, #11). The rows' total is the case's Total Amount |
+| `account_code` | Account Code | Reference | → `x_ar_account_code`. Optional for now (owner, 2026-12-20): active account codes. A bank line matched to the case takes this row's coding (BSU decision 38) |
+| `cost_centre` | Cost Centre | Reference | → `x_ar_cost_centre`. Optional for now (owner, 2026-12-20): active cost centres of the Requesting Department |
 
 ### Refund reason — `x_ar_refund_reason`
 
@@ -468,6 +515,8 @@ AR5 Seized Monies and Restitution lines of a Collections case (AR-iii decision 1
 | `case_number` | Case Number | String |  |
 | `amount` | Amount | Currency | Positive, at most two decimals |
 | `case_status` | Case Status | Choice | Choices: Case Pending (`pending`), Case Closed (`case_closed`), Case Pending (`pending`), Case Closed (`case_closed`), Case Pending (`pending`), Case Closed (`case_closed`). Choices depend on the case's category: Seized Monies Case Pending / Case Closed; Restitution to be confirmed (AR-iii open question 12) |
+| `account_code` | Account Code | Reference | → `x_ar_account_code`. Optional for now (owner, 2026-12-20): active account codes. A bank line matched to the case takes this row's coding (BSU decision 38) |
+| `cost_centre` | Cost Centre | Reference | → `x_ar_cost_centre`. Optional for now (owner, 2026-12-20): active cost centres of the Requesting Department |
 
 ### Allocation — `x_ar_collection_allocation`
 
@@ -574,6 +623,11 @@ Generated from `UI_ACTIONS` in `js/notes.js` (active actions only; retired IDs a
 
 | ID | Action and effect |
 |---|---|
+| `UA-IVL-save` | Save (update) on the invoice line (CCI decision 26): Description, Account code, Cost centre, GST coding, GST account code, GST cost centre. Existing GL tags keep their codes until AR rebuilds them on the bank line |
+| `UA-GLT-add` | Add row on the bank line's Coding tab (BSU decision 38): inserts an x_ar_gl_tag with source Added by AR, amount 0, no codes; AR enters the amount (taken from the unmatched part) and codes |
+| `UA-GLT-rebuild` | Rebuild from matches on the bank line's Coding tab (BSU decision 38): the line's GL tags from allocations are set to Removed and made again from the current source lines (invoice lines, Collections lines); tags added by AR stay |
+| `UA-GLT-confirm` | Confirm coding on the bank line's Coding tab (BSU decision 38): every GL tag with an account code and a cost centre, and the remainder coding when set, becomes Confirmed; rows without both codes stay Proposed and are reported |
+| `UA-DEP-setcoding` | Set coding on the Coding review list (BSU decision 38): one account code and cost centre (active master data) applied as the remainder coding of every bank line in the list as filtered and searched; state Proposed. List action (declarative action on the list) with a modal for the two references |
 | `UA-PT-addrefund` | AR-ii: Add More in the Reason for Refund multi-row set (max 5 rows, AR-ii decision 3) |
 | `UA-RFT-save` | Save (update) on the AR2 task: State, Assigned to |
 | `UA-PYT-save` | Save (update) on the AR10 task: State, Assigned to |

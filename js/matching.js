@@ -6,6 +6,7 @@ import { COLLECTION_FORMS } from "./schema.js";
 import { S } from "./state.js";
 import { digitRuns } from "./util.js";
 import { render } from "./views/app.js";
+import { tagAllocation, untagAll, untagAllocation } from "./gltags.js";
 
 // Only issued invoices can be matched to BSU deposits (drafts and cancelled invoices are excluded).
 const issued = () => S.invoices.filter(i => i.state === "issued");
@@ -19,7 +20,7 @@ export function targetById(id) { const i = invById(id); if (i) return i; const r
 
 export function act(pid, what, extra) {
   const m = S.matches[pid];
-  if (what === "remove" && m) { S.matches[pid] = { status: "unmatched", allocations: [], reason: "Allocations removed. Match again from Suggested matches or New." }; }
+  if (what === "remove" && m) { untagAll(pid); S.matches[pid] = { status: "unmatched", allocations: [], reason: "Allocations removed. Match again from Suggested matches or New." }; }
   render();
 }
 
@@ -28,6 +29,7 @@ export function removeAllocation(pid, idx) {
   const m = S.matches[pid], p = S.deposits.find(x => x.id === pid);
   if (!m || m.status !== "accepted" || !m.allocations[idx] || !p) return null;
   const [gone] = m.allocations.splice(idx, 1);
+  untagAllocation(pid, gone.aid);   // BSU decision 38: its GL tags become Removed
   if (!m.allocations.length) { S.matches[pid] = { status: "unmatched", allocations: [], reason: "Allocations removed. Match again from Allocations › New allocation." }; return gone; }
   const left = p.amount - m.allocations.reduce((s, a) => s + a.amount, 0);
   m.exception = left > 0 ? "over_pay" : m.allocations.length > 1 ? "multi_invoice" : "none";
@@ -72,11 +74,13 @@ export function allocate(pid, targetId, amount, note) {
   if (amt > left) return `Only ${(left / 100).toFixed(2)} is left on ${p.number}.`;
   if (amt > open) return `Only ${(open / 100).toFixed(2)} is open on ${t.number}.`;
   const prev = m && m.status === "accepted" ? m.allocations : [];
-  const all = [...prev, t.kind === "case" ? { requestId: t.id, amount: amt } : { invoiceId: t.id, amount: amt }];
+  const na = t.kind === "case" ? { requestId: t.id, amount: amt } : { invoiceId: t.id, amount: amt };
+  const all = [...prev, na];
   const exception = left - amt > 0 ? "over_pay" : open - amt > 0 ? "short_pay" : all.length > 1 ? "multi_invoice" : "none";
   const n = (note || "").trim();
   S.matches[pid] = { status: "accepted", method: "manual", exception, allocations: all,
     reason: "Matched manually" + (n ? `: ${n}` : "."), by: S.ui.persona === "ar" ? "u_ar1" : null };
+  tagAllocation(pid, na);   // BSU decision 38: GL tags are made when AR saves the match
   return null;
 }
 

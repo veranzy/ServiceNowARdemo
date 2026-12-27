@@ -3,6 +3,7 @@
 import { companyById, ctrById, custById, invoiceUse, withCompany } from "./ledger.js";
 import { CONTRACT_CATEGORIES, DOC_TYPES, FREQUENCIES, GIRO_PURPOSES, GIRO_TYPES, GST_RATE, TABLES, clearHidden, NO_CUSTOMER_BILLING, IMPREST_ACCOUNTS, IMPREST_NAMES, RECON_SPS_DEPTS, WS_FORMS, RECON_REMINDER_DAYS } from "./schema.js";
 import { allocate } from "./matching.js";
+import { makeInvoiceLines } from "./gltags.js";
 import { S } from "./state.js";
 import { addDays, cents, isoToday, today, uid } from "./util.js";
 
@@ -19,7 +20,7 @@ export function displayOf(table, rec) {
   if (!rec) return "";
   if (table === "users") return rec.name;
   if (table === "bankAccounts") return `${{ MB: "Marina", OB: "Orchard", US: "Union Straits" }[rec.bank]} · ${rec.number}`;
-  return rec[TABLES[table].display === "name" ? "name" : "number"] || "";
+  const d = TABLES[table].display; return String(rec[d === "name" ? "name" : d] ?? rec.number ?? "");   // e.g. account codes and cost centres show their code
 }
 
 /** Auto-number like ServiceNow number maintenance: prefix + zero-padded counter. */
@@ -480,7 +481,7 @@ export function generateInvoice(r) {
   const k = ctrById(r.contractId), c = custById(r.customerId), ls = reqLines(r), t = isoToday();
   const inv = { id: uid("i"), number: nextNumber("invoices"), state: "draft", customerId: r.customerId, contractId: k?.id || null, requestId: r.id,
     customer: c?.name || "", desc: r.title || "", amount: ls.length ? linesTotal(ls) : r.perPeriod || 0, date: t, approvalDate: "", due: addDays(t, termsDays(k)), currency: "SGD" };
-  S.invoices.push(inv);
+  S.invoices.push(inv); makeInvoiceLines(inv);   // CCI decisions 25, 26: the invoice's own lines, with their codes
   if (r.state === "new") r.state = "work_in_progress"; if (!r.assignedTo) r.assignedTo = me().id;
   journal(r, "work_note", `Generate invoice: draft invoice ${inv.number} (SGD ${(inv.amount / 100).toFixed(2)}${ls.length ? `, ${ls.length} billing line${ls.length === 1 ? "" : "s"}` : ", no billing lines"}).`);
   return { opened: inv };
@@ -518,7 +519,7 @@ export function runDailyInvoiceCheck() {
       const inv = { id: uid("i"), number: nextNumber("invoices"), state: "draft", customerId: c?.id || sch.customerId, contractId: sch.contractId, requestId: sch.requestId || null,
         scheduleId: sch.id, periodDate: date, customer: c?.name || "", desc: `${sch.desc} – ${label}`, amount: amounts[ix] ?? sch.amount,
         date: invDate, due: addDays(invDate, termsDays(k)), currency: "SGD" };
-      S.invoices.push(inv); made.push(inv);
+      S.invoices.push(inv); made.push(inv); makeInvoiceLines(inv);   // CCI decision 26
       const r = sch.requestId && reqById(sch.requestId);
       if (r) journal(r, "work_note", `Daily invoice check: draft invoice ${inv.number} created for ${label} (${sch.number}).`, null);
     });
@@ -751,7 +752,9 @@ export function saveRecord(table, id, raw) {
   if (existing) {
     Object.assign(existing, vals);
     if (table === "customers") S.invoices.forEach(i => { if (i.customerId === existing.id) i.customer = existing.name; });
-    if (table === "invoices") existing.customer = custById(existing.customerId)?.name || "";
+    if (table === "invoices") { existing.customer = custById(existing.customerId)?.name || "";
+      // CCI decision 26 (interim): a draft's single line made from the invoice amount follows a changed amount
+      const ls = S.invLines.filter(l => l.invoiceId === existing.id); if (ls.length === 1 && !ls[0].lineId && existing.state === "draft") Object.assign(ls[0], { amount: existing.amount - ls[0].gst, total: existing.amount, desc: existing.desc }); }
     if (table === "requests") existing.updated = isoToday();
     return { rec: existing };
   }
@@ -764,6 +767,7 @@ export function saveRecord(table, id, raw) {
   if (table === "contracts") Object.assign(rec, { terms: rec.terms || 30 });
   if (table === "bankAccounts") rec.currency = "SGD";
   S[table].push(rec);
+  if (table === "invoices") makeInvoiceLines(rec);   // CCI decision 25: no invoice without lines (one line until AR adds the case's lines, CCI open question 21)
   if (table === "contracts") { assignContractIds(); if (!rec.number) rec.number = rec.ctrId; }   // No contract without a number shows its Contract ID
   return { rec };
 }

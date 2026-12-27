@@ -21,3 +21,4 @@ One row per change, newest last. Quote build-note IDs added (`New IDs`) and reti
 | 2026-11-27 | Decision 25 (owner): `REQ.ar5_to_be_invested` is a mandatory Yes / No dropdown, no default (was radio buttons). `PT-51` note updated. No IDs added or retired. |
 | 2026-12-20 | Open questions 21 (AR3 coding, kept open until the owner checks with the team) and 22 (AR5 coding). For bank line coding. No screen change, no IDs added or retired. |
 | 2026-12-20 | Open question 22: working assumption noted (AR5 lines get account code and cost centre). Not decided or built; no IDs added or retired. |
+| 2026-12-20 | Decision 26 (owner): Account Code and Cost Centre on AR3 rows, AR5 case lines and Cash Bail (optional); open questions 21 and 22 answered for now. **New IDs:** `CTX.account_code`, `CTX.cost_centre`, `C5L.account_code`, `C5L.cost_centre`, `REQ.bail_account_code`, `REQ.bail_cost_centre`. |

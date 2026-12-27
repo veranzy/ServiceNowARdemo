@@ -135,6 +135,40 @@ Allocations update each invoice's amount due and payment status (Unpaid / Part p
 | Totals (decision 37) | **Stored fields, not calculated on display.** A business rule on `x_ar_allocation` (after insert, update or state → Removed) recalculates from **Applied** allocations: bank line `unmatched_amount`, `match_state`; invoice `amount_due`, `payment_status`; Collections case `unmatched_amount` (*Amount still to match*), `match_state` (*Match state*). Lists and reports use these fields. |
 | UI actions | *Match* (row), *New* on the Allocations tabs, *Save* on the allocation, *Remove match* on the deposit. Related lists `RL-INV-ALC`, `RL-DEP-ALC`, `RL-REQ-ALC`. |
 
+## GL tagging at bank line level (decision 38, D38)
+
+All GL tagging is done on the bank line. Diagrams: [`docs/diagrams/proposals/bsu-gl-tagging/`](../../diagrams/proposals/bsu-gl-tagging/README.md).
+
+1. **On match** (manual only, D5): saving an allocation makes its **GL tags** (`x_ar_gl_tag`, Proposed). *New allocation* previews them (`ALC-GLPREV`).
+   - The allocation value is split over the target's source lines in proportion to their amounts (largest remainder, so the tags add up to the cent).
+   - **Invoice:** its invoice lines (CCI decision 26). A line with GST splits its share into net and GST: GST = share × line GST ÷ line total, kept at cents
+     without rounding up; net = share − GST. The GST is a **separate tag** (the line's GST account code and cost centre; defaults: system property
+     `x_ar.gst_account_code` = 2310 GST output tax, and the line's cost centre) or stays **in the line's tag**, per the line's *GST coding*.
+   - **Collections case:** AR3 rows, AR4 rows (*Others* gives no code), AR5 case lines, or the Cash Bail case's codes (AR-iii decision 26). No rows: one tag without codes.
+   - Example: S$ 2,180 pays 40% of a S$ 5,450 invoice (line 1 3,000 + GST 270; line 2 2,000 + GST 180) → line 1 net 1,200 and GST 108, line 2 net 800 and GST 72.
+2. **Remainder:** the unmatched part of a line is coded on the bank line (remainder account code, cost centre, state), defaulting to the payment mode's
+   account code and cost centre (open question 11 answered).
+3. **Coding tab** on the bank line (`RL-DEP-GLT`): source, account code, cost centre, amount, state per tag, then the unmatched part. Changing a code sets the
+   row back to Proposed and flags it edited. *Add row* (`UA-GLT-add`) adds a tag taking part of the remainder; *Rebuild from matches* (`UA-GLT-rebuild`)
+   remakes the match tags from today's source lines (rows AR added stay); *Confirm coding* (`UA-GLT-confirm`) confirms every tag with both codes and the coded remainder.
+4. **Coding state** (stored on the bank line): *Needs coding* (nothing confirmed), *Part coded*, *Coded* (confirmed tags and remainder add up to the amount,
+   each with both codes); *Uncoded amount*.
+5. **Coding review** (List menu → *Bank statements*; filters Coding review, Needs coding, Part coded, Coded): columns Value date, Deposit ID, Bank account,
+   Payer, Amount, Match, GL tags, Uncoded, Coding. **Set coding** (`UA-DEP-setcoding`) gives the remainder of every line shown (search to narrow) one account
+   code and cost centre, Proposed.
+6. **Metrics:** bank line ribbon *Coded*; Deposit ID page ribbon *Lines coded* and *Uncoded amount*, Lines tab *Coding*; Statement uploads *Lines coded*;
+   landing card *Bank lines needing coding*.
+7. **Remove match** sets that allocation's tags to Removed (kept, decision 37). Codes changed on an invoice line or a Collections row later reach existing
+   tags only through *Rebuild from matches*.
+8. **Later:** the report / export to the external system (open question 15 also stays open).
+
+| Item | Build |
+|---|---|
+| `x_ar_gl_tag` | Bank line (mandatory), allocation, source type, one source reference (invoice line, AR3 row, AR4 row, AR5 case line), account code, cost centre, amount, state Proposed / Confirmed / Removed, edited. |
+| Business rule | After insert / update of `x_ar_allocation`: Script Include `x_ar.GLTagger` plans and inserts the tags; state → Removed sets the allocation's tags to Removed; recalculates the bank line's `coding_state` and `uncoded_amount`. |
+| Bank line fields | `coding_state`, `uncoded_amount`, `remainder_account_code`, `remainder_cost_centre`, `remainder_state`. |
+| Workspace | Related list *Coding* with inline edit and the three UI actions; preview component on *New allocation*; list *Coding review* with the declarative action *Set coding*. |
+
 ## Bank CSV layouts (mock)
 
 | Bank (alias) | Stands in for | Date format | Columns used |

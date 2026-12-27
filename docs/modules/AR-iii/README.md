@@ -65,6 +65,10 @@ The three are **one form** (D30, client request): the requester chooses AR-iii, 
    Matching doesn't change the case state.
 5. **Portal ticket:** Form, requester, department, Collection type; no customer, contract or billing block yet.
 
+**Coding (decision 26, D38):** AR3 rows and AR5 case lines have *Account Code* and *Cost Centre* columns, and Cash Bail has *Account Code* and *Cost Centre*
+fields (active master data, cost centres of the Requesting Department; optional for now). AR4 rows already have them. A bank line matched to the case is
+GL-tagged from these (BSU decision 38).
+
 ## ServiceNow mapping
 
 | Item | Build |

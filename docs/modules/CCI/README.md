@@ -125,6 +125,19 @@ The prototype records the terms only. Nothing calculates or charges interest yet
 - Cost centres and account codes open by code (`#/ws/costCentres/CC-ENG-100`) and list the AR4 allocations using
   them (`RL-CCT-CAL`, `RL-ACT-CAL`). Customer documents can be added by hand (*New*, D31).
 
+## Invoice lines (decision 26, D38)
+
+Every invoice has its own lines (`x_ar_invoice_line`, decision 25), made once when the invoice is made:
+
+- *Generate invoice* and the daily invoice check copy the AR-i case's billing lines (amount, GST, account code, cost center) when their total is the invoice
+  amount; otherwise, and for an invoice made with *New*, one line for the whole amount (interim, open question 21). A draft's single line follows a changed amount.
+- Each line has **GST coding**: *Separate GST tag* (default; uses the GST account code, default 2310 GST output tax, and the GST cost centre, default the
+  line's cost centre) or *In the line's tag*. AR chooses per line on the invoice line record (`UA-IVL-save`). This decides how a bank line matched to the
+  invoice is tagged (BSU decision 38).
+- The invoice tab **Invoice lines** (`RL-INV-IVL`) replaces *Billing lines* on the invoice (`RL-INV-RQL` retired). The invoice preview prints the invoice lines.
+- Demo: invoices made without an AR-i case get one line, GST reversed from the amount (GST first, cents, no rounding up), coded 4500 *Service and project
+  income* and the contract department's first cost centre.
+
 ## Invoice block (decision 13)
 
 Invoices are made by AR or the system (Generate invoice on an AR-i case, decision 23; later periods by the daily job from

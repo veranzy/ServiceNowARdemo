@@ -3,6 +3,7 @@ import { TEMPLATES, downloadTemplate, readTemplate, sampleRows } from "./excel.j
 import { startRouter } from "./router.js";
 import { acctById, fileHash, parseStatement, sameFile, sampleCSV, saveUpload } from "./bsu.js";
 import { act, allocate, removeAllocation, targetById } from "./matching.js";
+import { addManualTag, confirmCoding, editRemainder, editTag, rebuildTags, removeManualTag, setCoding } from "./gltags.js";
 import { invoiceState } from "./ledger.js";
 import { depositMoney } from "./views/common.js";
 import { giroPurposesFor, giroContracts, custDetailsOf, itemCalc, targetContract, giroTarget, giroTypesFor, nextCycleDate, cancelInvoice, createRequest, linkContract, issueInvoice, journal, me, needBillTo, portalComment, prefillBillTo, recById, requestAction, saveRecord, validateARi, generateInvoice } from "./records.js";
@@ -318,6 +319,16 @@ document.addEventListener("click", e => {
   if (d.bsu) return bsuAction(d.bsu);
   // cash application
   if (d.act) return act(d.id, d.act);   // Remove match (deposit record)
+  // BSU decision 38: Coding tab (bank line) and Set coding (Coding review list)
+  if (d.glconfirm) { const res = confirmCoding(d.glconfirm); render();
+    return toast(res.over ? `The GL tags are SGD ${fmt(res.over)} over the bank line. Lower an added row.` : res.missing ? `Coding confirmed where both codes are set. ${res.missing} row${res.missing === 1 ? " still needs" : "s still need"} an account code and a cost centre.` : "Coding confirmed."); }
+  if (d.gladd) { addManualTag(d.gladd); return render(); }
+  if (d.gldel) { removeManualTag(d.gldel); return render(); }
+  if (d.glrebuild) { rebuildTags(d.glrebuild); render(); return toast("GL tags rebuilt from the matches. Rows you added stay."); }
+  if (d.setcoding) { const m = W().main, ac = $("scAcct")?.value || "", cc = $("scCost")?.value || "";
+    if (!ac || !cc) return toast("Choose an account code and a cost centre first.");
+    S.ui.setCoding = { accountCode: ac, costCentre: cc };
+    const n = setCoding(listRows(m.table, m.filter).rows.map(p => p.id), ac, cc); render(); return toast(`Coding set on the unmatched part of ${n} line${n === 1 ? "" : "s"}. Confirm it on each line's Coding tab.`); }
   // BSU decision 35: remove one allocation, or all of a line, after a confirm click
   if (d.rmalloc) { S.ui.rmAlloc = d.rmalloc; return render(); }
   if (d.rmkeep !== undefined) { S.ui.rmAlloc = null; return render(); }
@@ -349,6 +360,8 @@ document.addEventListener("keydown", e => {
 document.addEventListener("change", e => {
   const el = e.target;
   if (el.id === "notesToggle") { S.ui.notes = el.checked; return render(); }
+  if (el.dataset.glt) { const [id, k] = el.dataset.glt.split(":"); editTag(id, k, k === "amount" ? cents(el.value) : el.value); return render(); }   // BSU decision 38
+  if (el.dataset.glrem) { const [pid, k] = el.dataset.glrem.split(":"); editRemainder(pid, k, el.value); return render(); }
   if (el.dataset.linkctr) { const tab = W().tabs.find(x => x.key === el.dataset.linkctr); if (tab) tab.linkCtr = el.value || null; return; }
   if (el.id === "bsuAcct") { Object.assign(S.bsu, { acctId: el.value, text: "", fileName: "", parsed: null, error: "" }); return render(); }
   if (el.id === "bsuDate") { S.bsu.date = el.value; S.bsu.reasonErr = ""; parseCurrent(); return render(); }
@@ -383,6 +396,7 @@ document.addEventListener("change", e => {
     if (el.type === "file") render();   // D35: show the attached file name
     if (el.name === "reconAcctType") { tab.vals.reconAccount = ""; render(); }   // D37: the account follows the account type
     if (el.name === "requestedFor") { const u = S.users.find(x => x.id === tab.vals.requestedFor); if (u?.department) Object.assign(tab.vals, { department: u.department, deptSubBu: "" }); render(); }   // D35: department defaults from the requester
+    if (tab.table === "allocations") render();   // BSU decision 38: refresh the GL tag preview
     if (el.name === "linkCustomer") { const cur = tab.vals.linkContract ?? recById(tab.table, tab.id)?.linkContract; if (cur && S.contracts.find(k => k.id === cur)?.customerId !== tab.vals.linkCustomer) tab.vals.linkContract = null; render(); }
     // CCI decision 23: billing schedule "From AR request" fills the empty schedule fields from the case; AR can change them
     if (tab.table === "schedules" && el.name === "requestId" && tab.vals.requestId) {

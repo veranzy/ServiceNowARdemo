@@ -21,7 +21,8 @@ const GIRO_SET_BY_AR = [["HL-2026-01", "ARQ0001007"]];
  *  issued); the 3rd invoice is drafted by the daily job once its date is 5 working days away. */
 const CLOSED_RECURRING = ["ARQ0001009"];
 /** CCI decision 23 (demo): PT-43 rows for two CSV cases (the CSV holds no multi-row data). [case, amount w/o GST, GST, account code, cost center] */
-const DEMO_LINES = { ARQ0001001: [[12000, "yes", "4300-ENG", "ENG-DES"], [6000, "yes", "4300-ENG", ""]], ARQ0001009: [[4500, "yes", "4200-RNT", "FAC-RTL"], [300, "no", "4200-SVC", ""]] };
+// Billing line codes are master data references since 2026-12-20 (owner, AR-i unlocked): [amount, GST, account code, cost centre department]
+const DEMO_LINES = { ARQ0001001: [[12000, "yes", "4500", "Engineering"], [6000, "yes", "4300", "Engineering"]], ARQ0001009: [[4500, "yes", "4200", "Facilities"], [300, "no", "4300", ""]] };
 
 const ymd = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const addMonths = (iso, n) => { const d = new Date(iso + "T00:00:00"), day = d.getDate(); d.setMonth(d.getMonth() + n); if (d.getDate() !== day) d.setDate(0); return ymd(d); };
@@ -137,6 +138,13 @@ function collectionCases() {
     r.activity.forEach(e => { e.at = at; }); r.updated = opened;
     S.history.push({ table: "requests", id: r.id, at, by: by?.id, kind: "created" });
   }
+  // Owner 2026-12-20: account code and cost centre on every Collections line (AR3 rows, AR5 case lines, Cash Bail) for GL tagging (BSU decision 38)
+  for (const r of S.requests.filter(x => x.form === "COL")) {
+    const c = cc(r.department), code = { "AR-iii": "4100", seized: "2600", restitution: "2600", cash_bail: "2500" }[r.colType === "AR-iii" ? "AR-iii" : r.colCategory];
+    if (!code) continue;
+    for (const x of [...S.colTx, ...S.ar5Lines].filter(x => x.requestId === r.id)) Object.assign(x, { accountCode: x.accountCode || ac(code), costCentre: x.costCentre || c });
+    if (r.colCategory === "cash_bail") Object.assign(r, { bailAccountCode: r.bailAccountCode || ac(code), bailCostCentre: r.bailCostCentre || c });
+  }
 }
 
 /** AR-ii (#13, #15) and AR-x (#14), demo: one case each, made from the sample Excel. AR has started on the first task.
@@ -238,8 +246,8 @@ export function addCases(text) {
   for (const [num, rows] of Object.entries(DEMO_LINES)) {
     const r = S.requests.find(x => x.number === num); if (!r) continue;
     r.needItems = "yes";
-    rows.forEach(([amt, gstApplicable, accountCode, costCenter], i) => S.lines.push({ id: uid("l"), number: nextNumber("lines"), requestId: r.id, contractId: r.contractId || null,
-      ...itemCalc({ seq: i + 1, amount: cents(amt), lpiRate: 0, accountCode, costCenter, gstApplicable }) }));
+    rows.forEach(([amt, gstApplicable, code, dept], i) => S.lines.push({ id: uid("l"), number: nextNumber("lines"), requestId: r.id, contractId: r.contractId || null,
+      ...itemCalc({ seq: i + 1, amount: cents(amt), lpiRate: 0, accountCode: S.accountCodes.find(a => a.code === code)?.id || null, costCenter: dept ? S.costCentres.find(c => c.active && c.department === dept)?.id || null : null, gstApplicable }) }));
   }
   collectionCases();   // AR-iii decision 23 (replaces the decision 21 set)
   refundCases();       // AR-ii (#13)

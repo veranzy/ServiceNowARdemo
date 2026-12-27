@@ -106,6 +106,8 @@ export const INVOICE_TIMING = [["per_cycle", "Per Billing Cycle"], ["expedited",
 export const BILLING_CYCLES = [["first", "1st of the month"], ["fifteenth", "15th of the month"], ["others", "Others"]];
 /** GST rate (%) for billing line items (AR-i decision 33). Build: a system property, e.g. x_ar.gst_rate. */
 export const GST_RATE = 9;
+/** System property x_ar.gst_account_code (BSU decision 38): default account code of a separate GST tag. */
+export const GST_ACCOUNT_CODE = "2310";
 export const PAYMENT_TERM_CHOICES = [["30", "30 days"], ["others", "Others"]];
 
 export const TABLES = {
@@ -166,6 +168,8 @@ export const TABLES = {
       { key: "ar5Receipt", name: "g56_receipt_number", label: "G56 Receipt Number", type: "String", showIf: { key: "colCategory", eq: "cash_bail" }, help: "AR-v Cash Bail only (AR-iii decision 19). Optional until confirmed" },
       { key: "bailAmount", name: "bail_amount", label: "Bail Amount Received", type: "Currency", showIf: { key: "colCategory", eq: "cash_bail" }, help: "AR-v Cash Bail. Sets the Request value" },
       { key: "bailorName", name: "bailor_name", label: "Bailor Name", type: "String", showIf: { key: "colCategory", eq: "cash_bail" } },
+      { key: "bailAccountCode", name: "bail_account_code", label: "Account Code", type: "Reference", ref: "accountCodes", showIf: { key: "colCategory", eq: "cash_bail" }, help: "AR-v Cash Bail (owner, 2026-12-20; AR-iii open question 22): active account codes. A bank line matched to the case takes this coding (BSU decision 38)" },
+      { key: "bailCostCentre", name: "bail_cost_centre", label: "Cost Centre", type: "Reference", ref: "costCentres", showIf: { key: "colCategory", eq: "cash_bail" }, help: "AR-v Cash Bail (owner, 2026-12-20): active cost centres of the Requesting Department" },
       { key: "ibCase", name: "ib_case_number", label: "IB Case Number / WEU Number", type: "String", showIf: { key: "colCategory", eq: "cash_bail" } },
       { key: "caseStatus", name: "case_status", label: "Case Status", type: "Choice", choices: AR5_STATUS, choiceDependsOn: "colCategory", showIf: { key: "colCategory", eq: "cash_bail" }, help: "AR-v Cash Bail: one bailor / accused set per case (AR-iii decision 19). Seized Monies and Restitution have a status per case line" },
       { key: "ar5RefundTo", name: "ar5_refund_to", label: "Refund to", type: "Choice", choices: [["bailor", "Bailor"], ["accused", "Accused"]], showIf: { key: "caseStatus", eq: "case_closed" }, help: "AR-v Cash Bail, when Case Status = Case Closed: whether the refund goes to the bailor or the accused (AR-iii decision 20, #11 E11.15)" },
@@ -295,7 +299,12 @@ export const TABLES = {
     ],
     calculated: [
       { name: "match_state", label: "Match state", type: "Choice", how: "Stored field (BSU decision 37): Unmatched / Part matched / Matched, from Applied allocations; set by the business rule on x_ar_allocation" },
-      { name: "unmatched_amount", label: "Unmatched amount", type: "Currency", how: "Stored field (BSU decision 37): amount − Applied allocations; set by the business rule on x_ar_allocation" }
+      { name: "unmatched_amount", label: "Unmatched amount", type: "Currency", how: "Stored field (BSU decision 37): amount − Applied allocations; set by the business rule on x_ar_allocation" },
+      { name: "coding_state", label: "Coding state", type: "Choice", how: "Stored field (BSU decision 38): Needs coding / Part coded / Coded. Coded = confirmed GL tags (plus the confirmed remainder coding) add up to the amount and each has an account code and a cost centre; set by the business rule on x_ar_gl_tag" },
+      { name: "uncoded_amount", label: "Uncoded amount", type: "Currency", how: "Stored field (BSU decision 38): amount − confirmed, fully coded GL tags and remainder" },
+      { name: "remainder_account_code", label: "Remainder account code", type: "Reference", how: "BSU decision 38: coding of the unmatched part of the line (default: the payment mode's account code); AR edits it on the Coding tab" },
+      { name: "remainder_cost_centre", label: "Remainder cost centre", type: "Reference", how: "BSU decision 38: as above, default from the payment mode's cost centre" },
+      { name: "remainder_state", label: "Remainder coding state", type: "Choice", how: "BSU decision 38: Proposed / Confirmed, as on a GL tag" }
     ]
   },
   uploads: {
@@ -346,7 +355,7 @@ export const TABLES = {
   },
   allocations: {
     table: `${SCOPE}_allocation`, label: "Allocation", plural: "Allocations", display: "number",
-    note: "Applies part or all of a BSU deposit to an invoice, or to an open Collections case (AR-iii, AR-iv, AR-v; D29). One table with two references (BSU decision 37): exactly one of invoice or request is set (business rule or data policy). Remove sets the state to Removed; the record is never deleted. A business rule recalculates the stored totals of the deposit, invoice and Collections case from Applied allocations. Always created manually by the AR team (no auto-matching, D5).",
+    note: "Applies part or all of a BSU deposit to an invoice, or to an open Collections case (AR-iii, AR-iv, AR-v; D29). Saving it creates the bank line's GL tags (BSU decision 38). One table with two references (BSU decision 37): exactly one of invoice or request is set (business rule or data policy). Remove sets the state to Removed; the record is never deleted. A business rule recalculates the stored totals of the deposit, invoice and Collections case from Applied allocations. Always created manually by the AR team (no auto-matching, D5).",
     fields: [
       { key: "depositId", name: "deposit", label: "BSU deposit", type: "Reference", ref: "deposits", mandatory: true, qual: "BSU deposits with an unmatched amount" },
       { key: "invoiceId", name: "invoice", label: "Invoice", type: "Reference", ref: "invoices", qual: "issued invoices with amount due > 0" },
@@ -355,6 +364,44 @@ export const TABLES = {
       { key: "status", name: "state", label: "State", type: "Choice", choices: [["accepted", "Applied"], ["removed", "Removed"]] },
       { key: "exception", name: "exception", label: "Exception", type: "Choice", choices: [["none", "Exact"], ["multi_invoice", "Multi-invoice"], ["short_pay", "Short pay"], ["over_pay", "Overpayment"], ["partial", "Partial"], ["discount", "Discount taken"]] },
       { key: "reason", name: "reason", label: "Reason", type: "String (1000)" }
+    ]
+  },
+  // CCI decision 26 (owner, 2026-12-20): every invoice has its own lines, each with account code and cost centre, and its GST with its own coding.
+  invLines: {
+    table: `${SCOPE}_invoice_line`, label: "Invoice line", plural: "Invoice lines", display: "number", prefix: "IVL",
+    note: "Lines of an invoice (CCI decisions 25, 26): copied from the AR-i case's billing lines when the invoice is made (Generate invoice, daily invoice check), or one line from the invoice description and amount when there are none (interim, CCI open question 21). The invoice prints these lines. A bank line matched to the invoice takes its GL tags from them (BSU decision 38).",
+    fields: [
+      { key: "invoiceId", name: "invoice", label: "Invoice", type: "Reference", ref: "invoices", readonly: true },
+      { key: "seq", name: "item_number", label: "Item number", type: "Integer", readonly: true },
+      { key: "desc", name: "description", label: "Description", type: "String", wide: true },
+      { key: "amount", name: "amount_excl_gst", label: "Amount (w/o GST)", type: "Currency", readonly: true },
+      { key: "accountCode", name: "account_code", label: "Account code", type: "Reference", ref: "accountCodes", help: "Active account codes. Copied from the billing line; AR may change it" },
+      { key: "costCentre", name: "cost_centre", label: "Cost centre", type: "Reference", ref: "costCentres", help: "Active cost centres. Copied from the billing line; AR may change it" },
+      { key: "gst", name: "gst_amount", label: "GST amount", type: "Currency", readonly: true },
+      { key: "gstCoding", name: "gst_coding", label: "GST coding", type: "Choice", choices: [["separate", "Separate GST tag"], ["inline", "In the line's tag"]], default: "separate", help: "Owner, 2026-12-20: AR chooses per line. Separate GST tag: the GST part of a matched amount gets its own GL tag (GST account code and cost centre). In the line's tag: the GST stays in the line's tag, with the line's codes" },
+      { key: "gstAccountCode", name: "gst_account_code", label: "GST account code", type: "Reference", ref: "accountCodes", help: "Used when GST coding = Separate GST tag. Default: system property x_ar.gst_account_code (GST output tax)" },
+      { key: "gstCostCentre", name: "gst_cost_centre", label: "GST cost centre", type: "Reference", ref: "costCentres", help: "Used when GST coding = Separate GST tag. Default: the line's cost centre" },
+      { key: "total", name: "total_amount", label: "Total amount", type: "Currency", readonly: true },
+      { key: "lineId", name: "billing_line", label: "Billing line", type: "Reference", ref: "lines", readonly: true }
+    ]
+  },
+  // BSU decision 38 (owner, 2026-12-20): all GL tagging is done at bank line level, when AR saves a match.
+  glTags: {
+    table: `${SCOPE}_gl_tag`, label: "GL tag", plural: "GL tags", display: "number",
+    note: "GL tags of a bank line (BSU decision 38). Created by the business rule on x_ar_allocation when AR saves a match (manual only, D5): the allocation value is split over the target's source lines pro rata (largest remainder, so the tags add up to the cent); an invoice line's share splits into net and GST (GST worked out first, kept at cents, no rounding up; net = share − GST), the GST as its own tag or in the line's tag per the line's GST coding. Source lines: invoice lines; AR3 rows; AR4 rows; AR5 case lines or the Cash Bail case. Remove match sets the allocation's tags to Removed (records kept). AR edits and confirms tags on the bank line's Coding tab; the unmatched part is coded on the bank line (remainder fields).",
+    fields: [
+      { key: "depositId", name: "bank_statement", label: "Bank line", type: "Reference", ref: "deposits", mandatory: true, readonly: true },
+      { key: "allocId", name: "allocation", label: "Allocation", type: "Reference", ref: "allocations", readonly: true, help: "Empty for a tag AR added by hand" },
+      { key: "sourceType", name: "source_type", label: "Source", type: "Choice", choices: [["invoice_line", "Invoice line"], ["gst", "GST of an invoice line"], ["ar3", "AR3 row"], ["ar4", "AR4 row"], ["ar5", "AR5 case line"], ["cash_bail", "Cash Bail case"], ["none", "No coding on the source"], ["manual", "Added by AR"]], readonly: true },
+      { key: "invLineId", name: "invoice_line", label: "Invoice line", type: "Reference", ref: "invLines", readonly: true },
+      { key: "colTxId", name: "ar3_row", label: "AR3 row", type: "Reference", ref: "colTx", readonly: true },
+      { key: "colAllocId", name: "ar4_row", label: "AR4 row", type: "Reference", ref: "colAlloc", readonly: true },
+      { key: "ar5LineId", name: "ar5_line", label: "AR5 case line", type: "Reference", ref: "ar5Lines", readonly: true },
+      { key: "accountCode", name: "account_code", label: "Account code", type: "Reference", ref: "accountCodes" },
+      { key: "costCentre", name: "cost_centre", label: "Cost centre", type: "Reference", ref: "costCentres" },
+      { key: "amount", name: "amount", label: "Amount", type: "Currency" },
+      { key: "state", name: "state", label: "State", type: "Choice", choices: [["proposed", "Proposed"], ["confirmed", "Confirmed"], ["removed", "Removed"]], readonly: true },
+      { key: "edited", name: "edited", label: "Edited by AR", type: "True/False", readonly: true }
     ]
   },
   // CCI decision 23 (2026-11-27): a billing line is one row of the AR-i's PT-43 table, kept only to print the invoice lines.
@@ -373,8 +420,8 @@ export const TABLES = {
       { key: "total", name: "total_amount", label: "Total amount", type: "Currency", readonly: true, help: "Calculated: amount + GST" },
       { key: "gstApplicable", name: "gst_applicable", label: "GST", type: "Choice", choices: YES_NO, default: "yes", help: "Yes / No, default Yes (AR-i decision 43). No: GST amount 0 and Total amount = Amount" },
       { key: "lpiRate", name: "late_payment_interest", label: "Late payment interest (%)", type: "Decimal", help: "Rate % (to be confirmed with the users)" },
-      { key: "accountCode", name: "account_code", label: "Account code", type: "String" },
-      { key: "costCenter", name: "cost_center", label: "Cost center", type: "String", help: "Optional, free text. To be filled by GA (AR-i decision 42)", tooltip: "To be filled by GA" }
+      { key: "accountCode", name: "account_code", label: "Account code", type: "Reference", ref: "accountCodes", help: "Optional. Active account codes (owner, 2026-12-20: was free text). Copied to the invoice line (CCI decision 26)" },
+      { key: "costCenter", name: "cost_center", label: "Cost center", type: "Reference", ref: "costCentres", help: "Optional. Active cost centres (owner, 2026-12-20: was free text). To be filled by GA (AR-i decision 42)", tooltip: "To be filled by GA" }
     ]
   },
   contacts: {
@@ -414,7 +461,9 @@ export const TABLES = {
       { key: "requestId", name: "ar_request", label: "AR request", type: "Reference", ref: "requests", readonly: true },
       { key: "seq", name: "row_number", label: "Row", type: "Integer", readonly: true },
       { key: "collectionType", name: "collection_type", label: "Collection Type", type: "Choice", choices: AR3_TYPES, mandatory: true },
-      { key: "amount", name: "transaction_amount", label: "Amount", type: "Currency", mandatory: true, help: "Positive, at most two decimals (AR-iii decisions 19, 20: replaces Number of Transactions; label Amount, #11). The rows' total is the case's Total Amount" }
+      { key: "amount", name: "transaction_amount", label: "Amount", type: "Currency", mandatory: true, help: "Positive, at most two decimals (AR-iii decisions 19, 20: replaces Number of Transactions; label Amount, #11). The rows' total is the case's Total Amount" },
+      { key: "accountCode", name: "account_code", label: "Account Code", type: "Reference", ref: "accountCodes", help: "Optional for now (owner, 2026-12-20): active account codes. A bank line matched to the case takes this row's coding (BSU decision 38)" },
+      { key: "costCentre", name: "cost_centre", label: "Cost Centre", type: "Reference", ref: "costCentres", help: "Optional for now (owner, 2026-12-20): active cost centres of the Requesting Department" }
     ]
   },
   refundReasons: {
@@ -475,7 +524,9 @@ export const TABLES = {
       { key: "seq", name: "row_number", label: "Row", type: "Integer", readonly: true },
       { key: "caseNumber", name: "case_number", label: "Case Number", type: "String" },
       { key: "amount", name: "amount", label: "Amount", type: "Currency", help: "Positive, at most two decimals" },
-      { key: "caseStatus", name: "case_status", label: "Case Status", type: "Choice", choices: AR5_STATUS, choiceDependsOn: "colCategory", help: "Choices depend on the case's category: Seized Monies Case Pending / Case Closed; Restitution to be confirmed (AR-iii open question 12)" }
+      { key: "caseStatus", name: "case_status", label: "Case Status", type: "Choice", choices: AR5_STATUS, choiceDependsOn: "colCategory", help: "Choices depend on the case's category: Seized Monies Case Pending / Case Closed; Restitution to be confirmed (AR-iii open question 12)" },
+      { key: "accountCode", name: "account_code", label: "Account Code", type: "Reference", ref: "accountCodes", help: "Optional for now (owner, 2026-12-20): active account codes. A bank line matched to the case takes this row's coding (BSU decision 38)" },
+      { key: "costCentre", name: "cost_centre", label: "Cost Centre", type: "Reference", ref: "costCentres", help: "Optional for now (owner, 2026-12-20): active cost centres of the Requesting Department" }
     ]
   },
   colAlloc: {

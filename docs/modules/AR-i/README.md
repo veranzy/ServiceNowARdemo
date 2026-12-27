@@ -60,7 +60,7 @@ AR-i never changes master data by itself (D22, see [AR-00 → Context](../AR-00/
   **Preferred invoice date** as a choice (Per Billing Cycle / Expedited → *Provide Justification for
   expedited or Off billing cycle request*; both optional); **Customer PO number** (optional, only when V@G =
   Yes, decision 42); *Require billing line item?* → billing line items table (system item number 1, 2, 3…,
-  amount w/o GST, GST and total calculated at 9%, **GST** Yes / No (default Yes; No = GST 0, decision 43), late payment interest %, account code, **cost center**
+  amount w/o GST, GST and total calculated at 9%, **GST** Yes / No (default Yes; No = GST 0, decision 43), late payment interest %, **account code** and **cost center** (dropdowns of active master data since decision 44)
   right of account code with tooltip *To be filled by GA*, decision 42). A summary shows how AR will bill: monthly
   invoices to the contract end date (with proration) or one invoice. A recurring contract asks no timing or
   date: AR decides the schedule start in the workspace (open question 25).

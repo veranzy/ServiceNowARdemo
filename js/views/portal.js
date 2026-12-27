@@ -200,6 +200,8 @@ function itemsTable(d, e) {
     const ctl = f.type === "Currency" ? `<input type="number" step="0.01" min="0" inputmode="decimal" id="pi${i}-${k}" name="item:${i}:${k}" value="${v ? (v / 100).toFixed(2) : ""}"${err ? ` aria-invalid="true"` : ""} aria-label="${esc(f.label)}, item ${i + 1}">`
       : f.type === "Decimal" ? `<input type="number" step="0.01" min="0" id="pi${i}-${k}" name="item:${i}:${k}" value="${v ? esc(v) : ""}" aria-label="${esc(f.label)}, item ${i + 1}">`
       : f.type === "Choice" ? `<select id="pi${i}-${k}" name="item:${i}:${k}" aria-label="${esc(f.label)}, item ${i + 1}">${f.choices.map(([v, l]) => `<option value="${v}"${(v || "") === (it[k] || "yes") ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`
+      // Owner 2026-12-20 (AR-i unlocked): Account code and Cost center pick from master data (active records)
+      : f.type === "Reference" ? `<select id="pi${i}-${k}" name="item:${i}:${k}" aria-label="${esc(f.label)}, item ${i + 1}"><option value="">-- None --</option>${(f.ref === "accountCodes" ? S.accountCodes.filter(a => a.active).map(a => [a.id, `${a.code} · ${a.name}`]) : S.costCentres.filter(c => c.active).map(c => [c.id, `${c.code} · ${c.name}`])).map(([x, l]) => `<option value="${esc(x)}"${x === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`
       : `<input type="text" id="pi${i}-${k}" name="item:${i}:${k}" value="${esc(v || "")}"${err ? ` aria-invalid="true"` : ""} aria-label="${esc(f.label)}, item ${i + 1}">`;
     return `<td data-label="${esc(f.label)}"${sn(`RQL.${f.name}`)}>${ctl}${err ? `<span class="ferr">${esc(err)}</span>` : ""}</td>`; };
   return `<div class="ffield wide${e.items ? " has-err" : ""}"${sn("PT-43")}><span class="flabel"><i class="req" aria-hidden="true">*</i>Billing line items</span>
@@ -484,7 +486,7 @@ function colDetails(d, e, f) {
   // AR-iii decision 19: AR-iv without Requesting Department Cost Centre; AR-v Cash Bail one bailor / accused set,
   // Seized Monies and Restitution case lines, then Forfeit to State / Court Order / Refund Required as Yes / No (decision 24; Yes: raise an AR10)
   const keys = { "AR-iii": ["colDate"], "AR-iv": ["colDate", "colRef"],
-    "AR-v": ["colCategory", "ar5Date", "ar5Receipt", "bailAmount", "bailorName", "ibCase", "caseStatus", "ar5RefundTo", "accusedName"] }[d.colType] || [];
+    "AR-v": ["colCategory", "ar5Date", "ar5Receipt", "bailAmount", "bailAccountCode", "bailCostCentre", "bailorName", "ibCase", "caseStatus", "ar5RefundTo", "accusedName"] }[d.colType] || [];
   const after = d.colType === "AR-v" ? ["ar5Forfeit", "ar5CourtOrder", "ar5RefundS", "ar5Invest", "ar5Refund"] : [];   // AR-iii decision 22 (#12): Forfeit to State, Court Order, Refund Required   // AR-iii decision 20: client order Refund, Forfeit to State, Court Order
   const lines = d.colType === "AR-v" && ["seized", "restitution"].includes(d.colCategory);
   const must = { colDate: d.colType === "AR-iii", colCategory: true, ar5Forfeit: true, ar5CourtOrder: true, ar5RefundS: true, ar5Refund: true, ar5Invest: true };   // decision 25: invested too   // AR-iii decision 24: Yes / No, mandatory, no default
@@ -503,7 +505,7 @@ export function colRows(d, e, k, o) {
   const t = TABLES[k], cols = rowCols(k), rows = d[k] || [];
   const cell = (r, i, fl) => { const nm = `crow:${k}:${i}:${fl.key}`, err = e[nm], v = r[fl.key], aria = `aria-label="${esc(fl.label)}, row ${i + 1}"${err ? ` aria-invalid="true"` : ""}`;
     const opts = fl.type === "Choice" ? (fl.choiceDependsOn ? fl.choices.filter(c => c[2] === d[fl.choiceDependsOn]) : fl.choices) : fl.ref === "costCentres" ? S.costCentres.filter(c => c.active && c.department === d.department).map(c => [c.id, `${c.code} · ${c.name}`]) : fl.ref === "accountCodes" ? S.accountCodes.filter(a => a.active).map(a => [a.id, `${a.code} · ${a.name}`]) : null;
-    if (opts && fl.ref === "accountCodes") opts.push(["other", "Others"]);   // AR-iii decision 20 (#11 E11.6)
+    if (opts && fl.ref === "accountCodes" && t.fields.some(x => x.key === "accountCodeOther")) opts.push(["other", "Others"]);   // AR-iii decision 20 (#11 E11.6): AR4 only
     const other = fl.ref === "accountCodes" && v === "other" ? (() => { const of = t.fields.find(x => x.key === "accountCodeOther"), on = `crow:${k}:${i}:accountCodeOther`, oe = e[on];
       return `<input type="text" id="cr-${k}-${i}-accountCodeOther" name="${on}" value="${esc(r.accountCodeOther || "")}" placeholder="${esc(of.label)}" aria-label="${esc(of.label)}, row ${i + 1}"${oe ? ` aria-invalid="true"` : ""}${sn(`${CODE[k]}.${of.name}`)}>${oe ? `<span class="ferr">${esc(oe)}</span>` : ""}`; })() : "";
     const ctl = opts ? `<select id="cr-${k}-${i}-${fl.key}" name="${nm}" ${aria}><option value="">-- Choose --</option>${opts.map(([x, l]) => `<option value="${esc(x)}"${x === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`

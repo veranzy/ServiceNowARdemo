@@ -1,8 +1,8 @@
 # BSU GL tagging (proposal)
 
-**Status:** proposal for client review, **not decided**. Nothing here is built in the prototype or recorded as a
-decision yet. When the client agrees, record BSU / CCI decisions and move what changes the core flow or table links
-into the end-to-end canvas (D33).
+**Status:** **decided by the owner on 2026-12-20** and built in the prototype: D38, BSU decision 38, CCI decision 26,
+AR-i decision 44, AR-iii decision 26. The end-to-end canvas has the new tables. These diagrams stay as the detailed view;
+the client can still change the design in review.
 
 | Diagram | View | What it shows |
 |---|---|---|

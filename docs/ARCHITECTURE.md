@@ -6,7 +6,7 @@ code. Rules (labels and logic, locks, git) stay in [`CLAUDE.md`](../CLAUDE.md). 
 
 ## Domain model (all custom tables, see `js/schema.js`)
 
-invoice → invoice lines (`x_ar_invoice_line`, CCI decision 26) · bank line → GL tags (`x_ar_gl_tag`, made when a match is saved, from invoice lines or Collections rows; D38)
+allocation → invoice line or collection item (D39: bank line = water, line / item = vase; header and case roll up) · Collections case → collection items (`x_ar_collection_item`, AR-iii decision 27) · invoice → invoice lines (`x_ar_invoice_line`, CCI decision 26) · bank line → GL tags (`x_ar_gl_tag`, made when a match is saved, from invoice lines or Collections rows; D38)
 customer → contracts (system Contract ID; Contract category Contract or No contract, `contract_type = shell`, several per customer, D15) → billing lines → invoices ← allocations ← deposits (Bank statements) ← BSU uploads ← bank accounts
 AR request → billing lines (`x_ar_request_line`, code key `lines`: the AR-i PT-43 rows, print-only, with `contract`; CCI decision 23) · AR request → invoices (*Generate invoice*, one draft per click) · contract → billing schedule (recurring, interim) → invoices (daily job). `x_ar_request_item` retired.
 contract → GIRO status + active AR-ix case (`giro_status`, `giro_case`; max one active GIRO per contract, D21) · contract → bill-to person (D16) · customer → billing contacts (department default for prefill, D11) · customer documents (given once, D10) · contract → billing schedules → invoices (per period, drafts from the daily invoice check)
@@ -53,7 +53,7 @@ js/records.js           lifecycle: createRequest, requestAction (assign), issueI
 js/ledger.js            ledger reads: invoiceUse (applied/reserved), rollup, lookups
 js/gltags.js            GL tagging at bank line level (D38, BSU decision 38): invoice lines (makeInvoiceLines), planTags / tagAllocation on match,
                         net + GST split per line, remainder coding, coding state, Confirm coding, Set coding; initCoding for the demo data
-js/matching.js          manual matching (BSU decision 21): allocate, act (remove), candidateList / depositCandidates ranking (signals)
+js/matching.js          manual matching; vasesOf / allocate pour a bank line into invoice lines or collection items (D39); (BSU decision 21): allocate, act (remove), candidateList / depositCandidates ranking (signals)
 js/bsu.js               BSU: parse bank CSV by template, Deposit IDs, saveUpload, sample CSV per bank
 js/io.js                CSV parser, matches CSV export
 js/sample-data.js       users, customers, contracts, invoices, BSU data (dates shift to today); no AR requests

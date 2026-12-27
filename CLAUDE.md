@@ -134,6 +134,7 @@ chat diagrams, updating the canvas from `tools/diagrams/end_to_end.py`) are in `
 | 2026-12-20 | Personas: AR-xiii and AR-xiv are one Imprest account form, Recoup / Reconcile chosen first (D34). | Owner |
 | 2026-12-21 | Personas: AR-xi and AR-xvi have no portal form; AR creates them in the workspace and picks the requester, who follows them in My requests (D35). | Owner |
 | 2026-12-21 | Personas: AR-xiii *Imprest account recoup* and AR-xiv *Imprest account reconcile* are two forms again (D36, replaces D34). | Owner |
+| 2026-12-27 | Core flow and checking: bank lines are allocated to invoice lines and collection items; collection items table for AR-iii / iv / v (D39). | Owner |
 
 ## How we work: modules, one at a time
 
@@ -208,6 +209,7 @@ and AR issues it (D12 amended). The requester sees each line's invoice or schedu
 uploads yesterday's CSV statement per bank account (**BSU**; each upload is an RITM, D32) → deposits saved to the **Bank statements**
 table with a Deposit ID → AR matches deposits to issued invoices, or to open **Collections** cases (AR-iii, AR-iv, AR-v:
 money collected without an invoice, D28, D29), **manually** on the deposit, invoice or case record (*Suggested* tabs with *Match*, *Allocations › New*; BSU decision 21)
+(each allocation pours from a bank line into one **invoice line** or **collection item**, D39; lines / items have an amount due, the invoice header's payment status rolls up)
 → saving a match makes the bank line's **GL tags** (D38, BSU decision 38): the allocation value split over the invoice lines (net and GST per line, CCI decision 26)
 or the Collections case's lines, each with an account code and cost centre; AR codes the unmatched part and confirms on the bank line's **Coding** tab or the
 **Coding review** list. All GL tagging is at bank line level.
@@ -251,6 +253,7 @@ AR-i with each contract option (new contract, existing contract with bill-to, no
 new shell); (search → add new customer with a new recurring contract; existing ad-hoc contract → one invoice;
 existing recurring contract with billing line items, GST calculated; Expedited shows the justification; recurring shows no preferred invoice date) → workspace Link section (Link Customer Reference, Link Contract Reference; lines get the contract) → Billing lines tab (PT-43 columns, same as the contract's) → Generate invoice (Link error first on ARQ0001001; draft invoice printing the lines on ARQ0001009) → ARQ0001009: Billing schedule tab, issued 1st invoice and the daily job's draft (mock data) → portal ticket shows the case's invoices / schedule; BSU upload
 (sample file and a real CSV file, wrong-bank error); Statement uploads → Deposit ID page (Lines first, Match total with its split) and Bank lines → line → Suggested matches → Match, Allocations › New (an invoice and a Collections case), invoice → Suggested BSU deposits, Remove match;
+Line-level allocation (D39): New allocation asks for the invoice line or collection item, line amount due, header Part paid / Paid, case Collection items tab and item record;
 GL tagging (D38): New allocation preview (partial match on an invoice with GST splits net and GST per line), bank line Coding tab (edit, Add row,
 Confirm coding), Coding review list and Set coding, invoice Invoice lines tab and GST coding, AR-i billing line item code dropdowns, Collections line codes;
 ID tags visible and unclipped; 400px wide in dark mode.

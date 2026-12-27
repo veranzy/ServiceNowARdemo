@@ -30,6 +30,7 @@ shipped. Requirement questions still open for the client live in each module's
 
 ## Done
 
+- 2026-12-27 **BSU / CCI / AR-iii**: bank lines allocated to invoice lines and collection items (D39); invoice line amount due, header status from lines; collection items table (case of its own).
 - 2026-12-20 **BSU / CCI / AR-i / AR-iii**: GL tagging at bank line level (D38): GL tags on match with net + GST split per invoice line, Coding tab, Coding review list, invoice lines with GST coding, master data codes on billing line items, AR3 / AR5 / Cash Bail codes.
 - 2026-12-21 **AR-xiii / AR-xiv**: split into two forms (D36); recoupment period, Expedited with supervisor approval; reconcile PDFs by department
 - 2026-12-21 **AR-xi, AR-xvi**: Recon accounts master list, auto-created cases routed to the processing officer or by AWA, Assigned state with a 5-day reminder, recon period on AR-xi (D37)

@@ -145,7 +145,7 @@ def rel(id, pts, label="N : 1", dashed=False):
 A, B, Cc, D = MC; R = lambda col: MC[col] + CW          # right edge of a column
 MID = lambda col: MC[col] - 30                          # vertical lane in the gap left of a column
 GREY = "#5f6670"
-zone("zone-model", 0, 670, 1960, 1480, "#d3f9d8", "#22c55e", "Data model (schema; custom tables in the x_ar scope)")
+zone("zone-model", 0, 670, 1960, 1560, "#d3f9d8", "#22c55e", "Data model (schema; custom tables in the x_ar scope)")
 cam(-20, 640, 1200, 900)
 R1 = 730
 card("m-company", 0, R1, "core_company (platform)", "platform", [("PK", "sys_id", ""), ("", "name", "String")])
@@ -171,7 +171,8 @@ card("m-invoice", 0, R3, "x_ar_invoice", "invoice", [("PK", "sys_id", ""), ("", 
      ("FK", "billing_schedule", "(arrow) (opt)"), ("FK", "ar_request", "(arrow) (opt)"), ("FK", "contract", "x_ar_contract (opt)"),
      ("FK", "customer", "x_ar_customer")], "/ws/list/invoices/all")
 card("m-alloc", 1, R3, "x_ar_allocation", "rule", [("PK", "sys_id", ""), ("FK", "invoice", "(arrow) (opt)"), ("FK", "deposit", "(arrow)"),
-     ("FK", "request", "(arrow) (opt)"), ("", "amount", "Currency"), ("", "state", "Choice")])
+     ("FK", "request", "(arrow) (opt)"), ("FK", "invoice_line", "(arrow) (opt)"), ("FK", "collection_item", "(x_ar_collection_item) (opt)"),
+     ("", "amount", "Currency"), ("", "state", "Choice")])
 card("m-deposit", 2, R3, "x_ar_bank_statement (BSU deposit)", "master", [("PK", "sys_id", ""), ("", "deposit_id", "String"), ("", "amount", "Currency"),
      ("", "value_date", "Date"), ("FK", "bsu", "(arrow) (opt)"), ("FK", "payment_mode", "(arrow) (opt)"), ("FK", "bank_account", "x_ar_bank_account (opt)"),
      ("", "coding_state", "Choice"), ("", "uncoded_amount", "Currency")],
@@ -180,10 +181,10 @@ card("m-paymode", 3, R3, "x_ar_payment_mode", "master", [("PK", "sys_id", ""), (
 R4 = R3 + max(cards[k]["h"] for k in ("m-invoice", "m-alloc", "m-deposit", "m-paymode")) + 90
 # BSU decision 38 / CCI decision 26: invoice lines and GL tags (tagging at bank line level, when AR saves a match)
 card("m-invline", 0, R4, "x_ar_invoice_line", "invoice", [("PK", "sys_id", ""), ("FK", "invoice", "(arrow)"), ("", "amount_excl_gst", "Currency"),
-     ("", "gst_amount", "Currency"), ("", "gst_coding", "Choice"), ("FK", "account_code", "x_ar_account_code (opt)"), ("FK", "cost_centre", "x_ar_cost_centre (opt)"),
+     ("", "gst_amount", "Currency"), ("", "gst_coding", "Choice"), ("", "amount_due", "Currency"), ("FK", "account_code", "x_ar_account_code (opt)"), ("FK", "cost_centre", "x_ar_cost_centre (opt)"),
      ("FK", "billing_line", "x_ar_request_line (opt)")])
 card("m-gltag", 1, R4, "x_ar_gl_tag (GL tag)", "rule", [("PK", "sys_id", ""), ("FK", "bank_statement", "(arrow)"), ("FK", "allocation", "(arrow) (opt)"),
-     ("", "source_type", "Choice"), ("FK", "invoice_line", "(arrow) (opt)"), ("FK", "ar3_row / ar4_row / ar5_line", "(Collections row tables) (opt)"), ("FK", "account_code", "x_ar_account_code (opt)"), ("FK", "cost_centre", "x_ar_cost_centre (opt)"),
+     ("", "source_type", "Choice"), ("FK", "invoice_line", "(arrow) (opt)"), ("FK", "collection_item", "(x_ar_collection_item) (opt)"), ("FK", "account_code", "x_ar_account_code (opt)"), ("FK", "cost_centre", "x_ar_cost_centre (opt)"),
      ("", "amount", "Currency"), ("", "state", "Choice")], "/ws/list/deposits/coding")
 card("m-ritm", 2, R4, "sc_req_item (BSU upload, D32)", "platform", [("PK", "sys_id", ""), ("", "number", "String"), ("", "statement_date", "Date"),
      ("FK", "bank_account", "(arrow) (opt)")], "/ws/list/uploads/all")
@@ -211,6 +212,7 @@ rel("r-deposit-paymode", [(R(2), fk_y("m-deposit", "payment_mode")), (MID(3), fk
 rel("r-deposit-ritm", [(Cc + 215, BOT("m-deposit")), (Cc + 215, R4)])
 rel("r-paymode-bank", [(D + 215, BOT("m-paymode")), (D + 215, R4)])
 rel("r-invline-invoice", [(A + 215, R4), (A + 215, BOT("m-invoice"))])
+rel("r-alloc-invline", [(B, fk_y("m-alloc", "invoice_line")), (MID(1) + 12, fk_y("m-alloc", "invoice_line")), (MID(1) + 12, R4 + HH / 2 + 8), (R(0), R4 + HH / 2 + 8)], "N : 1 (BSU 39)")
 rel("r-gltag-alloc", [(B + 215, R4), (B + 215, BOT("m-alloc"))])
 rel("r-gltag-invline", [(B, fk_y("m-gltag", "invoice_line")), (MID(1), fk_y("m-gltag", "invoice_line")), (MID(1), H("m-invline")), (R(0), H("m-invline"))])
 rel("r-gltag-deposit", [(R(1), fk_y("m-gltag", "bank_statement")), (MID(2), fk_y("m-gltag", "bank_statement")), (MID(2), BOT("m-deposit") - 20), (Cc, BOT("m-deposit") - 20)])
@@ -220,7 +222,10 @@ note = ("Arrows run from the table holding the reference (FK)\nto the table it p
         "References to users and groups are not shown.")
 card("m-recon", 2, R4 + cards["m-ritm"]["h"] + 60, "x_ar_recon_account (D37)", "master", [("PK", "sys_id", ""), ("", "account_name", "String"), ("", "account_type", "Choice"),
      ("", "recon_forms", "List"), ("", "active", "True/False")], "/ws/list/reconAccounts/all")
-R5 = max(BOT(k) for k in ("m-invline", "m-gltag", "m-recon", "m-bank")) + 40
+# AR-iii decision 27: collection items (one table for AR-iii, AR-iv, AR-v rows; a case of its own, extends task)
+card("m-colitem", 3, R4 + cards["m-bank"]["h"] + 60, "x_ar_collection_item (extends task)", "case", [("PK", "sys_id", ""), ("", "number", "String"),
+     ("FK", "ar_request", "x_ar_request"), ("", "item_type", "Choice"), ("", "amount", "Currency"), ("", "amount_due", "Currency"), ("", "state", "Choice")], "/ws/list/colItems/open")
+R5 = max(BOT(k) for k in ("m-invline", "m-gltag", "m-recon", "m-bank", "m-colitem")) + 40
 add({"type": "text", "id": "m-note", "x": A, "y": R5, "text": note, "fontSize": 16, "fontFamily": 2, "strokeColor": GREY, "roughness": 0})
 RAW.add("m-note")
 cam(-20, 640, 1600, 1200)

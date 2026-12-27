@@ -378,8 +378,10 @@ Applies part or all of a BSU deposit to an invoice, or to an open Collections ca
 | Column | Label | Type | Notes |
 |---|---|---|---|
 | `deposit` | BSU deposit | Reference | → `x_ar_bank_statement`. Mandatory. Reference qualifier: BSU deposits with an unmatched amount |
-| `invoice` | Invoice | Reference | → `x_ar_invoice`. Reference qualifier: issued invoices with amount due > 0 |
+| `invoice` | Invoice | Reference | → `x_ar_invoice`. BSU decision 39: picks the invoice whose line is filled; set from the invoice line on save (invoice_line.invoice). Reference qualifier: issued invoices with amount due > 0 |
+| `invoice_line` | Invoice line | Reference | → `x_ar_invoice_line`, filtered by customer. BSU decision 39: the vase this allocation fills. The allocation value can't be more than the line's amount due or the bank line's unmatched amount. Reference qualifier: lines of the chosen issued invoice with an amount due |
 | `request` | Collection case | Reference | → `x_ar_request`. Set instead of Invoice when the deposit is matched to a Collections case (reference qualifier: ar_form = COL, the Collections form for AR-iii, AR-iv, AR-v; D29, D30). Reference qualifier: open Collections cases (ar_form = COL) with an amount still to match |
+| `collection_item` | Collection item | Reference | → `x_ar_collection_item`, filtered by customer. BSU decision 39: the vase this allocation fills (AR-iii decision 27). Empty only for AR-v Cash Bail, which is still matched at case level until its table is defined. Reference qualifier: items of the chosen Collections case with an amount due |
 | `amount` | Allocation value | Currency | BSU decision 22: the part of the deposit that goes to this invoice or Collections case; unique to the allocation (the deposit and invoice / case amounts never change). Defaults on insert to the smaller of the deposit's unmatched amount and the target's amount due (BSU decision 21) |
 | `state` | State | Choice | Choices: Applied (`accepted`), Removed (`removed`) |
 | `exception` | Exception | Choice | Choices: Exact (`none`), Multi-invoice (`multi_invoice`), Short pay (`short_pay`), Overpayment (`over_pay`), Partial (`partial`), Discount taken (`discount`) |
@@ -399,6 +401,28 @@ Payment modes per bank account (BSU decisions 18–19), defined by AR. A stateme
 | `cost_centre` | Cost centre | Reference | → `x_ar_cost_centre`. Optional. Active cost centres (CCI decision 11). Purpose to be confirmed (BSU open question 11). Tooltip: "To check: why is it needed?" |
 | `active` | Active | True/False | Inactive payment modes are not used for new uploads (CCI decision 12). Default: true |
 
+### Collection item — `x_ar_collection_item` (extends `task`)
+
+Collection items (AR-iii decision 27): one record per row of the Collections form's multi-row variable set (AR3 Total number of collections for the day, AR4 Amount for Each Account Code, AR5 Case lines), created by the record producer script; parent = the Collections case (task.parent can hold the same reference). Extends Task: number, state, assigned to, activity. Bank lines are allocated to items (BSU decision 39), like invoice lines. AR-v Cash Bail has no items yet (owner to define its table). Number prefix: `CLI`.
+
+| Column | Label | Type | Notes |
+|---|---|---|---|
+| `number` | Number | String | Read-only on form |
+| `ar_request` | Collections case | Reference | → `x_ar_request`. Read-only on form |
+| `item_type` | Item type | Choice | Choices: AR-iii collection (`ar3`), AR-iv account code allocation (`ar4`), AR-v case line (`ar5`). Read-only on form |
+| `row_number` | Row | Integer | Read-only on form |
+| `collection_type` | Collection Type | Choice | Choices: Cashcard, Credit Card, NETS, NETS FlashPay, NETS Scan/QR. Shown when Item type = AR-iii collection (UI policy). Read-only on form |
+| `description` | Description | String | Shown when Item type = AR-iv account code allocation (UI policy). Read-only on form |
+| `case_number` | Case Number | String | Shown when Item type = AR-v case line (UI policy). Read-only on form |
+| `case_status` | Case Status | Choice | Choices: Case Pending (`pending`), Case Closed (`case_closed`). Shown when Item type = AR-v case line (UI policy) |
+| `amount` | Amount | Currency | Read-only on form |
+| `account_code` | Account Code | Reference | → `x_ar_account_code` |
+| `account_code_other` | Other account code | String | Shown when Item type = AR-iv account code allocation (UI policy) |
+| `cost_centre` | Cost Centre | Reference | → `x_ar_cost_centre` |
+| `state` | State | Choice | Choices: Open (`open`), Work in progress (`work_in_progress`), Closed complete (`closed_complete`), Closed incomplete (`closed_incomplete`). Set by AR on the item. Starts Open. Matching never changes it |
+| `assigned_to` | Assigned to | Reference | → `sys_user` (users with x_ar.ar_team) |
+| `amount_due` | Amount due | Currency | Calculated: Stored field (BSU decision 39): amount − Applied allocations to this item; the case's amount still to match is the sum of its items' amount due |
+
 ### Invoice line — `x_ar_invoice_line`
 
 Lines of an invoice (CCI decisions 25, 26): copied from the AR-i case's billing lines when the invoice is made (Generate invoice, daily invoice check), or one line from the invoice description and amount when there are none (interim, CCI open question 21). The invoice prints these lines. A bank line matched to the invoice takes its GL tags from them (BSU decision 38). Number prefix: `IVL`.
@@ -417,6 +441,7 @@ Lines of an invoice (CCI decisions 25, 26): copied from the AR-i case's billing 
 | `gst_cost_centre` | GST cost centre | Reference | → `x_ar_cost_centre`. Used when GST coding = Separate GST tag. Default: the line's cost centre |
 | `total_amount` | Total amount | Currency | Read-only on form |
 | `billing_line` | Billing line | Reference | → `x_ar_request_line`. Read-only on form |
+| `amount_due` | Amount due | Currency | Calculated: Stored field (BSU decision 39): total_amount − Applied allocations to this line; set by the business rule on x_ar_allocation. The invoice's amount_due is the sum of its lines' amount_due; payment_status follows from it |
 
 ### GL tag — `x_ar_gl_tag`
 
@@ -428,9 +453,7 @@ GL tags of a bank line (BSU decision 38). Created by the business rule on x_ar_a
 | `allocation` | Allocation | Reference | → `x_ar_allocation`. Read-only on form. Empty for a tag AR added by hand |
 | `source_type` | Source | Choice | Choices: Invoice line (`invoice_line`), GST of an invoice line (`gst`), AR3 row (`ar3`), AR4 row (`ar4`), AR5 case line (`ar5`), Cash Bail case (`cash_bail`), No coding on the source (`none`), Added by AR (`manual`). Read-only on form |
 | `invoice_line` | Invoice line | Reference | → `x_ar_invoice_line`. Read-only on form |
-| `ar3_row` | AR3 row | Reference | → `x_ar_collection_tx`. Read-only on form |
-| `ar4_row` | AR4 row | Reference | → `x_ar_collection_allocation`. Read-only on form |
-| `ar5_line` | AR5 case line | Reference | → `x_ar_collection_case_line`. Read-only on form |
+| `collection_item` | Collection item | Reference | → `x_ar_collection_item`. Read-only on form. AR-iii decision 27: replaces the AR3 row, AR4 row and AR5 case line references |
 | `account_code` | Account code | Reference | → `x_ar_account_code` |
 | `cost_centre` | Cost centre | Reference | → `x_ar_cost_centre` |
 | `amount` | Amount | Currency |  |
@@ -439,7 +462,7 @@ GL tags of a bank line (BSU decision 38). Created by the business rule on x_ar_a
 
 ### Collection — `x_ar_collection_tx`
 
-AR3 rows of a Collections case (#9 §7): multi-row variable set on the Collections form, copied to this table by the producer script. 1 to 99 rows; duplicate collection types allowed (owner). The Transaction Amount total is the case's Total Amount (amount), used for BSU matching (AR-iii decision 19).
+Portal multi-row variable set definition only since AR-iii decision 27 (2026-12-27): each row is stored as an x_ar_collection_item (item type AR3), not in this table. AR3 rows of a Collections case (#9 §7): multi-row variable set on the Collections form, copied to this table by the producer script. 1 to 99 rows; duplicate collection types allowed (owner). The Transaction Amount total is the case's Total Amount (amount), used for BSU matching (AR-iii decision 19).
 
 | Column | Label | Type | Notes |
 |---|---|---|---|
@@ -506,7 +529,7 @@ AR-x (#14, AR-x decision 3): one AR10 task per filled row of the AR10 Excel temp
 
 ### Case line — `x_ar_collection_case_line`
 
-AR5 Seized Monies and Restitution lines of a Collections case (AR-iii decision 19): multi-row variable set, copied to this table by the producer script. 0 to 99 rows (no AR5 field mandatory yet, decision 14). The Amount total is the case's Total Amount (amount). Checkboxes Forfeit / Court order and Refund required? sit on the case, after the lines.
+Portal multi-row variable set definition only since AR-iii decision 27 (2026-12-27): each row is stored as an x_ar_collection_item (item type AR5), not in this table. AR5 Seized Monies and Restitution lines of a Collections case (AR-iii decision 19): multi-row variable set, copied to this table by the producer script. 0 to 99 rows (no AR5 field mandatory yet, decision 14). The Amount total is the case's Total Amount (amount). Checkboxes Forfeit / Court order and Refund required? sit on the case, after the lines.
 
 | Column | Label | Type | Notes |
 |---|---|---|---|
@@ -520,7 +543,7 @@ AR5 Seized Monies and Restitution lines of a Collections case (AR-iii decision 1
 
 ### Allocation — `x_ar_collection_allocation`
 
-AR4 rows of a Collections case (#9 §8): 1 to 10 rows; the allocation total becomes the case's Total Amount (amount). Stores the cost centre and account code records (sys_id), not only their labels.
+Portal multi-row variable set definition only since AR-iii decision 27 (2026-12-27): each row is stored as an x_ar_collection_item (item type AR4), not in this table. AR4 rows of a Collections case (#9 §8): 1 to 10 rows; the allocation total becomes the case's Total Amount (amount). Stores the cost centre and account code records (sys_id), not only their labels.
 
 | Column | Label | Type | Notes |
 |---|---|---|---|
@@ -581,7 +604,7 @@ Master data (CCI decision 11, #9 §8): account codes for AR4 allocations with th
   - Catalog client script on contract change: prefill applicant name / email / mobile from the contract's bill-to; show active GIRO on the contract.
   - UI policies: Other purpose when Purpose = Others; location and effective start/end for Rental; car plate and parking start/end for Carpark; amount and start date mandatory for Add GIRO.
 - **Record producer "Submission of Supporting Documents – Collections"** on `x_ar_request` (AR-iii module, D30). Variables: `requester_name`, `requester_email`, `department`, `department_sub_bu`, `cc_list`, `collection_type`, `collection_date`, `collection_reference`, `ar5_category`, `date_of_collection`, `g56_receipt_number`, `bail_amount`, `bailor_name`, `ib_case_number`, `case_status`, `ar5_refund_to`, `accused_name`, `ar5_refund`, `ar5_forfeit`, `ar5_court_order`, `ar5_to_be_invested`, `ar5_refund_required`, `remarks`.
-  - Producer script: `current.opened_by = gs.getUserID(); current.ar_form = 'COL'; current.collection_type = producer.collection_type; current.short_description = 'Collections – ' + collection_type; current.submission_origin = 'manual'; copies the multi-row sets to x_ar_collection_tx (AR3) / x_ar_collection_allocation (AR4); amount = AR4 allocation total or the AR5 amount (AR3: open question); current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>. Catalogue: three items (AR-iii, AR-iv, AR-v) open this producer with collection_type preset (URL parameter / default value).`
+  - Producer script: `current.opened_by = gs.getUserID(); current.ar_form = 'COL'; current.collection_type = producer.collection_type; current.short_description = 'Collections – ' + collection_type; current.submission_origin = 'manual'; copies each row of the multi-row sets (AR3, AR4, AR5) to an x_ar_collection_item (AR-iii decision 27); amount = AR4 allocation total or the AR5 amount (AR3: open question); current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>. Catalogue: three items (AR-iii, AR-iv, AR-v) open this producer with collection_type preset (URL parameter / default value).`
 - **Record producer "AR-ii Refund request"** on `x_ar_request` (AR-ii module, #13). Variables: `requester_name`, `requester_email`, `department`, `department_sub_bu`, `cc_list`, `urgent_explanation`, the multi-row set *Reason for Refund* (1 to 5 rows: `refund_reason`, `cases_registered`; button *Add More*; summary on the case), plus attachments (Supporting documents with the AR2 Excel template, whose rows become the AR2 tasks).
   - Producer script: `current.opened_by = gs.getUserID(); current.ar_form = 'AR-ii'; current.short_description = 'Refund request – ' + rows + ' reason(s)'; current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>; copies the multi-row set to x_ar_refund_reason; processes the attached AR2 Excel (import set → transform) into one x_ar_refund_task per filled row (ar_request = the case, state = open, assignment_group = <AR team group>)`
 - **Record producer "AR-x Refund (payment / journal)"** on `x_ar_request` (AR-x module, #14). Variables: `requester_name`, `requester_email`, `department`, `department_sub_bu`, `cc_list`, `expedited`, `urgent_explanation`, `remarks`, `acknowledgement`, the multi-row set *Payee and amount* (`payee_name`, `amount`), plus attachments (Supporting documents with the AR10 Excel template, whose rows become the AR10 tasks).
@@ -623,6 +646,9 @@ Generated from `UI_ACTIONS` in `js/notes.js` (active actions only; retired IDs a
 
 | ID | Action and effect |
 |---|---|
+| `UA-IVL-newalloc` | New allocation on the invoice line's Allocations tab (BSU decision 39): opens New allocation with the invoice and the line filled in |
+| `UA-CLI-newalloc` | New allocation on the collection item's Allocations tab (BSU decision 39): opens New allocation with the case and the item filled in |
+| `UA-CLI-save` | Save (update) on the collection item (AR-iii decision 27): State, Assigned to, Account Code, Other account code, Cost Centre |
 | `UA-IVL-save` | Save (update) on the invoice line (CCI decision 26): Description, Account code, Cost centre, GST coding, GST account code, GST cost centre. Existing GL tags keep their codes until AR rebuilds them on the bank line |
 | `UA-GLT-add` | Add row on the bank line's Coding tab (BSU decision 38): inserts an x_ar_gl_tag with source Added by AR, amount 0, no codes; AR enters the amount (taken from the unmatched part) and codes |
 | `UA-GLT-rebuild` | Rebuild from matches on the bank line's Coding tab (BSU decision 38): the line's GL tags from allocations are set to Removed and made again from the current source lines (invoice lines, Collections lines); tags added by AR stay |

@@ -4,7 +4,7 @@
 import { RECORD_PRODUCER, RECORD_PRODUCER_ARIX, ROLES, SCOPE, TABLES } from "./schema.js";
 
 /** Short code per table, used as the prefix of field IDs (e.g. INV.due_date) and record-page IDs. */
-export const CODE = { requests: "REQ", invoices: "INV", deposits: "DEP", uploads: "BSU", bankAccounts: "BNK", allocations: "ALC", companies: "CMP", customers: "CUS", contracts: "CON", contacts: "BCT", documents: "DOC", schedules: "SCH", lines: "RQL", colTx: "CTX", colAlloc: "CAL", ar5Lines: "C5L", refundTasks: "RFT", refundReasons: "RFR", ar10Payees: "PYR", ar10Tasks: "PYT", costCentres: "CCT", accountCodes: "ACT", reconAccounts: "RAC", paymentModes: "PMD", invLines: "IVL", glTags: "GLT" };
+export const CODE = { requests: "REQ", invoices: "INV", deposits: "DEP", uploads: "BSU", bankAccounts: "BNK", allocations: "ALC", companies: "CMP", customers: "CUS", contracts: "CON", contacts: "BCT", documents: "DOC", schedules: "SCH", lines: "RQL", colTx: "CTX", colAlloc: "CAL", ar5Lines: "C5L", refundTasks: "RFT", refundReasons: "RFR", ar10Payees: "PYR", ar10Tasks: "PYT", costCentres: "CCT", accountCodes: "ACT", reconAccounts: "RAC", paymentModes: "PMD", invLines: "IVL", glTags: "GLT", colItems: "CLI" };
 const T = Object.fromEntries(Object.entries(CODE).map(([k, c]) => [c, k]));
 
 /** Screen elements that aren't a field, list, record page, related list or UI action. */
@@ -169,6 +169,9 @@ export const NOTES = {
 
 /** UI actions per table: "UA-<CODE>-<action>". */
 export const UI_ACTIONS = {
+  "UA-IVL-newalloc": "New allocation on the invoice line's Allocations tab (BSU decision 39): opens New allocation with the invoice and the line filled in",
+  "UA-CLI-newalloc": "New allocation on the collection item's Allocations tab (BSU decision 39): opens New allocation with the case and the item filled in",
+  "UA-CLI-save": "Save (update) on the collection item (AR-iii decision 27): State, Assigned to, Account Code, Other account code, Cost Centre",
   "UA-IVL-save": "Save (update) on the invoice line (CCI decision 26): Description, Account code, Cost centre, GST coding, GST account code, GST cost centre. Existing GL tags keep their codes until AR rebuilds them on the bank line",
   "UA-GLT-add": "Add row on the bank line's Coding tab (BSU decision 38): inserts an x_ar_gl_tag with source Added by AR, amount 0, no codes; AR enters the amount (taken from the unmatched part) and codes",
   "UA-GLT-rebuild": "Rebuild from matches on the bank line's Coding tab (BSU decision 38): the line's GL tags from allocations are set to Removed and made again from the current source lines (invoice lines, Collections lines); tags added by AR stay",
@@ -245,13 +248,17 @@ export const RELATED = {
   "RL-CUS-BCT": "customer", "RL-CUS-DOC": "customer", "RL-CUS-SCH": "customer", "RL-SCH-INV": "billing_schedule",
   "RL-CUS-CON": "customer", "RL-CUS-INV": "customer", "RL-CUS-REQ": "customer",
   "RL-CON-INV": "contract", "RL-CON-REQ": "contract", "RL-CON-RQL": "contract", "RL-CON-SCH": "contract",
-  "RL-INV-ALC": "invoice", "RL-DEP-ALC": "deposit", "RL-REQ-ALC": "request", "RL-REQ-CTX": "ar_request", "RL-REQ-CAL": "ar_request", "RL-REQ-C5L": "ar_request", "RL-REQ-RFT": "ar_request", "RL-REQ-RFR": "ar_request", "RL-REQ-PYR": "ar_request", "RL-REQ-PYT": "ar_request", "RL-CCT-CAL": "cost_centre", "RL-INV-RQL": "invoice (RETIRED 2026-12-20, CCI decision 26: replaced by RL-INV-IVL Invoice lines)", "RL-BNK-PMD": "bank_account", "RL-ACT-CAL": "account_code",
+  "RL-INV-ALC": "invoice", "RL-DEP-ALC": "deposit", "RL-REQ-ALC": "request", "RL-REQ-CTX": "ar_request (RETIRED 2026-12-27, AR-iii decision 27: replaced by RL-REQ-CLI)", "RL-REQ-CAL": "ar_request (RETIRED 2026-12-27, AR-iii decision 27: replaced by RL-REQ-CLI)", "RL-REQ-C5L": "ar_request (RETIRED 2026-12-27, AR-iii decision 27: replaced by RL-REQ-CLI)", "RL-REQ-RFT": "ar_request", "RL-REQ-RFR": "ar_request", "RL-REQ-PYR": "ar_request", "RL-REQ-PYT": "ar_request", "RL-CCT-CAL": "cost_centre (RETIRED 2026-12-27: replaced by RL-CCT-CLI)", "RL-INV-RQL": "invoice (RETIRED 2026-12-20, CCI decision 26: replaced by RL-INV-IVL Invoice lines)", "RL-BNK-PMD": "bank_account", "RL-ACT-CAL": "account_code (RETIRED 2026-12-27: replaced by RL-ACT-CLI)",
   "RL-BSU-DEP": "bsu", "RL-BNK-BSU": "bank_account", "RL-BNK-DEP": "bank_account",
-  "RL-DEP-GLT": "bank_statement (tab Coding: GL tags, BSU decision 38)", "RL-INV-IVL": "invoice (tab Invoice lines, CCI decision 26)"
+  "RL-DEP-GLT": "bank_statement (tab Coding: GL tags, BSU decision 38)", "RL-REQ-CLI": "ar_request (tab Collection items, AR-iii decision 27)",
+  "RL-IVL-ALC": "invoice_line (tab Allocations: what fills the line, BSU decision 39)", "RL-CLI-ALC": "collection_item (tab Allocations, BSU decision 39)",
+  "RL-CCT-CLI": "cost_centre (collection items using it, AR-iii decision 27)", "RL-ACT-CLI": "account_code (collection items using it, AR-iii decision 27)", "RL-INV-IVL": "invoice (tab Invoice lines, CCI decision 26)"
 };
 
 /** Calculated list columns: "<CODE>.<name>". */
 export const CALC_COLS = {
+  "CLI.amount_due": "Stored column Amount due (BSU decision 39): amount − Applied allocations to the collection item",
+  "CLI.item_label": "Calculated column Item: the item's Collection Type (AR-iii), Description (AR-iv) or Case Number (AR-v)",
   "DEP.coding_state": "Stored column Coding (BSU decision 38): Needs coding / Part coded / Coded, kept by the business rule on x_ar_gl_tag",
   "DEP.uncoded_amount": "Stored column Uncoded (BSU decision 38): amount − confirmed, fully coded GL tags and remainder",
   "DEP.gl_tag_count": "Calculated column GL tags (BSU decision 38): number of the line's GL tags that are not Removed",

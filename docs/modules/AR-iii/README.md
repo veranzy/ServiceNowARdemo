@@ -69,6 +69,11 @@ The three are **one form** (D30, client request): the requester chooses AR-iii, 
 fields (active master data, cost centres of the Requesting Department; optional for now). AR4 rows already have them. A bank line matched to the case is
 GL-tagged from these (BSU decision 38).
 
+**Collection items (decision 27, D39):** each row of the form's multi-row sets (AR3, AR4, AR5) is saved as a **collection item** (`x_ar_collection_item`,
+extends Task, prefix CLI): a case of its own with state, assigned to and activity, under the Collections case. Bank lines are allocated to items (BSU decision
+39); each item has an **Amount due**. The case shows the tab **Collection items**; the workspace list *Open collection items* sits under AR requests. AR-v Cash
+Bail has no items yet (owner to define its table); it is matched at case level meanwhile.
+
 ## ServiceNow mapping
 
 | Item | Build |

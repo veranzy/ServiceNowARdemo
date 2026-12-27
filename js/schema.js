@@ -358,12 +358,38 @@ export const TABLES = {
     note: "Applies part or all of a BSU deposit to an invoice, or to an open Collections case (AR-iii, AR-iv, AR-v; D29). Saving it creates the bank line's GL tags (BSU decision 38). One table with two references (BSU decision 37): exactly one of invoice or request is set (business rule or data policy). Remove sets the state to Removed; the record is never deleted. A business rule recalculates the stored totals of the deposit, invoice and Collections case from Applied allocations. Always created manually by the AR team (no auto-matching, D5).",
     fields: [
       { key: "depositId", name: "deposit", label: "BSU deposit", type: "Reference", ref: "deposits", mandatory: true, qual: "BSU deposits with an unmatched amount" },
-      { key: "invoiceId", name: "invoice", label: "Invoice", type: "Reference", ref: "invoices", qual: "issued invoices with amount due > 0" },
+      { key: "invoiceId", name: "invoice", label: "Invoice", type: "Reference", ref: "invoices", qual: "issued invoices with amount due > 0", help: "BSU decision 39: picks the invoice whose line is filled; set from the invoice line on save (invoice_line.invoice)" },
+      { key: "invLineId", name: "invoice_line", label: "Invoice line", type: "Reference", ref: "invLines", qual: "lines of the chosen issued invoice with an amount due", dependsOn: "invoiceId", help: "BSU decision 39: the vase this allocation fills. The allocation value can't be more than the line's amount due or the bank line's unmatched amount" },
       { key: "requestId", name: "request", label: "Collection case", type: "Reference", ref: "requests", qual: "open Collections cases (ar_form = COL) with an amount still to match", help: "Set instead of Invoice when the deposit is matched to a Collections case (reference qualifier: ar_form = COL, the Collections form for AR-iii, AR-iv, AR-v; D29, D30)" },
+      { key: "colItemId", name: "collection_item", label: "Collection item", type: "Reference", ref: "colItems", qual: "items of the chosen Collections case with an amount due", dependsOn: "requestId", help: "BSU decision 39: the vase this allocation fills (AR-iii decision 27). Empty only for AR-v Cash Bail, which is still matched at case level until its table is defined" },
       { key: "amount", name: "amount", label: "Allocation value", type: "Currency", how: "BSU decision 22: the part of the deposit that goes to this invoice or Collections case; unique to the allocation (the deposit and invoice / case amounts never change). Defaults on insert to the smaller of the deposit's unmatched amount and the target's amount due (BSU decision 21)" },
       { key: "status", name: "state", label: "State", type: "Choice", choices: [["accepted", "Applied"], ["removed", "Removed"]] },
       { key: "exception", name: "exception", label: "Exception", type: "Choice", choices: [["none", "Exact"], ["multi_invoice", "Multi-invoice"], ["short_pay", "Short pay"], ["over_pay", "Overpayment"], ["partial", "Partial"], ["discount", "Discount taken"]] },
       { key: "reason", name: "reason", label: "Reason", type: "String (1000)" }
+    ]
+  },
+  // AR-iii decision 27 (owner, 2026-12-27): one table of collection items for AR-iii, AR-iv and AR-v; each item is a case of its own.
+  colItems: {
+    table: `${SCOPE}_collection_item`, label: "Collection item", plural: "Collection items", extends: "task", display: "number", prefix: "CLI",
+    note: "Collection items (AR-iii decision 27): one record per row of the Collections form's multi-row variable set (AR3 Total number of collections for the day, AR4 Amount for Each Account Code, AR5 Case lines), created by the record producer script; parent = the Collections case (task.parent can hold the same reference). Extends Task: number, state, assigned to, activity. Bank lines are allocated to items (BSU decision 39), like invoice lines. AR-v Cash Bail has no items yet (owner to define its table).",
+    fields: [
+      { key: "number", name: "number", label: "Number", type: "String", readonly: true, auto: "CLI0001000" },
+      { key: "requestId", name: "ar_request", label: "Collections case", type: "Reference", ref: "requests", readonly: true },
+      { key: "itemType", name: "item_type", label: "Item type", type: "Choice", choices: [["ar3", "AR-iii collection"], ["ar4", "AR-iv account code allocation"], ["ar5", "AR-v case line"]], readonly: true },
+      { key: "seq", name: "row_number", label: "Row", type: "Integer", readonly: true },
+      { key: "collectionType", name: "collection_type", label: "Collection Type", type: "Choice", choices: AR3_TYPES, readonly: true, showIf: { key: "itemType", eq: "ar3" } },
+      { key: "desc", name: "description", label: "Description", type: "String", readonly: true, showIf: { key: "itemType", eq: "ar4" } },
+      { key: "caseNumber", name: "case_number", label: "Case Number", type: "String", readonly: true, showIf: { key: "itemType", eq: "ar5" } },
+      { key: "caseStatus", name: "case_status", label: "Case Status", type: "Choice", choices: AR5_STATUS.map(c => [c[0], c[1]]).filter((c, i, a) => a.findIndex(x => x[0] === c[0]) === i), showIf: { key: "itemType", eq: "ar5" } },
+      { key: "amount", name: "amount", label: "Amount", type: "Currency", readonly: true },
+      { key: "accountCode", name: "account_code", label: "Account Code", type: "Reference", ref: "accountCodes" },
+      { key: "accountCodeOther", name: "account_code_other", label: "Other account code", type: "String", showIf: { key: "itemType", eq: "ar4" } },
+      { key: "costCentre", name: "cost_centre", label: "Cost Centre", type: "Reference", ref: "costCentres" },
+      { key: "state", name: "state", label: "State", type: "Choice", choices: REFUND_TASK_STATES, help: "Set by AR on the item. Starts Open. Matching never changes it" },
+      { key: "assignedTo", name: "assigned_to", label: "Assigned to", type: "Reference", ref: "users", refFilter: "ar" }
+    ],
+    calculated: [
+      { name: "amount_due", label: "Amount due", type: "Currency", how: "Stored field (BSU decision 39): amount − Applied allocations to this item; the case's amount still to match is the sum of its items' amount due" }
     ]
   },
   // CCI decision 26 (owner, 2026-12-20): every invoice has its own lines, each with account code and cost centre, and its GST with its own coding.
@@ -383,6 +409,9 @@ export const TABLES = {
       { key: "gstCostCentre", name: "gst_cost_centre", label: "GST cost centre", type: "Reference", ref: "costCentres", help: "Used when GST coding = Separate GST tag. Default: the line's cost centre" },
       { key: "total", name: "total_amount", label: "Total amount", type: "Currency", readonly: true },
       { key: "lineId", name: "billing_line", label: "Billing line", type: "Reference", ref: "lines", readonly: true }
+    ],
+    calculated: [
+      { name: "amount_due", label: "Amount due", type: "Currency", how: "Stored field (BSU decision 39): total_amount − Applied allocations to this line; set by the business rule on x_ar_allocation. The invoice's amount_due is the sum of its lines' amount_due; payment_status follows from it" }
     ]
   },
   // BSU decision 38 (owner, 2026-12-20): all GL tagging is done at bank line level, when AR saves a match.
@@ -394,9 +423,7 @@ export const TABLES = {
       { key: "allocId", name: "allocation", label: "Allocation", type: "Reference", ref: "allocations", readonly: true, help: "Empty for a tag AR added by hand" },
       { key: "sourceType", name: "source_type", label: "Source", type: "Choice", choices: [["invoice_line", "Invoice line"], ["gst", "GST of an invoice line"], ["ar3", "AR3 row"], ["ar4", "AR4 row"], ["ar5", "AR5 case line"], ["cash_bail", "Cash Bail case"], ["none", "No coding on the source"], ["manual", "Added by AR"]], readonly: true },
       { key: "invLineId", name: "invoice_line", label: "Invoice line", type: "Reference", ref: "invLines", readonly: true },
-      { key: "colTxId", name: "ar3_row", label: "AR3 row", type: "Reference", ref: "colTx", readonly: true },
-      { key: "colAllocId", name: "ar4_row", label: "AR4 row", type: "Reference", ref: "colAlloc", readonly: true },
-      { key: "ar5LineId", name: "ar5_line", label: "AR5 case line", type: "Reference", ref: "ar5Lines", readonly: true },
+      { key: "colItemId", name: "collection_item", label: "Collection item", type: "Reference", ref: "colItems", readonly: true, help: "AR-iii decision 27: replaces the AR3 row, AR4 row and AR5 case line references" },
       { key: "accountCode", name: "account_code", label: "Account code", type: "Reference", ref: "accountCodes" },
       { key: "costCentre", name: "cost_centre", label: "Cost centre", type: "Reference", ref: "costCentres" },
       { key: "amount", name: "amount", label: "Amount", type: "Currency" },
@@ -456,7 +483,7 @@ export const TABLES = {
   },
   colTx: {
     table: `${SCOPE}_collection_tx`, label: "Collection", plural: "Total number of collections for the day", display: "seq",
-    note: "AR3 rows of a Collections case (#9 §7): multi-row variable set on the Collections form, copied to this table by the producer script. 1 to 99 rows; duplicate collection types allowed (owner). The Transaction Amount total is the case's Total Amount (amount), used for BSU matching (AR-iii decision 19).",
+    note: "Portal multi-row variable set definition only since AR-iii decision 27 (2026-12-27): each row is stored as an x_ar_collection_item (item type AR3), not in this table. AR3 rows of a Collections case (#9 §7): multi-row variable set on the Collections form, copied to this table by the producer script. 1 to 99 rows; duplicate collection types allowed (owner). The Transaction Amount total is the case's Total Amount (amount), used for BSU matching (AR-iii decision 19).",
     fields: [
       { key: "requestId", name: "ar_request", label: "AR request", type: "Reference", ref: "requests", readonly: true },
       { key: "seq", name: "row_number", label: "Row", type: "Integer", readonly: true },
@@ -518,7 +545,7 @@ export const TABLES = {
   },
   ar5Lines: {
     table: `${SCOPE}_collection_case_line`, label: "Case line", plural: "Case lines", display: "caseNumber",
-    note: "AR5 Seized Monies and Restitution lines of a Collections case (AR-iii decision 19): multi-row variable set, copied to this table by the producer script. 0 to 99 rows (no AR5 field mandatory yet, decision 14). The Amount total is the case's Total Amount (amount). Checkboxes Forfeit / Court order and Refund required? sit on the case, after the lines.",
+    note: "Portal multi-row variable set definition only since AR-iii decision 27 (2026-12-27): each row is stored as an x_ar_collection_item (item type AR5), not in this table. AR5 Seized Monies and Restitution lines of a Collections case (AR-iii decision 19): multi-row variable set, copied to this table by the producer script. 0 to 99 rows (no AR5 field mandatory yet, decision 14). The Amount total is the case's Total Amount (amount). Checkboxes Forfeit / Court order and Refund required? sit on the case, after the lines.",
     fields: [
       { key: "requestId", name: "ar_request", label: "AR request", type: "Reference", ref: "requests", readonly: true },
       { key: "seq", name: "row_number", label: "Row", type: "Integer", readonly: true },
@@ -531,7 +558,7 @@ export const TABLES = {
   },
   colAlloc: {
     table: `${SCOPE}_collection_allocation`, label: "Allocation", plural: "Amount for Each Account Code", display: "seq",
-    note: "AR4 rows of a Collections case (#9 §8): 1 to 10 rows; the allocation total becomes the case's Total Amount (amount). Stores the cost centre and account code records (sys_id), not only their labels.",
+    note: "Portal multi-row variable set definition only since AR-iii decision 27 (2026-12-27): each row is stored as an x_ar_collection_item (item type AR4), not in this table. AR4 rows of a Collections case (#9 §8): 1 to 10 rows; the allocation total becomes the case's Total Amount (amount). Stores the cost centre and account code records (sys_id), not only their labels.",
     fields: [
       { key: "requestId", name: "ar_request", label: "AR request", type: "Reference", ref: "requests", readonly: true },
       { key: "seq", name: "row_number", label: "Row", type: "Integer", readonly: true },
@@ -739,7 +766,7 @@ export const RECORD_PRODUCER_COL = {
   variables: [...GENERAL_INFO, "colType", "colDate", "colRef", "colCategory", "ar5Date", "ar5Receipt", "bailAmount", "bailorName", "ibCase",
     "caseStatus", "ar5RefundTo", "accusedName", "ar5RefundS", "ar5Forfeit", "ar5CourtOrder", "ar5Invest", "ar5Refund", "colRemarks"],
   rowSets: ["colTx", "colAlloc", "ar5Lines"],
-  script: "current.opened_by = gs.getUserID(); current.ar_form = 'COL'; current.collection_type = producer.collection_type; current.short_description = 'Collections – ' + collection_type; current.submission_origin = 'manual'; copies the multi-row sets to x_ar_collection_tx (AR3) / x_ar_collection_allocation (AR4); amount = AR4 allocation total or the AR5 amount (AR3: open question); current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>. Catalogue: three items (AR-iii, AR-iv, AR-v) open this producer with collection_type preset (URL parameter / default value)."
+  script: "current.opened_by = gs.getUserID(); current.ar_form = 'COL'; current.collection_type = producer.collection_type; current.short_description = 'Collections – ' + collection_type; current.submission_origin = 'manual'; copies each row of the multi-row sets (AR3, AR4, AR5) to an x_ar_collection_item (AR-iii decision 27); amount = AR4 allocation total or the AR5 amount (AR3: open question); current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>. Catalogue: three items (AR-iii, AR-iv, AR-v) open this producer with collection_type preset (URL parameter / default value)."
 };
 /** AR-ii Refund request (AR-ii module, #13, #15): General information, the refund reason rows, the urgent explanation, supporting documents with the Excel. */
 export const RECORD_PRODUCER_AR2 = {

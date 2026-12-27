@@ -49,10 +49,12 @@ const caseOf = id => S.requests.find(r => r.id === id && COLLECTION_FORMS.includ
 export function planTags(a) {
   const amount = a.amount || 0, out = [];
   const add = (sourceType, amt, o = {}) => { if (amt > 0) out.push({ sourceType, amount: amt, accountCode: o.accountCode || null, costCentre: o.costCentre || null,
-    invLineId: o.invLineId || null, colTxId: o.colTxId || null, colAllocId: o.colAllocId || null, ar5LineId: o.ar5LineId || null, label: o.label || "" }); };
+    invLineId: o.invLineId || null, colItemId: o.colItemId || null, label: o.label || "" }); };
   if (a.invoiceId) {
     const inv = S.invoices.find(i => i.id === a.invoiceId); if (!inv) return out;
-    const ls = invLinesOf(inv).length ? invLinesOf(inv) : makeInvoiceLines(inv);
+    const all = invLinesOf(inv).length ? invLinesOf(inv) : makeInvoiceLines(inv);
+    // BSU decision 39: an allocation fills one invoice line, so its tags come from that line only (no spread over the other lines)
+    const ls = a.invLineId ? all.filter(l => l.id === a.invLineId) : all;
     splitPro(amount, ls.map(l => l.total)).forEach((share, i) => { const l = ls[i], lab = `${inv.number} line ${l.seq}`;
       if (l.gstCoding === "inline" || !l.gst) return add("invoice_line", share, { accountCode: l.accountCode, costCentre: l.costCentre, invLineId: l.id, label: lab + (l.gst ? " (incl. GST)" : "") });
       const g = gstPart(share, l);
@@ -61,14 +63,12 @@ export function planTags(a) {
     return out;
   }
   const r = caseOf(a.requestId); if (!r) return out;
-  const rows = (key, type, ref) => { const rs = S[key].filter(x => x.requestId === r.id).sort((p, q) => p.seq - q.seq);
-    if (!rs.length) return add("none", amount, { label: `${r.number} (no coding on the case)` });
-    splitPro(amount, rs.map(x => x.amount)).forEach((share, i) => add(type, share, { accountCode: rs[i].accountCode === "other" ? null : rs[i].accountCode, costCentre: rs[i].costCentre, [ref]: rs[i].id,
-      label: `${r.number} row ${rs[i].seq}${rs[i].accountCode === "other" ? ` (Others: ${rs[i].accountCodeOther || "—"})` : ""}` })); };
-  if (r.colType === "AR-iii") rows("colTx", "ar3", "colTxId");
-  else if (r.colType === "AR-iv") rows("colAlloc", "ar4", "colAllocId");
-  else if (r.colCategory === "cash_bail") add("cash_bail", amount, { accountCode: r.bailAccountCode, costCentre: r.bailCostCentre, label: `${r.number} Cash Bail` });
-  else rows("ar5Lines", "ar5", "ar5LineId");
+  // AR-iii decision 27 / BSU decision 39: the allocation fills one collection item; its tag takes that item's codes
+  const its = S.colItems.filter(x => x.requestId === r.id && (!a.colItemId || x.id === a.colItemId)).sort((p, q) => p.seq - q.seq);
+  if (r.colCategory === "cash_bail") add("cash_bail", amount, { accountCode: r.bailAccountCode, costCentre: r.bailCostCentre, label: `${r.number} Cash Bail` });
+  else if (!its.length) add("none", amount, { label: `${r.number} (no coding on the case)` });
+  else splitPro(amount, its.map(x => x.amount)).forEach((share, i) => add(its[i].itemType, share, { accountCode: its[i].accountCode === "other" ? null : its[i].accountCode, costCentre: its[i].costCentre, colItemId: its[i].id,
+    label: `${its[i].number} (${r.number} row ${its[i].seq})${its[i].accountCode === "other" ? ` (Others: ${its[i].accountCodeOther || "—"})` : ""}` }));
   return out;
 }
 /** Business rule on x_ar_allocation (after insert, state Applied): make the allocation's GL tags, state Proposed. */
@@ -139,6 +139,13 @@ export function initCoding() {
   for (const inv of S.invoices) makeInvoiceLines(inv, inv.requestId ? {} : { gstInclusive: true, accountCode: svc, costCentre: ccOf(inv) });
   for (const [pid, m] of Object.entries(S.matches)) {
     if (!m || m.status !== "accepted") continue;
+    // BSU decision 39: demo matches made before invoice lines existed pour into the invoice's lines in order
+    m.allocations = m.allocations.flatMap(a => { if (!a.invoiceId || a.invLineId) return [a];
+      let amt = a.amount; const out = [];
+      for (const l of invLinesOf(S.invoices.find(i => i.id === a.invoiceId))) { if (amt <= 0) break; const used = Object.values(S.matches).flatMap(x => x?.allocations || []).filter(y => y.invLineId === l.id).reduce((t, y) => t + y.amount, 0) + out.filter(y => y.invLineId === l.id).reduce((t, y) => t + y.amount, 0);
+        const x = Math.min(amt, l.total - used); if (x > 0) { out.push({ invoiceId: a.invoiceId, invLineId: l.id, amount: x }); amt -= x; } }
+      if (amt > 0) out.push({ ...a, amount: amt });
+      return out; });
     for (const a of m.allocations) tagAllocation(pid, a);
     // Demo: older settled lines (INV-099xx) were coded and confirmed already; recent work is still Proposed
     if (m.allocations.every(a => /^INV-099/.test(S.invoices.find(i => i.id === a.invoiceId)?.number || ""))) confirmCoding(pid);

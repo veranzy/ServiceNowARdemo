@@ -1,5 +1,5 @@
 // Shared view helpers: state chips, form fields from the schema, related lists, icons, build-note attributes.
-import { ctrById, custById, invoiceUse } from "../ledger.js";
+import { ctrById, custById, invoiceUse, lineUse, vaseDue } from "../ledger.js";
 import { caseRecurring, isARi, REQ_OPEN, REQ_STATE, displayOf, recById, userById } from "../records.js";
 import { CODE, noteText } from "../notes.js";
 import { BANKS, COLLECTION_FORMS, TABLES } from "../schema.js";
@@ -65,6 +65,11 @@ function refOptionsAll(f, rec, formVals) {
   if (f.qual && f.ref === "invoices") return S.invoices.filter(i => i.state === "issued" && invMoney(i).open > 0).map(i => [i.id, `${i.number} · ${i.customer} · ${fmt(invMoney(i).open)} due`]);
   if (f.qual && f.ref === "requests") { const { applied } = invoiceUse();
     return S.requests.filter(r => COLLECTION_FORMS.includes(r.form) && REQ_OPEN.includes(r.state) && (r.amount || 0) - (applied[r.id] || 0) > 0).map(r => [r.id, `${r.number} · ${r.colType || r.form} · ${fmt(r.amount - (applied[r.id] || 0))} to match`]); }
+  // BSU decision 39: the vases of the chosen invoice / Collections case that still have room
+  if (f.qual && f.ref === "invLines") { const inv = formVals?.invoiceId ?? rec?.invoiceId, use = lineUse();
+    return S.invLines.filter(l => l.invoiceId === inv && vaseDue(l, use) > 0).sort((a, b) => a.seq - b.seq).map(l => [l.id, `Line ${l.seq} · ${l.desc || ""} · ${fmt(vaseDue(l, use))} due`]); }
+  if (f.qual && f.ref === "colItems") { const r = formVals?.requestId ?? rec?.requestId, use = lineUse();
+    return S.colItems.filter(c => c.requestId === r && vaseDue(c, use) > 0).sort((a, b) => a.seq - b.seq).map(c => [c.id, `${c.number} · row ${c.seq} · ${fmt(vaseDue(c, use))} due`]); }
   if (f.ref === "bankAccounts") return S.bankAccounts.map(a => [a.id, `${BANKS[a.bank].name} · ${a.number} · ${a.name}`]);
   if (f.ref === "groups") return S.groups.map(g => [g.id, g.name]);
   if (f.ref === "reconAccounts") { const v = { ...rec, ...(formVals || {}) };   // D37 reference qualifier: accounts tagged to the form (AR-xi: of the chosen account type)

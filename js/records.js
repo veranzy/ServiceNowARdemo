@@ -239,10 +239,11 @@ export function validateCOL(d) {
 /** Collections: the Total Amount (amount; D29 matching). AR-iii: Transaction Amount total; AR-iv: allocation total;
  *  AR-v: Cash Bail the bail amount, Seized Monies / Restitution the case lines' total (AR-iii decision 19). */
 export function colValue(r, rows) {
-  const sum = (k, rs = rows || S[k].filter(x => x.requestId === r.id)) => rs.reduce((s, x) => s + (x.amount || 0), 0);
-  if (r.colType === "AR-iii") return sum("colTx");
-  if (r.colType === "AR-iv") return sum("colAlloc");
-  if (r.colType === "AR-v") return r.colCategory === "cash_bail" ? r.bailAmount || 0 : sum("ar5Lines");
+  // AR-iii decision 27: the rows are collection items (S.colItems); `rows` = the form's draft rows before submit
+  const sum = k => (rows || S.colItems.filter(x => x.requestId === r.id)).reduce((s, x) => s + (x.amount || 0), 0);
+  if (r.colType === "AR-iii") return sum("ar3");
+  if (r.colType === "AR-iv") return sum("ar4");
+  if (r.colType === "AR-v") return r.colCategory === "cash_bail" ? r.bailAmount || 0 : sum("ar5");
   return 0;
 }
 /** AR-ix decision 22 (E8.5): the existing contracts a requester may pick. The customer's contracts (not No contract) whose
@@ -588,10 +589,11 @@ export function createRequest(vals, o = {}) {
   }
   if (req.form === "COL") {                           // Collections (D30): no billing lines; rows copied to their tables (#9)
     req.colOrigin = "manual";
-    const put = (k, rs) => rs.forEach((x, i) => S[k].push({ id: uid("cr"), requestId: req.id, seq: i + 1, ...x }));
-    if (req.colType === "AR-iii") put("colTx", colTx);
-    if (req.colType === "AR-iv") put("colAlloc", colAlloc);
-    if (req.colType === "AR-v" && ["seized", "restitution"].includes(req.colCategory)) put("ar5Lines", ar5Lines);
+    // AR-iii decision 27: every row becomes a collection item (a case of its own, parent = this case)
+    const put = (type, rs) => rs.forEach((x, i) => S.colItems.push({ id: uid("ci"), number: nextNumber("colItems"), requestId: req.id, itemType: type, seq: i + 1, state: "open", assignedTo: null, ...x }));
+    if (req.colType === "AR-iii") put("ar3", colTx);
+    if (req.colType === "AR-iv") put("ar4", colAlloc);
+    if (req.colType === "AR-v" && ["seized", "restitution"].includes(req.colCategory)) put("ar5", ar5Lines);
     req.amount = colValue(req);
     req.title = `Collections – ${req.colType || ""}`;
     S.requests.push(req);
@@ -677,9 +679,13 @@ export function cancelInvoice(id) {
 export function saveRecord(table, id, raw) {
   // BSU decision 21: New allocation (from a deposit, invoice or Collections case). Manual only (D5); stored on the deposit's match.
   if (table === "allocations") {
-    const errors = {}, tid = raw.invoiceId || raw.requestId || null;
+    // BSU decision 39: the allocation fills one invoice line or one collection item (AR-v Cash Bail: the case, until its table is defined)
+    const errors = {}, cb = raw.requestId && S.requests.find(x => x.id === raw.requestId)?.colCategory === "cash_bail";
+    const tid = raw.invLineId || raw.colItemId || (cb ? raw.requestId : null);
     if (!raw.depositId) errors.depositId = "Choose a BSU deposit.";
     if (!raw.invoiceId === !raw.requestId) errors.invoiceId = "Choose either an invoice or a Collection case.";
+    else if (raw.invoiceId && !raw.invLineId) errors.invLineId = "Choose the invoice line.";
+    else if (raw.requestId && !cb && !raw.colItemId) errors.colItemId = "Choose the collection item.";
     const amt = raw.amount === undefined || raw.amount === "" ? null : typeof raw.amount === "number" ? raw.amount : cents(raw.amount);
     if (!Object.keys(errors).length) { const e = allocate(raw.depositId, tid, amt, raw.reason); if (e) errors.amount = e; }
     return Object.keys(errors).length ? { errors } : { rec: { id: raw.depositId }, alloc: true };

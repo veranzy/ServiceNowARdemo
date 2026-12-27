@@ -142,7 +142,7 @@ function collectionCases() {
   for (const r of S.requests.filter(x => x.form === "COL")) {
     const c = cc(r.department), code = { "AR-iii": "4100", seized: "2600", restitution: "2600", cash_bail: "2500" }[r.colType === "AR-iii" ? "AR-iii" : r.colCategory];
     if (!code) continue;
-    for (const x of [...S.colTx, ...S.ar5Lines].filter(x => x.requestId === r.id)) Object.assign(x, { accountCode: x.accountCode || ac(code), costCentre: x.costCentre || c });
+    for (const x of S.colItems.filter(x => x.requestId === r.id && x.itemType !== "ar4")) Object.assign(x, { accountCode: x.accountCode || ac(code), costCentre: x.costCentre || c });
     if (r.colCategory === "cash_bail") Object.assign(r, { bailAccountCode: r.bailAccountCode || ac(code), bailCostCentre: r.bailCostCentre || c });
   }
 }

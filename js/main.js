@@ -2,7 +2,7 @@
 import { TEMPLATES, downloadTemplate, readTemplate, sampleRows } from "./excel.js";
 import { startRouter } from "./router.js";
 import { acctById, fileHash, parseStatement, sameFile, sampleCSV, saveUpload } from "./bsu.js";
-import { act, allocate, removeAllocation, targetById } from "./matching.js";
+import { act, allocate, removeAllocation, targetById, vasesOf } from "./matching.js";
 import { addManualTag, confirmCoding, editRemainder, editTag, rebuildTags, removeManualTag, setCoding } from "./gltags.js";
 import { invoiceState } from "./ledger.js";
 import { depositMoney } from "./views/common.js";
@@ -290,11 +290,15 @@ document.addEventListener("click", e => {
   if (d.tab) { W().active = d.tab; render(); return window.scrollTo(0, 0); }
   if (d.closetab) return closeTab(d.closetab);
   // BSU decision 21: New allocation from a deposit, invoice or Collections case; Match on a suggested row
-  if (d.new === "allocations") { const [tb, id] = (d.allocFrom || "").split(":");
-    return newTab("allocations", tb === "deposits" ? { depositId: id } : tb === "invoices" ? { invoiceId: id } : tb === "requests" ? { requestId: id } : null, d.allocFrom); }
+  // BSU decision 39: the allocation fills one invoice line or collection item; prefilled when the invoice / case has only one with room
+  const oneVase = (k, id) => { const vs = vasesOf(id).filter(v => v.ok && v.open > 0); return vs.length === 1 ? { [k]: vs[0].a[k] } : {}; };
+  if (d.new === "allocations") { const [tb, id] = (d.allocFrom || "").split(":"), l = tb === "invLines" && S.invLines.find(x => x.id === id), c = tb === "colItems" && S.colItems.find(x => x.id === id);
+    return newTab("allocations", tb === "deposits" ? { depositId: id } : tb === "invoices" ? { invoiceId: id, ...oneVase("invLineId", id) } : tb === "requests" ? { requestId: id, ...oneVase("colItemId", id) }
+      : l ? { invoiceId: l.invoiceId, invLineId: l.id } : c ? { requestId: c.requestId, colItemId: c.id } : null, d.allocFrom); }
   if (d.sugmatch) { const [pid, tid] = d.sugmatch.split(":"), t = targetById(tid);   // BSU decision 22: AR confirms the Allocation value
-    const amt = Math.min(depositMoney(recById("deposits", pid)).unapplied, invoiceState(t).open);
-    return newTab("allocations", { depositId: pid, [t.kind === "case" ? "requestId" : "invoiceId"]: tid, amount: amt }, d.allocFrom); }
+    const k = t.kind === "case" ? "colItemId" : "invLineId", one = oneVase(k, tid), v = one[k] && vasesOf(one[k])[0];
+    const amt = Math.min(depositMoney(recById("deposits", pid)).unapplied, v ? v.open : invoiceState(t).open);
+    return newTab("allocations", { depositId: pid, [t.kind === "case" ? "requestId" : "invoiceId"]: tid, ...one, amount: amt }, d.allocFrom); }
   // CCI decision 24: Add in the AR-i case's Billing lines / Billing schedule tabs; the new record gets the case and its contract
   if (d.new && d.prefillRequest) {
     const r = S.requests.find(x => x.id === d.prefillRequest), k = r?.contractId ? S.contracts.find(x => x.id === r.contractId) : null;
@@ -396,7 +400,8 @@ document.addEventListener("change", e => {
     if (el.type === "file") render();   // D35: show the attached file name
     if (el.name === "reconAcctType") { tab.vals.reconAccount = ""; render(); }   // D37: the account follows the account type
     if (el.name === "requestedFor") { const u = S.users.find(x => x.id === tab.vals.requestedFor); if (u?.department) Object.assign(tab.vals, { department: u.department, deptSubBu: "" }); render(); }   // D35: department defaults from the requester
-    if (tab.table === "allocations") render();   // BSU decision 38: refresh the GL tag preview
+    if (tab.table === "allocations") {   // BSU decision 38: refresh the GL tag preview; decision 39: a new invoice / case clears its line / item
+      if (el.name === "invoiceId") tab.vals.invLineId = null; if (el.name === "requestId") tab.vals.colItemId = null; render(); }
     if (el.name === "linkCustomer") { const cur = tab.vals.linkContract ?? recById(tab.table, tab.id)?.linkContract; if (cur && S.contracts.find(k => k.id === cur)?.customerId !== tab.vals.linkCustomer) tab.vals.linkContract = null; render(); }
     // CCI decision 23: billing schedule "From AR request" fills the empty schedule fields from the case; AR can change them
     if (tab.table === "schedules" && el.name === "requestId" && tab.vals.requestId) {

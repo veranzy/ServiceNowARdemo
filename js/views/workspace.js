@@ -1,6 +1,6 @@
 // AR team experience: a ServiceNow configurable workspace (UI Builder) — unified header, left rail,
 // list menu, tabbed records, landing page, list pages and record pages with UI actions and activity stream.
-import { ctrById, ctrStatus, custById, invoiceState, rollup } from "../ledger.js";
+import { ctrById, ctrStatus, custById, invoiceState, lineUse, rollup, vaseDue } from "../ledger.js";
 import { onForm, inExcel, caseRecurring, linesTotal, draftDate, isARi, DOC_LABEL, periodAmounts, GIRO_PURPOSE, LINE_TYPE, REQ_OPEN, ccEmails, contactFor, activeGiroCase, giroCases, giroLabel, ctrLabel, displayOf, historyOf, isShell, freqLabel, linesLabel, me, nextBilling, periodDates, periodsDue, recById, reqLines, schedulePeriods, setupStatus, userById, freeCompanies, wsMandatory } from "../records.js";
 import { CODE } from "../notes.js";
 import { COLLECTION_FORMS, ROLES, TABLES, WS_FORMS, WS_ONLY_STATES, RECON_REMINDER_DAYS, fieldVisible } from "../schema.js";
@@ -34,6 +34,12 @@ export function depositGroups() {
 export const codingChip = p => { const s = codingOf(p).state; return `<span class="chip ${s === "Coded" ? "c-ok" : s === "Part coded" ? "c-accent" : "c-warn"}">${s}</span>`; };
 const acCode = id => S.accountCodes.find(a => a.id === id)?.code || "", ccCode = id => S.costCentres.find(c => c.id === id)?.code || "";
 const CODING_FILTERS = ["coding", "needs_coding", "part_coded", "coded"];
+/** BSU decision 39: the vase an allocation fills (invoice line or collection item; Cash Bail: the case). */
+const vaseLink = a => { if (a.invLineId) { const l = S.invLines.find(x => x.id === a.invLineId), i = S.invoices.find(x => x.id === a.invoiceId); return `${refLink("invoices", a.invoiceId, i?.number)} · ${refLink("invLines", a.invLineId, `line ${l?.seq ?? "?"}`)}`; }
+  if (a.colItemId) { const c = S.colItems.find(x => x.id === a.colItemId); return `${refLink("colItems", a.colItemId, c?.number)} <span class="chip c-neutral">${esc(recById("requests", a.requestId)?.number || "")}</span>`; }
+  return a.requestId ? `${refLink("requests", a.requestId, recById("requests", a.requestId)?.number)} <span class="chip c-neutral">Cash Bail</span>` : refLink("invoices", a.invoiceId); };
+const allocRows = test => { const out = []; for (const [pid, m] of Object.entries(S.matches)) { if (!m || m.status !== "accepted") continue; for (const a of m.allocations) if (test(a, pid)) out.push({ pid, a, m }); } return out; };
+const itemChip = x => `<span class="chip ${x.state === "closed_complete" ? "c-ok" : x.state === "closed_incomplete" ? "c-bad" : x.state === "work_in_progress" ? "c-accent" : "c-neutral"}">${esc(TABLES.colItems.fields.find(f => f.key === "state").choices.find(c => c[0] === x.state)?.[1] || x.state || "—")}</span>`;
 const LISTS = {
   requests: {
     filters: {
@@ -171,6 +177,15 @@ const LISTS = {
       ["Processing officer", a => a.officer ? esc(userById(a.officer)?.name || "—") : `<span class="muted">AWA routing</span>`, "", "officer"], ["Active", a => a.active !== false ? "Yes" : "No", "", "active"]],
     sort: (a, b) => a.name.localeCompare(b.name), text: a => [a.name, a.number, a.department].join(" "), newable: true
   },
+  // AR-iii decision 27: collection items (one per row of the Collections form), cases of their own
+  colItems: {
+    filters: { open: ["Open collection items", x => ["open", "work_in_progress"].includes(x.state)], all: ["All collection items", () => true] },
+    cols: [["Number", x => refLink("colItems", x.id, x.number), "", "number"], ["Collections case", x => refLink("requests", x.requestId, recById("requests", x.requestId)?.number), "", "requestId"],
+      ["Item type", x => esc(TABLES.colItems.fields.find(f => f.key === "itemType").choices.find(c => c[0] === x.itemType)?.[1] || ""), "", "itemType"],
+      ["Item", x => esc(x.collectionType || x.desc || x.caseNumber || "—"), "wrap", "=CLI.item_label"], ["Amount", x => fmt(x.amount), "num", "amount"], ["Amount due", x => fmt(vaseDue(x)), "num", "=CLI.amount_due"],
+      ["State", x => itemChip(x), "", "state"], ["Assigned to", x => esc(userById(x.assignedTo)?.name || "—"), "", "assignedTo"]],
+    sort: (a, b) => String(b.number).localeCompare(String(a.number)), text: x => [x.number, recById("requests", x.requestId)?.number, x.collectionType, x.desc, x.caseNumber].join(" ")
+  },
   costCentres: {
     filters: { all: ["Cost centres", () => true], active: ["Active", x => x.active !== false], inactive: ["Inactive", x => x.active === false] },
     cols: [["Code", c => refLink("costCentres", c.id, c.code), "", "code"], ["Name", c => esc(c.name), "wrap", "name"], ["Department", c => esc(c.department), "", "department"], ["Active", c => c.active ? "Yes" : "No", "", "active"]],
@@ -241,7 +256,7 @@ export function filterOf(table, f) {
 }
 
 const MENU = [
-  ["AR requests", [...REQ_FORM_LISTS.map(l => ["requests", l.filter]), ["refundTasks", "open"], ["ar10Tasks", "open"]]],   // Open AR2 tasks (AR-ii), Open AR10 tasks (AR-x)   // UIX decision 15: one open list per AR form
+  ["AR requests", [...REQ_FORM_LISTS.map(l => ["requests", l.filter]), ["refundTasks", "open"], ["ar10Tasks", "open"], ["colItems", "open"]]],   // Open AR2 tasks (AR-ii), Open AR10 tasks (AR-x)   // UIX decision 15: one open list per AR form
   // UIX decision 17: no Recurring billing group; schedules are reached from the contract
   ["Invoices", [["invoices", "draft"], ["invoices", "open"], ["invoices", "overdue"], ["invoices", "all"]]],
   ["Bank statements", [["uploads", "all"], ["deposits", "all"], ["deposits", "coding"], ["bankAccounts", "all"], ["paymentModes", "all"]]],   // BSU decision 25: Statement uploads, Bank lines; decision 38: Coding review
@@ -518,7 +533,8 @@ const LAYOUT = {
   ar10Tasks: [["AR10 task", ["number", "requestId", "seq", "payee", "amount", "state", "assignedTo"]]],
   lines: [["Billing line", ["number", "requestId", "contractId", "seq", "amount", "gstApplicable", "gst", "total", "lpiRate", "accountCode", "costCenter"]]],   // CCI decision 23: PT-43 columns
   invoices: [["Invoice", ["customerId", "contractId", "desc", "amount", "date", "approvalDate", "due"]], ["Source", ["state", "requestId", "scheduleId", "periodDate"]]],
-  allocations: [["Allocation", ["depositId", "invoiceId", "requestId", "amount", "reason"]]],   // BSU decision 21: New allocation form
+  allocations: [["Allocation", ["depositId", "invoiceId", "invLineId", "requestId", "colItemId", "amount", "reason"]]],   // BSU decision 39: the vase (invoice line or collection item)
+  colItems: [["Collection item", ["number", "requestId", "itemType", "seq", "collectionType", "desc", "caseNumber", "caseStatus", "amount", "state", "assignedTo"]], ["Coding", ["accountCode", "accountCodeOther", "costCentre"]]],   // AR-iii decision 27   // BSU decision 21: New allocation form
   invLines: [["Invoice line", ["invoiceId", "seq", "desc", "amount", "accountCode", "costCentre"]], ["GST", ["gst", "gstCoding", "gstAccountCode", "gstCostCentre", "total"]], ["Source", ["lineId"]]],   // CCI decision 26
   deposits: [["Deposit", ["number", "bankAccountId", "uploadId", "date", "amount", "txnId", "paymentModeId", "bankRef", "payer", "reference"]]],
   paymentModes: [["Payment mode", ["bankAccountId", "name", "prefix", "suffix", "accountCode", "costCentre", "active"]]],
@@ -547,7 +563,8 @@ function editable(table, rec) {
   if (table === "invoices") return rec.state === "draft";
   if (table === "deposits" || table === "uploads" || table === "documents") return false;
   if (table === "lines") { const r = recById("requests", rec.requestId); return !r || REQ_OPEN.includes(r.state); }   // CCI decision 23: no line status
-  if (table === "invLines") return recById("invoices", rec.invoiceId)?.state !== "cancelled";   // CCI decision 26: codes and GST coding stay editable
+  if (table === "invLines") return recById("invoices", rec.invoiceId)?.state !== "cancelled";
+  if (table === "colItems") return true;   // AR-iii decision 27: state, assigned to and codes   // CCI decision 26: codes and GST coding stay editable
   return true;
 }
 
@@ -581,7 +598,8 @@ function headerFields(table, rec) {
   if (table === "schedules") return [hf("Customer", refLink("customers", rec.customerId)), hf("Contract", refLink("contracts", rec.contractId)), hf("Frequency", esc(freqLabel(rec.frequency))), hf("Department", esc(rec.department))];
   if (table === "refundTasks") return [hf("State", taskChip(table, rec)), hf("AR request", refLink("requests", rec.requestId)), hf("Name of Payee", esc(rec.payee || "—")), hf("Amount ($)", `<span class="mono">${fmt(rec.amount)}</span>`), hf("Assigned to", esc(userById(rec.assignedTo)?.name || "Unassigned"))];
   if (table === "ar10Tasks") return [hf("State", taskChip(table, rec)), hf("AR request", refLink("requests", rec.requestId)), hf("Name of Beneficiary /Vendor", esc(rec.payee || "—")), hf("Amount (SGD)", `<span class="mono">${fmt(rec.amount)}</span>`), hf("On the form", onFormChip(rec)), hf("Assigned to", esc(userById(rec.assignedTo)?.name || "Unassigned"))];
-  if (table === "invLines") return [hf("Invoice", refLink("invoices", rec.invoiceId)), hf("Item number", esc(rec.seq ?? "—")), hf("GST coding", esc(rec.gst ? (rec.gstCoding === "inline" ? "In the line's tag" : "Separate GST tag") : "No GST")), hf("Total amount", `<span class="mono">${fmt(rec.total || 0)}</span>`)];
+  if (table === "colItems") return [hf("State", itemChip(rec)), hf("Collections case", refLink("requests", rec.requestId)), hf("Amount", `<span class="mono">${fmt(rec.amount || 0)}</span>`), hf("Amount due", `<span class="mono">${fmt(vaseDue(rec))}</span>`), hf("Assigned to", esc(userById(rec.assignedTo)?.name || "Unassigned"))];
+  if (table === "invLines") return [hf("Amount due", `<span class="mono">${fmt(vaseDue(rec))}</span>`), hf("Invoice", refLink("invoices", rec.invoiceId)), hf("Item number", esc(rec.seq ?? "—")), hf("GST coding", esc(rec.gst ? (rec.gstCoding === "inline" ? "In the line's tag" : "Separate GST tag") : "No GST")), hf("Total amount", `<span class="mono">${fmt(rec.total || 0)}</span>`)];
   if (table === "lines") return [hf("Item number", esc(rec.seq ?? "—")), hf("AR request", rec.requestId ? refLink("requests", rec.requestId) : "—"), hf("Contract", rec.contractId ? refLink("contracts", rec.contractId) : "Set by Link Contract Reference"), hf("Total amount", `<span class="mono">${fmt(rec.total || 0)}</span>`)];
   if (table === "contacts") return [hf("Customer", refLink("customers", rec.customerId)), hf("Department", esc(rec.department)), hf("Email", esc(rec.email || "—"))];
   if (table === "documents") return [hf("Customer", refLink("customers", rec.customerId)), hf("Type", esc(DOC_LABEL[rec.docType])), hf("Received", esc(rec.received)), hf("From request", refLink("requests", rec.requestId))];
@@ -701,7 +719,8 @@ const LINE_COLS = [["Item number", l => refLink("lines", l.id, String(l.seq ?? l
 /** CCI decision 26: invoice line columns (the invoice's own lines and their coding). */
 const INV_LINE_COLS = [["Item number", l => refLink("invLines", l.id, String(l.seq))], ["Description", l => esc(l.desc || "—"), "wrap"], ["Amount (w/o GST)", l => fmt(l.amount), "num"],
   ["Account code", l => esc(acCode(l.accountCode) || "—")], ["Cost centre", l => esc(ccCode(l.costCentre) || "—")], ["GST amount", l => fmt(l.gst || 0), "num"],
-  ["GST coding", l => l.gst ? esc(l.gstCoding === "inline" ? "In the line's tag" : `Separate: ${acCode(l.gstAccountCode) || "—"} / ${ccCode(l.gstCostCentre) || "—"}`) : "—"], ["Total amount", l => fmt(l.total || 0), "num"]];
+  ["GST coding", l => l.gst ? esc(l.gstCoding === "inline" ? "In the line's tag" : `Separate: ${acCode(l.gstAccountCode) || "—"} / ${ccCode(l.gstCostCentre) || "—"}`) : "—"], ["Total amount", l => fmt(l.total || 0), "num"],
+  ["Amount due", l => fmt(vaseDue(l)), "num"]];   // BSU decision 39: each line is filled by its allocations
 const bySeq = (a, b) => (a.seq || 0) - (b.seq || 0);
 
 
@@ -810,12 +829,20 @@ function related(table, rec) {
   KEEP_COLS = table === "customers" || table === "contracts";
   // D29: a Collections case lists the BSU deposits matched to it; #9: its AR3 / AR4 rows
   if (table === "requests" && COLLECTION_FORMS.includes(rec.form)) {
-    const rowTab = (k, id) => { const t = TABLES[k], rs = S[k].filter(x => x.requestId === rec.id).sort((a, b) => a.seq - b.seq);
-      return rt(t.plural, k, rs, [["Row", x => String(x.seq), "num"], ...t.fields.filter(f => !["requestId", "seq"].includes(f.key)).map(f => [f.label, x => f.type === "Currency" ? fmt(x[f.key]) : f.ref ? (f.ref === "accountCodes" && x[f.key] === "other" ? "Others" : esc(displayOf(f.ref, recById(f.ref, x[f.key])) || "—")) : esc(String(x[f.key] ?? "")), f.type === "Currency" || f.type === "Integer" ? "num" : ""])], { id }); };
-    const extra = rec.colType === "AR-iii" ? [rowTab("colTx", "RL-REQ-CTX")] : rec.colType === "AR-iv" ? [rowTab("colAlloc", "RL-REQ-CAL")] : ["seized", "restitution"].includes(rec.colCategory) ? [rowTab("ar5Lines", "RL-REQ-C5L")] : [];
-    const rows = [];
-    for (const [pid, m] of Object.entries(S.matches)) { if (!m || m.status !== "accepted") continue; for (const a of m.allocations) if (a.requestId === rec.id) rows.push({ pid, a, m }); }
-    return [...extra, rt("BSU deposits matched", "allocations", rows, [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.m.status === "accepted" ? rmCell(x.pid, idxOf(x.pid, x.a)) : ""]], { id: "RL-REQ-ALC", intro: allocDelta(rec.amount || 0, rows), actions: REQ_OPEN.includes(rec.state) && invoiceState(targetById(rec.id)).open > 0 ? newAllocBtn(`requests:${rec.id}`, "UA-REQ-newalloc") : "" }), targetSuggestions(rec, "RL-REQ-SUG")];
+    // AR-iii decision 27: the case's rows are collection items; BSU decision 39: bank lines fill the items
+    const its = S.colItems.filter(x => x.requestId === rec.id).sort((a, b) => a.seq - b.seq);
+    const itemTab = its.length || rec.colCategory !== "cash_bail" ? [rt("Collection items", "colItems", its, [["Number", x => refLink("colItems", x.id, x.number)], ["Row", x => String(x.seq), "num"],
+      ["Item", x => esc(x.collectionType || x.desc || x.caseNumber || "—"), "wrap"], ["Account Code", x => x.accountCode === "other" ? `Others: ${esc(x.accountCodeOther || "—")}` : esc(acCode(x.accountCode) || "—")], ["Cost Centre", x => esc(ccCode(x.costCentre) || "—")],
+      ["Amount", x => fmt(x.amount), "num"], ["Amount due", x => fmt(vaseDue(x)), "num"], ["State", x => itemChip(x)]], { id: "RL-REQ-CLI" })] : [];
+    const rows = allocRows(a => a.requestId === rec.id);
+    return [...itemTab, rt("BSU deposits matched", "allocations", rows, [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Collection item", x => vaseLink(x.a)], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => rmCell(x.pid, idxOf(x.pid, x.a))]], { id: "RL-REQ-ALC", intro: allocDelta(rec.amount || 0, rows), actions: REQ_OPEN.includes(rec.state) && invoiceState(targetById(rec.id)).open > 0 ? newAllocBtn(`requests:${rec.id}`, "UA-REQ-newalloc") : "" }), targetSuggestions(rec, "RL-REQ-SUG")];
+  }
+  // BSU decision 39: an invoice line or a collection item lists the allocations that fill it
+  if (table === "invLines" || table === "colItems") {
+    const k = table === "invLines" ? "invLineId" : "colItemId", rows = allocRows(a => a[k] === rec.id), total = table === "invLines" ? rec.total || 0 : rec.amount || 0;
+    const parent = table === "invLines" ? recById("invoices", rec.invoiceId) : null, can = table === "invLines" ? parent?.state === "issued" && vaseDue(rec) > 0 : vaseDue(rec) > 0;
+    return [rt("Allocations", "allocations", rows, [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["", x => rmCell(x.pid, idxOf(x.pid, x.a))]],
+      { id: table === "invLines" ? "RL-IVL-ALC" : "RL-CLI-ALC", intro: allocDelta(total, rows), actions: can ? newAllocBtn(`${table}:${rec.id}`, table === "invLines" ? "UA-IVL-newalloc" : "UA-CLI-newalloc") : "" })];
   }
   if (table === "requests" && isImp(rec)) return [];   // D36: no billing lines, invoices or tasks
   if (table === "requests" && isWs(rec)) return [];   // D35: workspace-created forms have no related lists
@@ -892,8 +919,8 @@ function related(table, rec) {
     return [rt("AR requests", "requests", rows, [["Number", r => refLink("requests", r.id, r.number)], ["Form", r => esc(r.form)], ["Request", r => esc(r.title), "wrap"], ["State", r => reqChip(r)], ["Assigned to", r => esc(userById(r.assignedTo)?.name || "—")], ["Opened", r => esc(r.opened)]], { id: "RL-RAC-REQ" })];
   }
   if (table === "costCentres" || table === "accountCodes") {
-    const k = table === "costCentres" ? "costCentre" : "accountCode", rows = S.colAlloc.filter(x => x[k] === rec.id);
-    return [rt("Amount for Each Account Code", "colAlloc", rows, [["AR request", x => refLink("requests", x.requestId, recById("requests", x.requestId)?.number)], ["Description", x => esc(x.desc), "wrap"], ["Amount", x => fmt(x.amount), "num"]], { id: table === "costCentres" ? "RL-CCT-CAL" : "RL-ACT-CAL" })];
+    const k = table === "costCentres" ? "costCentre" : "accountCode", rows = S.colItems.filter(x => x[k] === rec.id);   // AR-iii decision 27: collection items using it
+    return [rt("Collection items", "colItems", rows, [["Number", x => refLink("colItems", x.id, x.number)], ["Collections case", x => refLink("requests", x.requestId, recById("requests", x.requestId)?.number)], ["Item", x => esc(x.collectionType || x.desc || x.caseNumber || "—"), "wrap"], ["Amount", x => fmt(x.amount), "num"]], { id: table === "costCentres" ? "RL-CCT-CLI" : "RL-ACT-CLI" })];
   }
   if (table === "uploads" || table === "bankAccounts") {
     const deps = S.deposits.filter(p => table === "uploads" ? p.uploadId === rec.id : p.bankAccountId === rec.id).sort(LISTS.deposits.sort);
@@ -906,10 +933,9 @@ function related(table, rec) {
     const rows = [];
     for (const [pid, m] of Object.entries(S.matches)) { if (!m || m.status === "rejected") continue;
       for (const a of m.allocations) if ((table === "invoices" && a.invoiceId === rec.id) || (table === "deposits" && pid === rec.id)) rows.push({ pid, a, m }); }
-    const tgt = a => a.requestId ? refLink("requests", a.requestId, recById("requests", a.requestId)?.number) : refLink("invoices", a.invoiceId);   // D29: or a Collections case
     const cols = table === "invoices"
-      ? [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.m.status === "accepted" ? rmCell(x.pid, idxOf(x.pid, x.a)) : ""]]
-      : [["Invoice", x => tgt(x.a)], ["Customer", x => esc(x.a.requestId ? custName(recById("requests", x.a.requestId)?.customerId) : recById("invoices", x.a.invoiceId)?.customer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.m.status === "accepted" ? rmCell(x.pid, idxOf(x.pid, x.a)) : ""]];
+      ? [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Invoice line", x => vaseLink(x.a)], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.m.status === "accepted" ? rmCell(x.pid, idxOf(x.pid, x.a)) : ""]]
+      : [["Invoice line or collection item", x => vaseLink(x.a)], ["Customer", x => esc(x.a.requestId ? custName(recById("requests", x.a.requestId)?.customerId) : recById("invoices", x.a.invoiceId)?.customer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.m.status === "accepted" ? rmCell(x.pid, idxOf(x.pid, x.a)) : ""]];
     const alc = rt("Allocations", "allocations", rows, cols, { id: table === "invoices" ? "RL-INV-ALC" : "RL-DEP-ALC", intro: allocDelta(rec.amount || 0, rows),
       actions: (table === "invoices" ? rec.state === "issued" && invMoney(rec).open > 0 : depositMoney(rec).unapplied > 0) ? newAllocBtn(`${table}:${rec.id}`, table === "invoices" ? "UA-INV-newalloc" : "UA-DEP-newalloc") : "" });   // New only while something is left to match
     // Invoice block (CCI decision 13): a preview of the invoice document, printable to PDF
@@ -950,8 +976,10 @@ function codingTab(p) {
 function glPreview(v) {
   const p = recById("deposits", v.depositId), t = (v.invoiceId || v.requestId) && targetById(v.invoiceId || v.requestId);
   if (!p || !t) return `<section class="rel"${sn("ALC-GLPREV")}><header><h3>GL tags</h3></header><p class="muted small">Choose the BSU deposit and an invoice or Collection case to see the GL tags this match will create.</p></section>`;
-  const amt = typeof v.amount === "number" && v.amount > 0 ? v.amount : Math.min(depositMoney(p).unapplied, invoiceState(t).open);
-  const tags = planTags({ invoiceId: v.invoiceId, requestId: v.requestId, amount: amt });
+  const vase = v.invLineId ? S.invLines.find(x => x.id === v.invLineId) : v.colItemId ? S.colItems.find(x => x.id === v.colItemId) : null;   // BSU decision 39
+  if (!vase && !(v.requestId && recById("requests", v.requestId)?.colCategory === "cash_bail")) return `<section class="rel"${sn("ALC-GLPREV")}><header><h3>GL tags</h3></header><p class="muted small">Choose the ${v.invoiceId ? "invoice line" : "collection item"} to see the GL tags this match will create.</p></section>`;
+  const amt = typeof v.amount === "number" && v.amount > 0 ? v.amount : Math.min(depositMoney(p).unapplied, vase ? vaseDue(vase) : invoiceState(t).open);
+  const tags = planTags({ invoiceId: v.invoiceId, invLineId: v.invLineId, requestId: v.requestId, colItemId: v.colItemId, amount: amt });
   return `<section class="rel"${sn("ALC-GLPREV")}><header><h3>GL tags this match will create <span class="count">${tags.length}</span></h3></header>
     <div class="tablewrap"><table><thead><tr><th>Source</th><th>Account code</th><th>Cost centre</th><th class="num">Amount</th></tr></thead><tbody>
     ${tags.map(x => `<tr><td>${esc(x.label)}<span class="desc">${esc(SRC[x.sourceType])}</span></td><td>${esc(acCode(x.accountCode) || "—")}</td><td>${esc(ccCode(x.costCentre) || "—")}</td><td class="num mono">${fmt(x.amount)}</td></tr>`).join("") || `<tr><td colspan="4" class="empty small">No tags.</td></tr>`}
@@ -987,7 +1015,7 @@ function recordPage(tab) {
     const fs = keys.map(k => def.fields.find(f => f.key === k)).filter(Boolean).filter(f => !(isNew && f.readonly)).filter(f => (table === "requests" && !isCol(shown) && !ws) || fieldVisible(table, f, shown));
     return fs.length || table !== "requests" ? `<fieldset class="fsec"><legend>${esc(title)}</legend><div class="fgrid">${fs.map(f => fieldHtml(table, f, shown, { prefix: `f-${tab.key}`, readonly: !canEdit || ro.includes(f.key) || roExtra.includes(f.key) || (f.key === "substate" && shown.state !== "awaiting_requestor_info"), errors: tab.errors, vals: shown, mandatory: wsReq.includes(f.key) || undefined, placeholder: ws && f.type === "Choice" && !shown[f.key] ? "-- Choose --" : undefined, choices: f.key === "state" ? stateChoices : undefined })).join("")}</div></fieldset>` : ""; }).join("");
   const title = isNew ? (ws ? `New ${shown.form} case` : `New ${def.label.toLowerCase()}`) : displayOf(table, rec);
-  const sub = table === "invLines" ? `${recById("invoices", rec.invoiceId)?.number || ""} · line ${rec.seq}` : table === "requests" ? rec.title : table === "invoices" ? rec.desc : table === "contracts" ? rec.title : table === "deposits" ? `${rec.payer} · ${acctLabel(acctById(rec.bankAccountId))}`
+  const sub = table === "colItems" ? `${recById("requests", rec.requestId)?.number || ""} · row ${rec.seq}` : table === "invLines" ? `${recById("invoices", rec.invoiceId)?.number || ""} · line ${rec.seq}` : table === "requests" ? rec.title : table === "invoices" ? rec.desc : table === "contracts" ? rec.title : table === "deposits" ? `${rec.payer} · ${acctLabel(acctById(rec.bankAccountId))}`
     : table === "uploads" ? `${acctLabel(acctById(rec.bankAccountId))} · statement ${rec.statementDate}` : table === "bankAccounts" ? rec.name
     : table === "schedules" ? rec.desc : table === "lines" ? rec.desc : table === "refundTasks" || table === "ar10Tasks" ? `${recById("requests", rec.requestId)?.number || ""} · S/N ${rec.seq}` : table === "contacts" ? `${custName(rec.customerId)} · ${rec.department}` : table === "documents" ? `${custName(rec.customerId)} · ${DOC_LABEL[rec.docType]}` : rec.parent ? `Part of ${rec.parent}` : "";
   // Horizon record page: header (title, presence, UI action bar, label-value pairs) › ribbon › resizable pane (record tabs | contextual side bar)

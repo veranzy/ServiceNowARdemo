@@ -138,6 +138,11 @@ Every invoice has its own lines (`x_ar_invoice_line`, decision 25), made once wh
 - Demo: invoices made without an AR-i case get one line, GST reversed from the amount (GST first, cents, no rounding up), coded 4500 *Service and project
   income* and the contract department's first cost centre.
 
+## Invoice line amount due and payment status (decision 27, D39)
+
+Each invoice line has an **Amount due** (total − its allocations, BSU decision 39). The invoice header's **Amount due** is the sum of its lines' and its
+**Payment status** (Unpaid / Part paid / Paid) follows from it; only the header has a payment status. The invoice **State** (Draft / Issued / Cancelled) is separate.
+
 ## Invoice block (decision 13)
 
 Invoices are made by AR or the system (Generate invoice on an AR-i case, decision 23; later periods by the daily job from

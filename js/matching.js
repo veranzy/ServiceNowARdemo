@@ -1,6 +1,6 @@
 // Matching in the standard workspace (BSU decision 21): manual only (D5, no auto-match). Allocations are added from
 // a deposit, an invoice or a Collections case (Suggested matches tabs and New allocation); ranking is a suggestion only.
-import { allocKey, custById, invById, invoiceState, invoiceUse, payerSim } from "./ledger.js";
+import { allocKey, custById, invById, invoiceState, invoiceUse, lineUse, payerSim, vaseDue } from "./ledger.js";
 import { REQ_OPEN } from "./records.js";
 import { COLLECTION_FORMS } from "./schema.js";
 import { S } from "./state.js";
@@ -60,27 +60,45 @@ export function candidateList(p, m) {
 }
 
 
-/** BSU decision 21: one manual allocation of a deposit to an invoice or Collections case. `amount` in cents, or null for
- *  the default: the smaller of what is left on the deposit and what is open on the target. Returns an error text or null. */
+/** BSU decision 39: the vases a target fills, in order. An invoice line or a collection item is one vase; an invoice or a
+ *  Collections case (demo data, Match total) stands for its lines / items in order; AR-v Cash Bail is its own vase (no items yet). */
+export function vasesOf(targetId) {
+  const use = lineUse(), l = S.invLines.find(x => x.id === targetId);
+  const lineVase = l => { const inv = invById(l.invoiceId); return { a: { invoiceId: l.invoiceId, invLineId: l.id }, open: vaseDue(l, use), label: `${inv?.number || ""} line ${l.seq}`, ok: inv?.state === "issued" }; };
+  const itemVase = c => ({ a: { requestId: c.requestId, colItemId: c.id }, open: vaseDue(c, use), label: c.number, ok: true });
+  if (l) return [lineVase(l)];
+  const c = S.colItems.find(x => x.id === targetId); if (c) return [itemVase(c)];
+  const inv = invById(targetId); if (inv) return S.invLines.filter(x => x.invoiceId === inv.id).sort((p, q) => p.seq - q.seq).map(lineVase);
+  const r = S.requests.find(x => x.id === targetId && COLLECTION_FORMS.includes(x.form)); if (!r) return [];
+  const its = S.colItems.filter(x => x.requestId === r.id).sort((p, q) => p.seq - q.seq);
+  if (its.length) return its.map(itemVase);
+  return [{ a: { requestId: r.id }, open: invoiceState(caseTarget(r)).open, label: r.number, ok: true }];   // Cash Bail
+}
+
+/** BSU decision 39 (was decision 21): manual allocation of a bank line (water) to an invoice line or collection item (vase).
+ *  `amount` in cents, or null for the default: as much as fits. A container target pours into its vases in order, one allocation
+ *  each. Never more than the water left or the room in a vase. Returns an error text or null. */
 export function allocate(pid, targetId, amount, note) {
-  const p = S.deposits.find(x => x.id === pid), t = targetId && targetById(targetId);
+  const p = S.deposits.find(x => x.id === pid);
   if (!p) return "Choose a BSU deposit.";
-  if (!t) return "Choose an issued invoice or an open Collections case.";
-  const m = S.matches[pid], left = remainingToApply(p, m), open = invoiceState(t).open;
+  const vs = vasesOf(targetId).filter(v => v.ok);
+  if (!vs.length) return "Choose an invoice line of an issued invoice, or a collection item.";
+  const m = S.matches[pid], left = remainingToApply(p, m), room = vs.reduce((t, v) => t + Math.max(0, v.open), 0), label = vs.length === 1 ? vs[0].label : "the target";
   if (left <= 0) return `${p.number} is fully matched already.`;
-  if (open <= 0) return `${t.number} has nothing left to match.`;
-  const amt = amount == null || amount === "" ? Math.min(left, open) : amount;
+  if (room <= 0) return `${label} has nothing left to match.`;
+  let amt = amount == null || amount === "" ? Math.min(left, room) : amount;
   if (!(amt > 0)) return "Enter an amount above zero.";
   if (amt > left) return `Only ${(left / 100).toFixed(2)} is left on ${p.number}.`;
-  if (amt > open) return `Only ${(open / 100).toFixed(2)} is open on ${t.number}.`;
-  const prev = m && m.status === "accepted" ? m.allocations : [];
-  const na = t.kind === "case" ? { requestId: t.id, amount: amt } : { invoiceId: t.id, amount: amt };
-  const all = [...prev, na];
-  const exception = left - amt > 0 ? "over_pay" : open - amt > 0 ? "short_pay" : all.length > 1 ? "multi_invoice" : "none";
+  if (amt > room) return `Only ${(room / 100).toFixed(2)} is open on ${label}.`;
+  const made = [];
+  for (const v of vs) { if (amt <= 0) break; const x = Math.min(amt, Math.max(0, v.open)); if (x > 0) { made.push({ ...v.a, amount: x }); amt -= x; } }
+  const all = [...(m && m.status === "accepted" ? m.allocations : []), ...made];
+  const used = all.reduce((t, a) => t + a.amount, 0);
+  const exception = p.amount - used > 0 ? "over_pay" : all.length > 1 ? "multi_invoice" : "none";
   const n = (note || "").trim();
   S.matches[pid] = { status: "accepted", method: "manual", exception, allocations: all,
     reason: "Matched manually" + (n ? `: ${n}` : "."), by: S.ui.persona === "ar" ? "u_ar1" : null };
-  tagAllocation(pid, na);   // BSU decision 38: GL tags are made when AR saves the match
+  for (const na of made) tagAllocation(pid, na);   // BSU decision 38: GL tags are made when AR saves the match
   return null;
 }
 

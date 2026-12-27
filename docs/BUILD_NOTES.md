@@ -457,8 +457,10 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | ID | ServiceNow |
 |---|---|
 | `ALC.deposit` | x_ar_allocation.deposit · Reference → x_ar_bank_statement · mandatory |
-| `ALC.invoice` | x_ar_allocation.invoice · Reference → x_ar_invoice |
+| `ALC.invoice` | x_ar_allocation.invoice · Reference → x_ar_invoice · BSU decision 39: picks the invoice whose line is filled; set from the invoice line on save (invoice_line.invoice) |
+| `ALC.invoice_line` | x_ar_allocation.invoice_line · Reference → x_ar_invoice_line · BSU decision 39: the vase this allocation fills. The allocation value can't be more than the line's amount due or the bank line's unmatched amount |
 | `ALC.request` | x_ar_allocation.request · Reference → x_ar_request · Set instead of Invoice when the deposit is matched to a Collections case (reference qualifier: ar_form = COL, the Collections form for AR-iii, AR-iv, AR-v; D29, D30) |
+| `ALC.collection_item` | x_ar_allocation.collection_item · Reference → x_ar_collection_item · BSU decision 39: the vase this allocation fills (AR-iii decision 27). Empty only for AR-v Cash Bail, which is still matched at case level until its table is defined |
 | `ALC.amount` | x_ar_allocation.amount · Currency |
 | `ALC.state` | x_ar_allocation.state · Choice |
 | `ALC.exception` | x_ar_allocation.exception · Choice |
@@ -903,19 +905,47 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `GLT.allocation` | x_ar_gl_tag.allocation · Reference → x_ar_allocation · read-only · Empty for a tag AR added by hand |
 | `GLT.source_type` | x_ar_gl_tag.source_type · Choice · read-only |
 | `GLT.invoice_line` | x_ar_gl_tag.invoice_line · Reference → x_ar_invoice_line · read-only |
-| `GLT.ar3_row` | x_ar_gl_tag.ar3_row · Reference → x_ar_collection_tx · read-only |
-| `GLT.ar4_row` | x_ar_gl_tag.ar4_row · Reference → x_ar_collection_allocation · read-only |
-| `GLT.ar5_line` | x_ar_gl_tag.ar5_line · Reference → x_ar_collection_case_line · read-only |
+| `GLT.collection_item` | x_ar_gl_tag.collection_item · Reference → x_ar_collection_item · read-only · AR-iii decision 27: replaces the AR3 row, AR4 row and AR5 case line references |
 | `GLT.account_code` | x_ar_gl_tag.account_code · Reference → x_ar_account_code |
 | `GLT.cost_centre` | x_ar_gl_tag.cost_centre · Reference → x_ar_cost_centre |
 | `GLT.amount` | x_ar_gl_tag.amount · Currency |
 | `GLT.state` | x_ar_gl_tag.state · Choice · read-only |
 | `GLT.edited` | x_ar_gl_tag.edited · True/False · read-only |
 
+## Collection item
+
+| ID | ServiceNow |
+|---|---|
+| `LST-CLI` | List: x_ar_collection_item · list view layout + list menu condition |
+| `RP-CLI` | Record page (UI Builder) · x_ar_collection_item extends task |
+| `HDR-CLI` | Record header: highlighted values of x_ar_collection_item |
+| `FRM-CLI` | Form view: x_ar_collection_item (Default view) |
+
+## Collection item fields
+
+| ID | ServiceNow |
+|---|---|
+| `CLI.number` | x_ar_collection_item.number · String · read-only |
+| `CLI.ar_request` | x_ar_collection_item.ar_request · Reference → x_ar_request · read-only |
+| `CLI.item_type` | x_ar_collection_item.item_type · Choice · read-only |
+| `CLI.row_number` | x_ar_collection_item.row_number · Integer · read-only |
+| `CLI.collection_type` | x_ar_collection_item.collection_type · Choice · read-only |
+| `CLI.description` | x_ar_collection_item.description · String · read-only |
+| `CLI.case_number` | x_ar_collection_item.case_number · String · read-only |
+| `CLI.case_status` | x_ar_collection_item.case_status · Choice |
+| `CLI.amount` | x_ar_collection_item.amount · Currency · read-only |
+| `CLI.account_code` | x_ar_collection_item.account_code · Reference → x_ar_account_code |
+| `CLI.account_code_other` | x_ar_collection_item.account_code_other · String |
+| `CLI.cost_centre` | x_ar_collection_item.cost_centre · Reference → x_ar_cost_centre |
+| `CLI.state` | x_ar_collection_item.state · Choice · Set by AR on the item. Starts Open. Matching never changes it |
+| `CLI.assigned_to` | x_ar_collection_item.assigned_to · Reference → sys_user |
+
 ## Calculated columns
 
 | ID | ServiceNow |
 |---|---|
+| `CLI.amount_due` | Stored column Amount due (BSU decision 39): amount − Applied allocations to the collection item |
+| `CLI.item_label` | Calculated column Item: the item's Collection Type (AR-iii), Description (AR-iv) or Case Number (AR-v) |
 | `DEP.coding_state` | Stored column Coding (BSU decision 38): Needs coding / Part coded / Coded, kept by the business rule on x_ar_gl_tag |
 | `DEP.uncoded_amount` | Stored column Uncoded (BSU decision 38): amount − confirmed, fully coded GL tags and remainder |
 | `DEP.gl_tag_count` | Calculated column GL tags (BSU decision 38): number of the line's GL tags that are not Removed |
@@ -971,27 +1001,35 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `RL-INV-ALC` | Related list: x_ar_allocation where invoice = this invoice |
 | `RL-DEP-ALC` | Related list: x_ar_allocation where deposit = this bsu deposit |
 | `RL-REQ-ALC` | Related list: x_ar_allocation where request = this ar request |
-| `RL-REQ-CTX` | Related list: x_ar_collection_tx where ar_request = this ar request |
-| `RL-REQ-CAL` | Related list: x_ar_collection_allocation where ar_request = this ar request |
-| `RL-REQ-C5L` | Related list: x_ar_collection_case_line where ar_request = this ar request |
+| `RL-REQ-CTX` | Related list: x_ar_collection_tx where ar_request (RETIRED 2026-12-27, AR-iii decision 27: replaced by RL-REQ-CLI) = this ar request |
+| `RL-REQ-CAL` | Related list: x_ar_collection_allocation where ar_request (RETIRED 2026-12-27, AR-iii decision 27: replaced by RL-REQ-CLI) = this ar request |
+| `RL-REQ-C5L` | Related list: x_ar_collection_case_line where ar_request (RETIRED 2026-12-27, AR-iii decision 27: replaced by RL-REQ-CLI) = this ar request |
 | `RL-REQ-RFT` | Related list: x_ar_refund_task where ar_request = this ar request |
 | `RL-REQ-RFR` | Related list: x_ar_refund_reason where ar_request = this ar request |
 | `RL-REQ-PYR` | Related list: x_ar_ar10_payee where ar_request = this ar request |
 | `RL-REQ-PYT` | Related list: x_ar_ar10_task where ar_request = this ar request |
-| `RL-CCT-CAL` | Related list: x_ar_collection_allocation where cost_centre = this cost centre |
+| `RL-CCT-CAL` | Related list: x_ar_collection_allocation where cost_centre (RETIRED 2026-12-27: replaced by RL-CCT-CLI) = this cost centre |
 | `RL-INV-RQL` | Related list: x_ar_request_line where invoice (RETIRED 2026-12-20, CCI decision 26: replaced by RL-INV-IVL Invoice lines) = this invoice |
 | `RL-BNK-PMD` | Related list: x_ar_payment_mode where bank_account = this bank account |
-| `RL-ACT-CAL` | Related list: x_ar_collection_allocation where account_code = this account code |
+| `RL-ACT-CAL` | Related list: x_ar_collection_allocation where account_code (RETIRED 2026-12-27: replaced by RL-ACT-CLI) = this account code |
 | `RL-BSU-DEP` | Related list: x_ar_bank_statement where bsu = this statement upload |
 | `RL-BNK-BSU` | Related list: sc_req_item where bank_account = this bank account |
 | `RL-BNK-DEP` | Related list: x_ar_bank_statement where bank_account = this bank account |
 | `RL-DEP-GLT` | Related list: x_ar_gl_tag where bank_statement (tab Coding: GL tags, BSU decision 38) = this bsu deposit |
+| `RL-REQ-CLI` | Related list: x_ar_collection_item where ar_request (tab Collection items, AR-iii decision 27) = this ar request |
+| `RL-IVL-ALC` | Related list: x_ar_allocation where invoice_line (tab Allocations: what fills the line, BSU decision 39) = this invoice line |
+| `RL-CLI-ALC` | Related list: x_ar_allocation where collection_item (tab Allocations, BSU decision 39) = this collection item |
+| `RL-CCT-CLI` | Related list: x_ar_collection_item where cost_centre (collection items using it, AR-iii decision 27) = this cost centre |
+| `RL-ACT-CLI` | Related list: x_ar_collection_item where account_code (collection items using it, AR-iii decision 27) = this account code |
 | `RL-INV-IVL` | Related list: x_ar_invoice_line where invoice (tab Invoice lines, CCI decision 26) = this invoice |
 
 ## UI actions
 
 | ID | ServiceNow |
 |---|---|
+| `UA-IVL-newalloc` | UI action: New allocation on the invoice line's Allocations tab (BSU decision 39): opens New allocation with the invoice and the line filled in |
+| `UA-CLI-newalloc` | UI action: New allocation on the collection item's Allocations tab (BSU decision 39): opens New allocation with the case and the item filled in |
+| `UA-CLI-save` | UI action: Save (update) on the collection item (AR-iii decision 27): State, Assigned to, Account Code, Other account code, Cost Centre |
 | `UA-IVL-save` | UI action: Save (update) on the invoice line (CCI decision 26): Description, Account code, Cost centre, GST coding, GST account code, GST cost centre. Existing GL tags keep their codes until AR rebuilds them on the bank line |
 | `UA-GLT-add` | UI action: Add row on the bank line's Coding tab (BSU decision 38): inserts an x_ar_gl_tag with source Added by AR, amount 0, no codes; AR enters the amount (taken from the unmatched part) and codes |
 | `UA-GLT-rebuild` | UI action: Rebuild from matches on the bank line's Coding tab (BSU decision 38): the line's GL tags from allocations are set to Removed and made again from the current source lines (invoice lines, Collections lines); tags added by AR stay |

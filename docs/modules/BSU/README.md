@@ -135,7 +135,23 @@ Allocations update each invoice's amount due and payment status (Unpaid / Part p
 | Totals (decision 37) | **Stored fields, not calculated on display.** A business rule on `x_ar_allocation` (after insert, update or state → Removed) recalculates from **Applied** allocations: bank line `unmatched_amount`, `match_state`; invoice `amount_due`, `payment_status`; Collections case `unmatched_amount` (*Amount still to match*), `match_state` (*Match state*). Lists and reports use these fields. |
 | UI actions | *Match* (row), *New* on the Allocations tabs, *Save* on the allocation, *Remove match* on the deposit. Related lists `RL-INV-ALC`, `RL-DEP-ALC`, `RL-REQ-ALC`. |
 
+## Allocation to invoice lines and collection items (decision 39, D39)
+
+A bank line is the **water**, an invoice line or a collection item is the **vase**, and each allocation pours an amount from one into the other.
+
+- `x_ar_allocation`: bank line (`deposit`), **`invoice_line`** or **`collection_item`**, the parent `invoice` or `request` (set from the line / item), allocation value, state.
+  AR-v Cash Bail has no items yet: its allocation sets `request` only.
+- Limits: never more than the bank line's unmatched amount, never more than the line's / item's **amount due**. What is left stays on the bank line.
+- *New allocation*: BSU deposit, then the invoice and its **Invoice line**, or the Collections case and its **Collection item** (prefilled when only one has room).
+  *Match* on a Suggested tab and *Match total* on the Deposit ID page fill the lines / items in order.
+- Roll-ups (stored, business rule on the allocation): line / item `amount_due`; invoice `amount_due` = sum of its lines', `payment_status` from it;
+  case amount still to match = sum of its items'. Invoice lines and collection items have no payment status of their own.
+- Tabs: invoice line and collection item **Allocations** (`RL-IVL-ALC`, `RL-CLI-ALC`) with *New allocation*; the Allocations tabs on the bank line, invoice and
+  case show the line or item filled.
+
 ## GL tagging at bank line level (decision 38, D38)
+
+Since decision 39 an allocation fills one invoice line or collection item, so its tags come from that line or item only. GL is to be discussed further (owner).
 
 All GL tagging is done on the bank line. Diagrams: [`docs/diagrams/proposals/bsu-gl-tagging/`](../../diagrams/proposals/bsu-gl-tagging/README.md).
 

@@ -64,3 +64,15 @@ export function ctrStatus(k) {
   if (!isNaN(e) && today > e) return ["Ended", "c-neutral"];
   return ["Active", "c-ok"];
 }
+
+/** BSU decision 39 (owner, 2026-12-27): allocations pour a bank line ("water") into an invoice line or a collection item ("vase").
+ *  Applied amount per line / item, from accepted allocations. */
+export const vaseKey = a => a.invLineId || a.colItemId || null;
+export function lineUse() {
+  const applied = {};
+  for (const m of Object.values(S.matches)) { if (!m || m.status !== "accepted") continue;
+    for (const a of m.allocations) { const k = vaseKey(a); if (k) applied[k] = (applied[k] || 0) + a.amount; } }
+  return applied;
+}
+/** Amount due of an invoice line (line total − its allocations) or a collection item (amount − its allocations). */
+export const vaseDue = (x, use = lineUse()) => (x.total ?? x.amount ?? 0) - (use[x.id] || 0);

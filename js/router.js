@@ -56,7 +56,7 @@ export function applyRoute(hash) {
     if (a === "ticket") {
       const r = findRec("requests", b);
       if (r) { p.page = "ticket"; p.id = r.id; return null; }
-      p.page = "requests"; return `Request ${b || ""} isn't here. Cases raised during a demo last only until the page reloads.`;
+      p.page = "requests"; return `Request ${b || ""} isn't here. Reset demo restores the sample cases.`;
     }
     p.page = "home"; return a ? "That page doesn't exist; showing the portal home." : null;
   }
@@ -76,7 +76,7 @@ export function applyRoute(hash) {
       w.active = key; return null;
     }
     w.active = "main"; w.main = a === "requests" ? { kind: "list", table: "requests", filter: "all_ari" } : { kind: "list", table: a, filter: "all" };
-    return a === "requests" ? `Case ${b} isn't here. Cases raised during a demo last only until the page reloads.` : `Record ${b} wasn't found.`;
+    return a === "requests" ? `Case ${b} isn't here. Reset demo restores the sample cases.` : `Record ${b} wasn't found.`;
   }
   w.active = "main"; return b === "new" ? null : "That page doesn't exist; showing the workspace home.";
 }

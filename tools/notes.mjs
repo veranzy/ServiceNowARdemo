@@ -1,4 +1,4 @@
-// Generates docs/BUILD_NOTES.md: every Build notes ID with its ServiceNow meaning. Run: node tools/notes.mjs
+// Generates docs/BUILD_NOTES.md: every Show IDs / build-note ID with its ServiceNow meaning. Run: node tools/notes.mjs
 import { writeFileSync } from "node:fs";
 import { allNotes } from "../js/notes.js";
 

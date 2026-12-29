@@ -30,7 +30,7 @@ Add the **module label** too (`AR-00`, `AR-i`, `AR-iii`, `AR-ix`, `CCI`, `BSU`, 
 
 - **One point per line**, numbered. One change per point.
 - **Quote the screen's words exactly** (labels, buttons, choices) and give the new wording exactly. The builder
-  never invents or "tidies" labels (CLAUDE.md, *Labels and logic: confirm first*).
+  never invents or "tidies" labels (AGENTS.md, *Labels and logic: confirm first*).
 - Give the **build-note ID** and the **demo link** (page URLs like `#/portal/form/AR-ix`, `#/ws/requests/ARQ0001008`).
 - Say **why** in the Context section: who uses it, an example.
 - For rules, write **when … then …**: *When Purpose is Carpark, then the reference field is hidden.*

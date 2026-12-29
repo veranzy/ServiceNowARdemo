@@ -251,7 +251,7 @@ export function addCases(text) {
   }
   collectionCases();   // AR-iii decision 23 (replaces the decision 21 set)
   refundCases();       // AR-ii (#13)
-  imprestCases();      // AR-xiii, AR-xiv (D34)
+  imprestCases();      // AR-xiii, AR-xiv (D36)
   wsCases();           // AR-xi, AR-xvi (D35)
   scheduleHistory();
   for (const num of CLOSED_RECURRING) {

@@ -1,6 +1,7 @@
 // Matching in the standard workspace (BSU decision 21): manual only (D5, no auto-match). Allocations are added from
 // a deposit, an invoice or a Collections case (Suggested matches tabs and New allocation); ranking is a suggestion only.
-import { allocKey, custById, invById, invoiceState, invoiceUse, lineUse, payerSim, vaseDue } from "./ledger.js";
+import { acceptedOf, makeAllocation, matchOf, removeAccepted } from "./allocations.js";
+import { allocKey, custById, invById, invoiceState, lineUse, payerSim, vaseDue } from "./ledger.js";
 import { REQ_OPEN } from "./records.js";
 import { COLLECTION_FORMS } from "./schema.js";
 import { S } from "./state.js";
@@ -18,21 +19,27 @@ export const openCollections = () => S.requests.filter(r => COLLECTION_FORMS.inc
 /** An invoice, or a Collections case in invoice shape. */
 export function targetById(id) { const i = invById(id); if (i) return i; const r = S.requests.find(x => x.id === id && COLLECTION_FORMS.includes(x.form)); return r ? caseTarget(r) : null; }
 
+function refreshException(pid) {
+  const p = S.deposits.find(x => x.id === pid), rows = acceptedOf(pid); if (!p || !rows.length) return;
+  const left = p.amount - rows.reduce((s, a) => s + a.amount, 0);
+  const exception = left > 0 ? "over_pay" : rows.length > 1 ? "multi_invoice" : "none";
+  for (const a of rows) a.exception = exception;
+}
+
 export function act(pid, what, extra) {
-  const m = S.matches[pid];
-  if (what === "remove" && m) { untagAll(pid); S.matches[pid] = { status: "unmatched", allocations: [], reason: "Allocations removed. Match again from Suggested matches or New." }; }
+  const m = matchOf(pid);
+  if (what === "remove" && m) { untagAll(pid); removeAccepted(pid, { reason: "Allocations removed. Match again from Suggested matches or New." }); }
   render();
 }
 
 /** BSU decision 35: remove one allocation of a bank line (by its position). Other allocations stay. Returns the removed allocation. */
 export function removeAllocation(pid, idx) {
-  const m = S.matches[pid], p = S.deposits.find(x => x.id === pid);
-  if (!m || m.status !== "accepted" || !m.allocations[idx] || !p) return null;
-  const [gone] = m.allocations.splice(idx, 1);
+  const rows = acceptedOf(pid), p = S.deposits.find(x => x.id === pid), gone = rows[idx];
+  if (!gone || !p) return null;
+  gone.status = "removed";
   untagAllocation(pid, gone.aid);   // BSU decision 38: its GL tags become Removed
-  if (!m.allocations.length) { S.matches[pid] = { status: "unmatched", allocations: [], reason: "Allocations removed. Match again from Allocations › New allocation." }; return gone; }
-  const left = p.amount - m.allocations.reduce((s, a) => s + a.amount, 0);
-  m.exception = left > 0 ? "over_pay" : m.allocations.length > 1 ? "multi_invoice" : "none";
+  if (!acceptedOf(pid).length) { gone.reason = "Allocations removed. Match again from Allocations › New allocation."; return gone; }
+  refreshException(pid);
   return gone;
 }
 
@@ -83,7 +90,7 @@ export function allocate(pid, targetId, amount, note) {
   if (!p) return "Choose a BSU deposit.";
   const vs = vasesOf(targetId).filter(v => v.ok);
   if (!vs.length) return "Choose an invoice line of an issued invoice, or a collection item.";
-  const m = S.matches[pid], left = remainingToApply(p, m), room = vs.reduce((t, v) => t + Math.max(0, v.open), 0), label = vs.length === 1 ? vs[0].label : "the target";
+  const m = matchOf(pid), left = remainingToApply(p, m), room = vs.reduce((t, v) => t + Math.max(0, v.open), 0), label = vs.length === 1 ? vs[0].label : "the target";
   if (left <= 0) return `${p.number} is fully matched already.`;
   if (room <= 0) return `${label} has nothing left to match.`;
   let amt = amount == null || amount === "" ? Math.min(left, room) : amount;
@@ -92,13 +99,11 @@ export function allocate(pid, targetId, amount, note) {
   if (amt > room) return `Only ${(room / 100).toFixed(2)} is open on ${label}.`;
   const made = [];
   for (const v of vs) { if (amt <= 0) break; const x = Math.min(amt, Math.max(0, v.open)); if (x > 0) { made.push({ ...v.a, amount: x }); amt -= x; } }
-  const all = [...(m && m.status === "accepted" ? m.allocations : []), ...made];
-  const used = all.reduce((t, a) => t + a.amount, 0);
-  const exception = p.amount - used > 0 ? "over_pay" : all.length > 1 ? "multi_invoice" : "none";
   const n = (note || "").trim();
-  S.matches[pid] = { status: "accepted", method: "manual", exception, allocations: all,
-    reason: "Matched manually" + (n ? `: ${n}` : "."), by: S.ui.persona === "ar" ? "u_ar1" : null };
-  for (const na of made) tagAllocation(pid, na);   // BSU decision 38: GL tags are made when AR saves the match
+  const meta = { reason: "Matched manually" + (n ? `: ${n}` : "."), by: S.ui.persona === "ar" ? "u_ar1" : null };
+  const saved = made.map(na => makeAllocation(pid, na, meta));
+  refreshException(pid);
+  for (const na of saved) tagAllocation(pid, na);   // BSU decision 38: GL tags are made when AR saves the match
   return null;
 }
 
@@ -106,6 +111,6 @@ export function allocate(pid, targetId, amount, note) {
 export function depositCandidates(targetId) {
   const t = targetById(targetId); if (!t) return [];
   const open = invoiceState(t).open; if (open <= 0 || (t.kind !== "case" && t.state !== "issued")) return [];
-  return S.deposits.map(p => ({ p, left: remainingToApply(p, S.matches[p.id]) })).filter(x => x.left > 0)
+  return S.deposits.map(p => ({ p, left: remainingToApply(p, matchOf(p.id)) })).filter(x => x.left > 0)
     .map(x => ({ ...x, sg: signals(x.p, t, open, x.left) })).sort((a, b) => b.sg.score - a.sg.score || String(b.p.date).localeCompare(String(a.p.date)));
 }

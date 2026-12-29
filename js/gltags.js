@@ -2,6 +2,7 @@
 // A GL tag says which account code and cost centre a part of a bank line goes to. Tags are made when AR saves a match
 // (manual only, D5): the allocation value is split over the target's source lines; AR edits and confirms them on the bank
 // line's Coding tab. The unmatched part of a line (the remainder) is coded on the line itself.
+import { acceptedAll, acceptedOf, makeAllocation, matchOf } from "./allocations.js";
 import { COLLECTION_FORMS, GST_ACCOUNT_CODE } from "./schema.js";
 import { S } from "./state.js";
 import { uid } from "./util.js";
@@ -81,7 +82,7 @@ export function untagAllocation(pid, aid) { for (const t of S.glTags) if (t.depo
 export function untagAll(pid) { for (const t of S.glTags) if (t.depositId === pid && t.allocId && t.state !== "removed") t.state = "removed"; }
 /** Rebuild from matches: the line's match tags are set to Removed and made again from today's source lines. AR's own rows stay. */
 export function rebuildTags(pid) {
-  untagAll(pid); const m = S.matches[pid];
+  untagAll(pid); const m = matchOf(pid);
   if (m && m.status === "accepted") for (const a of m.allocations) tagAllocation(pid, a);
 }
 
@@ -137,17 +138,22 @@ export function initCoding() {
   // Demo invoices made before invoice lines existed: one line each; GST is reversed from the amount, coded to service income and the contract department's cost centre
   const svc = acByCode("4500"), ccOf = inv => { const k = S.contracts.find(x => x.id === inv.contractId); return S.costCentres.find(c => c.active && c.department === k?.department)?.id || null; };
   for (const inv of S.invoices) makeInvoiceLines(inv, inv.requestId ? {} : { gstInclusive: true, accountCode: svc, costCentre: ccOf(inv) });
-  for (const [pid, m] of Object.entries(S.matches)) {
-    if (!m || m.status !== "accepted") continue;
+  for (const a of [...acceptedAll()]) {
+    if (!a.invoiceId || a.invLineId) continue;
     // BSU decision 39: demo matches made before invoice lines existed pour into the invoice's lines in order
-    m.allocations = m.allocations.flatMap(a => { if (!a.invoiceId || a.invLineId) return [a];
-      let amt = a.amount; const out = [];
-      for (const l of invLinesOf(S.invoices.find(i => i.id === a.invoiceId))) { if (amt <= 0) break; const used = Object.values(S.matches).flatMap(x => x?.allocations || []).filter(y => y.invLineId === l.id).reduce((t, y) => t + y.amount, 0) + out.filter(y => y.invLineId === l.id).reduce((t, y) => t + y.amount, 0);
-        const x = Math.min(amt, l.total - used); if (x > 0) { out.push({ invoiceId: a.invoiceId, invLineId: l.id, amount: x }); amt -= x; } }
-      if (amt > 0) out.push({ ...a, amount: amt });
-      return out; });
-    for (const a of m.allocations) tagAllocation(pid, a);
+    let amt = a.amount; const made = [];
+    for (const l of invLinesOf(S.invoices.find(i => i.id === a.invoiceId))) { if (amt <= 0) break;
+      const used = acceptedAll().filter(y => y.invLineId === l.id).reduce((t, y) => t + y.amount, 0) + made.filter(y => y.invLineId === l.id).reduce((t, y) => t + y.amount, 0);
+      const x = Math.min(amt, l.total - used); if (x > 0) { made.push({ invoiceId: a.invoiceId, invLineId: l.id, amount: x }); amt -= x; } }
+    if (amt > 0) made.push({ invoiceId: a.invoiceId, amount: amt });
+    a.status = "removed";
+    for (const row of made) makeAllocation(a.depositId, row, { exception: a.exception, reason: a.reason, by: a.by });
+  }
+  const byDep = {};
+  for (const a of acceptedAll()) (byDep[a.depositId] ||= []).push(a);
+  for (const [pid, rows] of Object.entries(byDep)) {
+    for (const a of rows) tagAllocation(pid, a);
     // Demo: older settled lines (INV-099xx) were coded and confirmed already; recent work is still Proposed
-    if (m.allocations.every(a => /^INV-099/.test(S.invoices.find(i => i.id === a.invoiceId)?.number || ""))) confirmCoding(pid);
+    if (rows.every(a => /^INV-099/.test(S.invoices.find(i => i.id === a.invoiceId)?.number || ""))) confirmCoding(pid);
   }
 }

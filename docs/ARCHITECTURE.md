@@ -42,6 +42,8 @@ concept: deposits come from BSU uploads, live in `x_ar_bank_statement` (code key
 index.html              just #app; everything renders from JS
 css/styles.css          tokens (light/dark), workspace, portal, matching tabs, Show IDs overlay
 js/main.js              delegated event handling (click/change/input/submit) and boot
+js/persist.js           versioned localStorage snapshot; Reset demo clears it
+js/why.js               Why hover texts from the decision log and build notes
 js/ws-nav.js            workspace tabs, Save, UI actions, search
 js/portal-form.js       portal form coerce, dependent fields, Excel read
 js/bsu-actions.js       BSU parse / sample / save actions

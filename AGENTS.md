@@ -38,7 +38,7 @@ Two personas, switched in the demo bar. Default persona is **AR team · Workspac
 | Company project team | `x_ar.project_team` | Portal (`#/portal/…`) | Submits AR forms, follows **My requests**, replies on the ticket page |
 | Accounts receivable team | `x_ar.ar_team` | Workspace (`#/ws/…`) | Works cases, maintains master data, issues invoices, uploads bank CSVs, matches deposits **manually** |
 
-Demo bar (not part of the ServiceNow product): persona switch, **Show IDs**, **Diagram**, **Reset demo**. Reloading the page resets all data. Nothing is persisted (`localStorage` is unused).
+Demo bar (not part of the ServiceNow product): persona switch, **Show IDs**, **Why**, **Diagram**, **Reset demo**. Demo state is saved in versioned `localStorage` (`js/persist.js`). **Reset demo** restores the sample data. **Why** shows hover/focus text sourced from the decision log.
 
 ### Portal screens
 
@@ -93,7 +93,7 @@ Billing hierarchy (D15): **customer › contract › billing lines › invoices*
 | `paymentModes` | `x_ar_payment_mode` | Transaction code → Deposit ID prefix/suffix |
 | `uploads` | `sc_req_item` | One BSU upload RITM per account per statement day |
 | `deposits` | `x_ar_bank_statement` | One credit line. Deposit ID is **not unique** |
-| `matches` | *(demo only)* | `S.matches[depositId]` holds accepted allocations. Schema table is `allocations` / `x_ar_allocation` |
+| `allocations` | `x_ar_allocation` | Applied rows match a bank line to an invoice line or collection item. Remove sets state Removed and keeps the record |
 | `colItems` | `x_ar_collection_item` | Collections rows as matchable items. AR-v Cash Bail is still matched at case level |
 | `glTags` | `x_ar_gl_tag` | Bank-line GL coding created when a match is saved |
 | `refundReasons` / `refundTasks` | `x_ar_refund_reason` / `x_ar_refund_task` | AR-ii summary rows vs AR2 tasks from the Excel |
@@ -118,12 +118,18 @@ Static site. ES modules. No bundler, no `package.json`, no lockfile, no environm
 index.html                 #app shell; loads js/main.js as a module
 diagram.html               Excalidraw viewer for docs/diagrams/*.excalidraw
 css/styles.css             tokens (light/dark), workspace, portal, invoice preview, ID overlay
-js/main.js                 delegated events + boot (loadSample → router → render)
+js/main.js                 delegated events + boot (restore or loadSample → router → render)
+js/ws-nav.js               workspace tabs, Save, UI actions, search
+js/portal-form.js          portal form coerce, dependent fields, Excel read
+js/bsu-actions.js          BSU parse / sample / save actions
+js/persist.js              versioned localStorage snapshot of the demo
+js/why.js                  Why hover texts, sourced from decisions and build notes
 js/state.js                S: tables + UI state
 js/schema.js               TABLES, roles, record producers, BANKS, choices (no DOM)
 js/notes.js                build-note ID registry
 js/records.js              case/invoice lifecycle, validation, numbering, daily jobs
 js/ledger.js               invoice/line amount due, lookups, customer name getter
+js/allocations.js          in-memory x_ar_allocation rows
 js/matching.js             manual allocate / remove; candidate ranking
 js/gltags.js               invoice lines, GL tags, coding state
 js/bsu.js                  CSV parse by bank template, Deposit IDs, sample CSV
@@ -134,13 +140,16 @@ js/cases.js                CSV cases + demo cases for other forms and jobs
 js/router.js               hash URLs
 js/util.js                 cents, fmt, esc, dates
 js/views/app.js            demo bar + persona render()
-js/views/workspace.js      workspace shell, lists, records, matching tabs
+js/views/workspace.js      workspace shell and landing page
+js/views/ws-lists.js       list menu, filters, columns, list page
+js/views/ws-record.js      record pages, matching tabs, coding, activity
 js/views/portal.js         portal pages and forms
 js/views/bsu.js            BSU upload page
 js/views/common.js         sn(), fieldHtml(), chips, related lists
 data/AR_form.csv           demo AR-i / AR-ix cases
 vendor/xlsx-0.18.5/        SheetJS CE 0.18.5, loaded on first Excel use
-tools/check.mjs            syntax, IDs, generated docs, modules, links
+tools/check.mjs            syntax, IDs, generated docs, modules, links, smoke tests
+tools/smoke.mjs            integer cents, BSU CSV parse, allocation caps
 tools/mapping.mjs          writes SERVICENOW_MAPPING.md
 tools/notes.mjs            writes docs/BUILD_NOTES.md
 tools/diagrams/            canvas generators (Python + convert.cjs)
@@ -178,11 +187,12 @@ node tools/check.mjs         # local: regenerates mapping + build notes if neede
 node tools/check.mjs --ci    # CI: fails if generated docs were stale
 node tools/mapping.mjs       # regenerate SERVICENOW_MAPPING.md only
 node tools/notes.mjs         # regenerate docs/BUILD_NOTES.md only
+node tools/smoke.mjs         # money-logic smoke tests (also run by check.mjs)
 ```
 
-`node tools/check.mjs` currently passes (23 scripts). It checks JS syntax, registered `sn("ID")` values, generated docs, module folders, and relative Markdown links.
+`node tools/check.mjs` checks JS syntax, registered `sn("ID")` values, generated docs, module folders, relative Markdown links, and the smoke tests.
 
-There is **no** build step, **no** unit-test runner, **no** linter, and **no** formatter config. Do not add those unless the owner asks. Manual UI check after a behaviour change: the click-through list formerly in `CLAUDE.md` is summarised under Checking below.
+There is **no** build step, **no** heavy test framework, **no** linter, and **no** formatter config. Manual UI check after a behaviour change: the click-through list formerly in `CLAUDE.md` is summarised under Checking below.
 
 Optional diagram rebuild (not needed to run the demo): see [`docs/diagrams/README.md`](docs/diagrams/README.md). That path uses Python plus a temporary `@excalidraw/excalidraw` install; it is not part of the app.
 
@@ -252,8 +262,8 @@ Useful demo records: `ARQ0001001` (AR-i, Link required before Generate invoice),
 ## Gotchas
 
 - **`file://` does not run the app.** Always use a static HTTP server.
-- **Reload resets everything.** Demo-only; there is no persistence layer.
-- **`S.matches` is the live allocation store.** `TABLES.allocations` describes the ServiceNow table; the demo does not keep a separate `S.allocations` array.
+- **Reload keeps demo state** in versioned `localStorage`. A schema or sample-data change bumps `PERSIST_VERSION` so a stale snapshot is ignored. **Reset demo** clears the snapshot.
+- **`S.allocations` is the live allocation store**, mirroring `x_ar_allocation`. Remove sets state Removed and keeps the record.
 - **Deposit IDs repeat.** Record URLs for deposits use the internal id (`js/router.js`).
 - **Suggested matches** are marked Future in the UI (BSU decision 29) but still usable in the demo. Matching remains manual.
 - **Allocations live in cents.** Mixing display dollars into `S` will corrupt totals.
@@ -270,7 +280,7 @@ Useful demo records: `ARQ0001001` (AR-i, Link required before Generate invoice),
 ## Out of scope unless the owner asks
 
 - Real ServiceNow instance, Glide APIs, SSO, ACLs enforcement, email, PDF generation utilities.
-- Persistence, multi-user concurrency, audit beyond the in-memory Record history mock.
+- Multi-user concurrency, a real backend, audit beyond the in-memory Record history mock.
 - Auto-matching, a payments table, credit notes, dunning, write-offs, ERP posting.
 - Defining the remaining catalogue forms (AR-vi … AR-viii, AR-xii, AR-xv).
 - Publishing or deploying the app.

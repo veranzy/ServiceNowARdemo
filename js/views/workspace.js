@@ -114,4 +114,5 @@ function homePage() {
 }
 
 export { depositGroups, listRows, filterOf } from "./ws-lists.js";
-export { splitPlan, agingOf, invoiceDoc } from "./ws-record.js";
+export { splitPlan, invoiceDoc } from "./ws-record.js";
+export { agingOf } from "./ws-lists.js";

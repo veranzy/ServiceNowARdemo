@@ -2,7 +2,9 @@
 
 Single source of truth for coding agents and new contributors. `CLAUDE.md` points here.
 
-This is a **clickable prototype** plus a requirements pack for a **ServiceNow accounts receivable app** (custom scoped app on App Engine). It is **not** a ServiceNow instance and it has **no backend**. Every screen is meant to map to something a ServiceNow developer can configure: tables, fields, record producers, portal widgets, workspace pages, UI actions, business rules, flows.
+This is a **clickable prototype** plus a requirements pack for a **ServiceNow accounts receivable app** (custom scoped app on App Engine, AR work in **Workspace UI**). It is **not** a ServiceNow instance and it has **no backend**.
+
+**Purpose.** Business end users — AR / finance staff and project-team staff, not ServiceNow developers — walk the demo to **sign off requirements**. What they see on workspace screens should match how a ServiceNow Workspace UI would look and behave, so sign-off matches what gets built. Every screen still maps to something a developer can configure: tables, fields, record producers, portal widgets, workspace pages, UI actions, business rules, flows.
 
 Live demo (deploys from `main` via GitHub Pages): https://veranzy.github.io/ServiceNowARdemo/
 
@@ -38,7 +40,7 @@ Two personas, switched in the demo bar. Default persona is **AR team · Workspac
 | Company project team | `x_ar.project_team` | Portal (`#/portal/…`) | Submits AR forms, follows **My requests**, replies on the ticket page |
 | Accounts receivable team | `x_ar.ar_team` | Workspace (`#/ws/…`) | Works cases, maintains master data, issues invoices, uploads bank CSVs, matches deposits **manually** |
 
-Demo bar (not part of the ServiceNow product): persona switch, **Show IDs**, **Why**, **Diagram**, **Reset demo**. Demo state is saved in versioned `localStorage` (`js/persist.js`). **Reset demo** restores the sample data. **Why** shows hover/focus text sourced from the decision log.
+Demo bar (not part of the ServiceNow product): persona switch, **Show IDs**, **Why**, **Diagram**, **Reset demo**. Demo state is saved in versioned `localStorage` (`js/persist.js`). **Reset demo** restores the sample data. **Why** shows hover/focus text in plain business language so end users can confirm or challenge the requirement. Decision IDs, build-note IDs and ServiceNow build terms appear in that hover only when **Show IDs** is also on.
 
 ### Portal screens
 
@@ -270,6 +272,8 @@ Useful demo records: `ARQ0001001` (AR-i, Link required before Generate invoice),
 - **Customer `.name` is a getter.** Do not assign `customer.name`; set `companyId` and the `companies` row.
 - **CSV case load swallows fetch failure** (`js/cases.js`): a missing CSV yields zero CSV cases rather than a hard error.
 - **Show IDs** is the demo-bar label. Build-note IDs themselves stay stable (`docs/BUILD_NOTES.md`).
+- **Why** hover text is for business sign-off. Keep ServiceNow jargon out of the default text.
+- **Workspace fidelity.** Do not add UI patterns that ServiceNow Workspace UI could not reasonably deliver. Demo-only chrome (demo bar, Show IDs, Why, Diagram, Reset demo, sample CSV, localStorage) is allowed if it stays off the product screens. Existing items to watch: Suggested matches tabs marked Future but still usable; invoice preview is browser print, not a generated PDF; daily invoice check and recon jobs are mock; Deposit ID *Match total* uses a confirm dialog.
 - **Invoice preview** is HTML + browser print, not a generated PDF attachment.
 - **Daily invoice check, recon auto-create, and recon reminders** run as mock jobs while sample data loads (`js/cases.js`), not as a real scheduler.
 - **Google Fonts** are loaded from the network in `index.html`. Offline demos still run; type may fall back.

@@ -1,6 +1,6 @@
 # Receivables Desk — ServiceNow AR prototype
 
-Clickable prototype and requirements pack for an **accounts receivable app on ServiceNow** (custom scoped app). It is a static browser demo: no backend, no build step, sample data only.
+Clickable prototype and requirements pack for an **accounts receivable app on ServiceNow** (custom scoped app, AR work in Workspace UI). Business users walk the demo to sign off requirements. It is a static browser demo: no backend, no build step, sample data only.
 
 Live demo: https://veranzy.github.io/ServiceNowARdemo/
 
@@ -29,7 +29,7 @@ Useful hashes:
 - Bank statement upload: http://localhost:8000/#/ws/bsu
 - End-to-end diagram: http://localhost:8000/diagram.html
 
-Reload keeps the demo state. **Reset demo** in the top bar restores the sample data. Turn on **Why** to hover or focus a tagged control and read the decision behind it.
+Reload keeps the demo state. **Reset demo** in the top bar restores the sample data. Turn on **Why** to hover or focus a tagged control and read, in plain language, what it does and why the requirement exists.
 
 There is no `npm install` and no compile step. The repo check is:
 

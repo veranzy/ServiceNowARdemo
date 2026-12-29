@@ -14,7 +14,7 @@ import { codingOf, invLinesOf, planTags } from "../gltags.js";
 import { reqCustName, custName, ctrNo, daysLabel, fieldHtml, icon, initials, invChip, invMoney, meterRow, depositChip, depositMoney, refLink, relatedTable, reqChip, sn } from "./common.js";
 
 const W = () => S.ui.ws;
-const mine = r => r.assignedTo === me()?.id;
+export const mine = r => r.assignedTo === me()?.id;
 
 // ---------- list definitions (list layouts + filters, i.e. list menu modules) ----------
 export const upOf = p => S.uploads.find(x => x.id === p.uploadId);   // BSU decision 23
@@ -32,6 +32,12 @@ export function depositGroups() {
 }
 /** BSU decision 38: a bank line's coding chip (Needs coding / Part coded / Coded). */
 export const codingChip = p => { const s = codingOf(p).state; return `<span class="chip ${s === "Coded" ? "c-ok" : s === "Part coded" ? "c-accent" : "c-warn"}">${s}</span>`; };
+/** Aging bucket of an issued, open invoice (#10 E10.11), as on the landing page: Current, 1–30 … 90+ days past due. */
+export function agingOf(i) {
+  if (i.state !== "issued" || invMoney(i).open <= 0) return "—";
+  const d = Math.round((today - new Date(i.due + "T00:00:00")) / DAY);
+  return d <= 0 ? "Current" : d <= 30 ? "1–30" : d <= 60 ? "31–60" : d <= 90 ? "61–90" : "90+";
+}
 const acCode = id => S.accountCodes.find(a => a.id === id)?.code || "", ccCode = id => S.costCentres.find(c => c.id === id)?.code || "";
 const CODING_FILTERS = ["coding", "needs_coding", "part_coded", "coded"];
 /** BSU decision 39: the vase an allocation fills (invoice line or collection item; Cash Bail: the case). */
@@ -220,14 +226,14 @@ export const LISTS = {
     newable: true
   }
 };
-const giroChip = k => { const c = activeGiroCase(k); return c ? `<span class="chip c-ok">GIRO active</span> ${refLink("requests", c.id, c.number)}` : `<span class="chip c-neutral">Not active</span>`; };
-const giroCaseChip = r => { const k = r.contractId ? ctrById(r.contractId) : null, cur = activeGiroCase(k);
+export const giroChip = k => { const c = activeGiroCase(k); return c ? `<span class="chip c-ok">GIRO active</span> ${refLink("requests", c.id, c.number)}` : `<span class="chip c-neutral">Not active</span>`; };
+export const giroCaseChip = r => { const k = r.contractId ? ctrById(r.contractId) : null, cur = activeGiroCase(k);
   if (r.state === "closed_incomplete" || r.state === "cancelled") return reqChip(r);
   if (r.state !== "closed_complete") return r.contractId ? `<span class="chip c-neutral">Open</span>` : `<span class="chip c-warn">Contract to link</span>`;
   return cur?.id === r.id ? `<span class="chip c-ok">Active</span>` : reqChip(r); };
-const ctrTypeChip = k => isShell(k) ? `<span class="chip c-warn">No contract</span>` : `<span class="chip c-neutral">Contract</span>`;
-const ctrStatusChip = k => { const s = isShell(k) ? ["Open", "c-ok"] : ctrStatus(k); return `<span class="chip ${s[1]}">${s[0]}</span>`; };
-const issuedOf = custId => S.invoices.filter(i => i.customerId === custId && i.state === "issued");
+export const ctrTypeChip = k => isShell(k) ? `<span class="chip c-warn">No contract</span>` : `<span class="chip c-neutral">Contract</span>`;
+export const ctrStatusChip = k => { const s = isShell(k) ? ["Open", "c-ok"] : ctrStatus(k); return `<span class="chip ${s[1]}">${s[0]}</span>`; };
+export const issuedOf = custId => S.invoices.filter(i => i.customerId === custId && i.state === "issued");
 
 /** UIX decision 15: AR request open lists, one per AR form. A form gets its list when the form is built: add one entry here.
  *  `cols` = column keys of LISTS.requests.cols, in display order (the same set for every form for now; edit per form to customise). */
@@ -321,4 +327,4 @@ export function setCodingBar(rows) {
     <button type="button" class="btn small primary" data-setcoding="1"${n ? "" : " disabled"}>Apply to ${n} line${n === 1 ? "" : "s"}</button></div></div>`;
 }
 
-export { MENU, CODING_FILTERS, acCode, ccCode, vaseLink, allocRows, itemChip, W, mine };
+export { MENU, CODING_FILTERS, acCode, ccCode, vaseLink, allocRows, itemChip, W };

@@ -12,7 +12,7 @@ export const sn = id => {
   const text = noteText(id);
   if (text === null) console.warn(`Unregistered build note ID: ${id}`);
   const lockedIx = S.ui.persona === "project" && S.ui.portal?.page === "form" && S.ui.portal?.formCode === "AR-ix";
-  const why = S.ui.why && !lockedIx ? whyText(id) : null;
+  const why = S.ui.why && !lockedIx ? whyText(id, { notes: S.ui.notes }) : null;
   return ` data-snid="${esc(id)}" data-sn="${esc(text ?? "")}"${S.ui.notes ? ` title="${esc(`${id}: ${text ?? ""}`)}"` : ""}${why ? ` data-why="${esc(why)}" tabindex="0"` : ""}`;
 };
 

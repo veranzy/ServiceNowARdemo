@@ -13,7 +13,7 @@ import { allocate, candidateList, depositCandidates, targetById } from "../match
 import { codingOf, invLinesOf, planTags } from "../gltags.js";
 import { reqCustName, custName, ctrNo, daysLabel, fieldHtml, icon, initials, invChip, invMoney, meterRow, depositChip, depositMoney, refLink, relatedTable, reqChip, sn } from "./common.js";
 
-import { LISTS, CODING_FILTERS, acCode, ccCode, vaseLink, allocRows, itemChip, codingChip, depositGroups, filterOf, REQ_FORM_LISTS } from "./ws-lists.js";
+import { LISTS, CODING_FILTERS, acCode, ccCode, vaseLink, allocRows, itemChip, codingChip, depositGroups, filterOf, REQ_FORM_LISTS, agingOf, giroChip, giroCaseChip, ctrTypeChip, ctrStatusChip, issuedOf, mine } from "./ws-lists.js";
 
 const W = () => S.ui.ws;
 
@@ -369,12 +369,6 @@ const giroHistory = (k, id, keep = KEEP_COLS) => giroCases(k).length || keep ? s
   ${giroCases(k).length ? "" : `<tr><td colspan="7" class="empty small">No AR-ix cases on this contract yet.</td></tr>`}
   </tbody></table></div></section>`)   // CCI decision 19: columns shown when empty (customers, contracts)
   : sec(id, "GIRO history", 0, `<section class="rel"${sn(id)}><header><h3>GIRO history <span class="count">0</span></h3></header><p class="empty small">No AR-ix cases on this contract yet.</p></section>`);
-/** Aging bucket of an issued, open invoice (#10 E10.11), as on the landing page: Current, 1–30 … 90+ days past due. */
-export function agingOf(i) {
-  if (i.state !== "issued" || invMoney(i).open <= 0) return "—";
-  const d = Math.round((today - new Date(i.due + "T00:00:00")) / DAY);
-  return d <= 0 ? "Current" : d <= 30 ? "1–30" : d <= 60 ? "31–60" : d <= 90 ? "61–90" : "90+";
-}
 /** "New" button in a related tab header (#10): opens a new record prefilled with its parent. */
 const newBtn = (table, label, p, id = `UA-${CODE[table]}-newrel`) => `<button type="button" class="btn small" data-new="${table}"${p.contract ? ` data-prefill-contract-ref="${p.contract}"` : ""}${p.customer ? ` data-prefill-customer="${p.customer}"` : ""}${p.request ? ` data-prefill-request="${p.request}"` : ""}${sn(id)}>${esc(label)}</button>`;
 /** Invoice document (CCI decision 13): what the PDF generated on Issue would show. Draft template, wording to confirm. */

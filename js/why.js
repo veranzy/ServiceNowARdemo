@@ -1,44 +1,46 @@
-// Hover context for the demo: why a screen, field or action exists. Texts are taken from the decision
-// log, module decisions, schema notes and build notes. No invented rationale. Demo tooling only.
+// Hover context for business sign-off. Default text is plain language: what the control does and why
+// the requirement exists. Decision and build-note IDs, and ServiceNow build terms, appear only when
+// Show IDs is on. Texts are taken from the decision log and build notes. Demo tooling only.
 export const WHY = {
-  "PT-05": { ref: "D4", text: "The project team raises the AR form as a record producer; it creates an AR request case worked in the workspace." },
-  "PT-09": { ref: "D4", text: "Submit creates an AR request case. A form is a request and never changes master data by itself (D22)." },
-  "PT-14": { ref: "D9", text: "The portal offers 16 AR forms, AR-i to AR-xvi; each built form is a record producer." },
-  "PT-15": { ref: "D4", text: "Each active catalogue tile opens that form's record producer." },
-  "PT-10": { ref: "D19", text: "My requests shows cases the user raised, was named requester of, or is CC'd on." },
-  "PT-30": { ref: "D19", text: "Every AR form starts with General information: requester name, department, email from SSO (read-only) and a CC list." },
-  "PT-25": { ref: "D14", text: "The customer is searched first; a new customer is added only when not found." },
-  "REQ.customer": { ref: "D14", text: "The customer is searched first; a new customer is added only when not found." },
-  "PT-20": { ref: "D15", text: "Billing is contract level: customer, contract, billing lines, invoices. Bill-to sits on the contract (D16)." },
-  "PT-28": { ref: "D15", text: "Billing with no contract is filed under the customer's No contract record for that department, so the hierarchy always holds." },
-  "PT-23": { ref: "D10", text: "Customer documents are filed on the customer once and reused by later requests. AR files them by hand (D31)." },
-  "PT-43": { ref: "D13", text: "Each billing line items row is saved as a billing line linked to the case and the contract; it prints on the invoice and has no billing logic of its own." },
-  "PT-50": { ref: "D30", text: "AR-iii, AR-iv and AR-v share one Collections form. Collection type is the first question after General information." },
-  "PT-36": { ref: "D22", text: "Forms only read master data. AR-i shows the contract's GIRO status read-only; GIRO changes only through AR-ix." },
-  "WS-01": { ref: "D17", text: "The AR workspace follows the Horizon Design System workspace templates. The portal keeps its own look." },
-  "WS-03": { ref: "D3", text: "The AR team uses the workspace only; the project team uses the portal only." },
-  "REQ.link_customer": { ref: "D31", text: "AR sets up the customer by hand, then links the case with Link Customer Reference. Nothing is created or copied automatically." },
-  "REQ.link_contract": { ref: "D31", text: "AR sets up the contract by hand, then links the case with Link Contract Reference. AR-i Closed complete needs both links." },
-  "UA-REQ-geninv": { ref: "D13", text: "AR drafts invoices with Generate invoice, one draft per click. Later recurring periods come from the billing schedule on the contract." },
-  "UA-INV-issue": { ref: "D2", text: "The app is the system of record for invoices. Issue is blocked until Approval date is set." },
-  "INV.payment_status": { ref: "D39", text: "Payment status (Unpaid / Part paid / Paid) is calculated from allocations to the invoice lines." },
-  "BSU-01": { ref: "D32", text: "A bank statement upload is an RITM: one per bank account per statement day. Saving it creates the Bank statements rows." },
-  "BSU-03": { ref: "D6", text: "Bank statements arrive as CSV exports, imported once a day for the previous day, deposits only." },
-  "UA-BSU-save": { ref: "D7", text: "Money received is only ever a BSU deposit. There is no separate payments table." },
-  "LST-DEP": { ref: "D7", text: "Bank lines are BSU deposits loaded from the daily CSV. Matching is done on the line, invoice or Collections case." },
-  "UA-DEP-newalloc": { ref: "D5", text: "No auto-matching. AR matches deposits to invoices or Collections cases by hand." },
-  "UA-INV-newalloc": { ref: "D5", text: "No auto-matching. AR matches deposits to invoices by hand from Allocations, New allocation." },
-  "UA-REQ-newalloc": { ref: "D29", text: "A BSU deposit can be matched to an open Collections case as well as to an issued invoice. Still manual only (D5)." },
-  "ALC.invoice_line": { ref: "D39", text: "An allocation pours an amount from one bank line into one invoice line. It cannot exceed the unmatched deposit or the line amount due." },
-  "ALC.collection_item": { ref: "D39", text: "An allocation pours an amount from one bank line into one collection item. AR-v Cash Bail is still matched at case level." },
-  "RL-DEP-GLT": { ref: "D38", text: "GL tagging is done at bank line level. Saving a match creates the line's GL tags; AR confirms them on the Coding tab." },
-  "UA-GLT-confirm": { ref: "D38", text: "Confirm coding marks tags that have both an account code and a cost centre as Confirmed." },
-  "REQ-GIRO": { ref: "D21", text: "There is no GIRO table. AR sets GIRO status and the active GIRO case on the contract by hand from the AR-ix case." },
-  "CON.giro_status": { ref: "D22", text: "Forms only read master data. GIRO changes only through an AR-ix; AR updates the contract in the workspace." },
-  "PT-81": { ref: "D35", text: "AR-xi and AR-xvi have no portal form. AR creates the case in the workspace and picks the requester." }
+  "PT-05": { ref: "D4", text: "This form is how the project team asks Accounts Receivable to bill a customer. Sending it opens a case for AR to work. The form itself does not change customer or contract records." },
+  "PT-09": { ref: "D4", text: "Submit sends the request to Accounts Receivable as a new case. AR then checks the details and does the billing work." },
+  "PT-14": { ref: "D9", text: "The catalogue lists the 16 AR forms. Each ready form opens its own request. Forms still marked to be defined are placeholders." },
+  "PT-15": { ref: "D4", text: "Choosing a ready form opens that request so the project team can fill it in and send it to AR." },
+  "PT-10": { ref: "D19", text: "My requests shows cases you raised, cases AR named you as requester of, and cases you were copied on." },
+  "PT-30": { ref: "D19", text: "Every AR form starts with who is asking, their department, their email, and optional people to copy. Copied people can follow the case." },
+  "PT-25": { ref: "D14", text: "Search for the customer first. Add a new customer only if the search finds none, so the same customer is not created twice." },
+  "REQ.customer": { ref: "D14", text: "Search for the customer first. Add a new customer only if the search finds none." },
+  "PT-20": { ref: "D15", text: "Billing sits under a contract. The bill-to person is kept on that contract, not typed fresh on every request unless the contract is new." },
+  "PT-28": { ref: "D15", text: "If no contract is needed, billing is filed under that customer's No contract record for the department, so every invoice still has a home." },
+  "PT-23": { ref: "D10", text: "Customer papers such as the signed contract and company registration are kept once on the customer and reused. AR files them; the form does not update the customer record by itself." },
+  "PT-43": { ref: "D13", text: "Billing line items break the invoice into printed lines. They do not create extra invoices or change the billing schedule." },
+  "PT-50": { ref: "D30", text: "AR-iii, AR-iv and AR-v share one Collections form. The first question after General information is the collection type." },
+  "PT-36": { ref: "D22", text: "This form only shows whether GIRO is already on the contract. Changing GIRO is a separate AR-ix request; AR updates the contract afterwards." },
+  "WS-01": { ref: "D17", text: "AR works in this workspace: lists, open records, and actions on the record. The project team stays on the portal." },
+  "WS-03": { ref: "D3", text: "The AR team uses the workspace only. The project team uses the portal only. The two jobs stay separate." },
+  "REQ.link_customer": { ref: "D31", text: "After AR has set up the customer, they link that customer to this case. The request does not create the customer automatically." },
+  "REQ.link_contract": { ref: "D31", text: "After AR has set up the contract, they link it to this case. An AR-i case cannot be closed complete until both customer and contract are linked." },
+  "UA-REQ-geninv": { ref: "D13", text: "Generate invoice drafts one invoice from this case. Each click makes another draft. Later months of a recurring contract come from the billing schedule, not from this button." },
+  "UA-INV-issue": { ref: "D2", text: "This app is where invoices are issued. An invoice cannot be issued until an Approval date is entered." },
+  "INV.payment_status": { ref: "D39", text: "Unpaid, Part paid and Paid are worked out from money matched to the invoice lines. Staff do not type this status." },
+  "BSU-01": { ref: "D32", text: "Each bank-statement upload covers one bank account for one statement day. Saving it records the deposits from that file." },
+  "BSU-03": { ref: "D6", text: "AR uploads yesterday's bank CSV once a day. Only incoming deposits are kept for matching." },
+  "UA-BSU-save": { ref: "D7", text: "Money received is always a deposit from the bank statement. There is no separate payments list." },
+  "LST-DEP": { ref: "D7", text: "Each row is one deposit from the bank file. AR matches that deposit to an invoice or a Collections case from the deposit, invoice or case." },
+  "UA-DEP-newalloc": { ref: "D5", text: "Matching is always done by AR. The system never matches a deposit to an invoice on its own." },
+  "UA-INV-newalloc": { ref: "D5", text: "From the invoice, AR chooses the deposit and the amount to match. Nothing is matched automatically." },
+  "UA-REQ-newalloc": { ref: "D29", text: "A deposit can pay an open Collections case as well as an invoice. AR still makes the match by hand." },
+  "ALC.invoice_line": { ref: "D39", text: "A match puts part of one deposit onto one invoice line. The amount cannot be more than what is left on the deposit or still due on that line." },
+  "ALC.collection_item": { ref: "D39", text: "A match puts part of one deposit onto one collection item. Cash Bail is still matched to the case as a whole until its own lines are defined." },
+  "RL-DEP-GLT": { ref: "D38", text: "When a match is saved, the bank line gets GL coding for the matched amount. AR checks and confirms that coding on this tab." },
+  "UA-GLT-confirm": { ref: "D38", text: "Confirm coding accepts rows that already have both an account code and a cost centre." },
+  "REQ-GIRO": { ref: "D21", text: "GIRO lives on the contract. AR turns it on or off from the AR-ix case, then closes the case. A contract can have only one active GIRO." },
+  "CON.giro_status": { ref: "D22", text: "The request form only shows GIRO status. AR changes GIRO on the contract after the AR-ix case is processed." },
+  "PT-81": { ref: "D35", text: "AR-xi and AR-xvi are not raised on the portal. AR opens the case in the workspace and names the requester, who can then follow it in My requests." }
 };
 
-export const whyText = id => {
+export function whyText(id, { notes } = {}) {
   const w = WHY[id];
-  return w ? `${w.ref}: ${w.text}` : null;
-};
+  if (!w) return null;
+  return notes ? `${w.ref} · ${id}: ${w.text}` : w.text;
+}

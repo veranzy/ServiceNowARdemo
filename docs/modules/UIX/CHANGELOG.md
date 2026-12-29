@@ -19,3 +19,4 @@
 | 2026-12-20 | D33: demo bar **Diagram** link opens `diagram.html` at the part matching the screen (a table's box, the BSU step or the core flow). Demo tooling; no IDs added or retired. |
 | 2026-12-29 | Mapping and tools now say **Show IDs** (the demo-bar label) instead of *Build notes*. Unused `ar5.png` and leftover `S.items` removed. |
 | 2026-12-29 | Demo state is saved in versioned `localStorage`. **Reset demo** is a filled control in the demo bar and restores the sample data. |
+| 2026-12-29 | Demo bar **Why** toggle: hover or focus a tagged element to see the decision behind it. Texts come from `docs/DECISIONS.md` and the build notes. Off on the locked AR-ix portal form. |

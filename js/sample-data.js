@@ -7,6 +7,8 @@ import { DAY, cents, today, uid } from "./util.js";
 import { depositId } from "./bsu.js";
 import { assignContractIds, itemCalc, resetAudit } from "./records.js";
 import { withCompany } from "./ledger.js";
+import { allocate } from "./matching.js";
+import { invLinesOf } from "./gltags.js";
 import { render } from "./views/app.js";
 
 // Sample dates are authored as if "today" were SAMPLE_AS_OF, then shifted so the demo
@@ -417,5 +419,16 @@ export function loadSample() {
   assignContractIds();   // CCI 2026-11-16: system Contract ID on every contract and No contract record
   for (const t of ["customers", "contacts", "bankAccounts"]) for (const r of S[t]) r.active ??= true;   // CCI decision 12
   S.contacts.forEach((c, n) => { c.requestor ??= n % 2 ? "u_pm2" : "u_pm1"; }); S.documents.forEach((d, n) => { d.requestor ??= n % 2 ? "u_pm1" : "u_pm2"; });   // #10 E10.1–E10.2
-  return loadCases().then(() => { initCoding(); render(); });   // BSU decision 38, CCI decision 26: invoice lines and GL tags for the demo data
+  return loadCases().then(() => { initCoding(); enrichDemo(); render(); });   // BSU decision 38, CCI decision 26: invoice lines and GL tags for the demo data
+}
+
+/** Extra demo matches so invoice lists show Paid / Part paid, not only Unpaid. Manual allocations, as AR would make them (D5). */
+function enrichDemo() {
+  const inv = n => S.invoices.find(i => i.number === n);
+  const lineOf = i => invLinesOf(i)[0];
+  const free = p => p && !S.allocations.some(a => a.depositId === p.id && a.status === "accepted");
+  const i54 = inv("INV-10054"), p54 = S.deposits.find(p => (p.reference || "").includes("INV-10054"));
+  if (i54 && free(p54) && lineOf(i54)) allocate(p54.id, lineOf(i54).id, p54.amount, "Part payment of milestone 2");
+  const i41 = inv("INV-10041"), p41 = S.deposits.find(p => (p.reference || "").includes("10041"));
+  if (i41 && free(p41) && lineOf(i41)) allocate(p41.id, lineOf(i41).id, Math.min(p41.amount, lineOf(i41).total), "Harbourline August warehouse services");
 }

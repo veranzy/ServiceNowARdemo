@@ -163,6 +163,7 @@ document.addEventListener("keydown", e => {
 document.addEventListener("change", e => {
   const el = e.target;
   if (el.id === "notesToggle") { S.ui.notes = el.checked; return render(); }
+  if (el.id === "whyToggle") { S.ui.why = el.checked; return render(); }
   if (el.dataset.glt) { const [id, k] = el.dataset.glt.split(":"); editTag(id, k, k === "amount" ? cents(el.value) : el.value); return render(); }   // BSU decision 38
   if (el.dataset.glrem) { const [pid, k] = el.dataset.glrem.split(":"); editRemainder(pid, k, el.value); return render(); }
   if (el.dataset.linkctr) { const tab = W().tabs.find(x => x.key === el.dataset.linkctr); if (tab) tab.linkCtr = el.value || null; return; }

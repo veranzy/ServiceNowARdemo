@@ -43,6 +43,8 @@ function demoBar() {
     <span class="sp"></span>
     <label class="switch" title="Purple ID tags for change requests: write '<ID> - <change>'"><input type="checkbox" id="notesToggle"${S.ui.notes ? " checked" : ""}><span>Show IDs</span></label>
     ${S.ui.notes ? `<span class="db-hint">Alt/Option+click an element to copy its ID</span>` : ""}
+    <label class="switch" title="Hover or focus a tagged element to see why it exists"><input type="checkbox" id="whyToggle"${S.ui.why ? " checked" : ""}><span>Why</span></label>
+    ${S.ui.why ? `<span class="db-hint">Hover or Tab to a control for the decision behind it</span>` : ""}
     <a class="btn small ghost db-link" href="diagram.html${diagramHash()}" title="End-to-end diagram (Excalidraw): core flow and data model, opened at this screen">Diagram</a>
     <button type="button" class="btn small db-reset" id="resetDemo" title="Restore the sample data and clear saved demo state">Reset demo</button>
   </div>`;

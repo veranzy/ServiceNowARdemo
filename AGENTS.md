@@ -96,8 +96,8 @@ Billing hierarchy (D15): **customer › contract › billing lines › invoices*
 | `matches` | *(demo only)* | `S.matches[depositId]` holds accepted allocations. Schema table is `allocations` / `x_ar_allocation` |
 | `colItems` | `x_ar_collection_item` | Collections rows as matchable items. AR-v Cash Bail is still matched at case level |
 | `glTags` | `x_ar_gl_tag` | Bank-line GL coding created when a match is saved |
-| `refundReasons` / `refundTasks` | `x_ar_refund_reason` / task table | AR-ii summary rows vs AR2 tasks from the Excel |
-| `ar10Payees` / `ar10Tasks` | payee rows / AR10 tasks | AR-x |
+| `refundReasons` / `refundTasks` | `x_ar_refund_reason` / `x_ar_refund_task` | AR-ii summary rows vs AR2 tasks from the Excel |
+| `ar10Payees` / `ar10Tasks` | `x_ar_ar10_payee` / `x_ar_ar10_task` | AR-x |
 | `colTx`, `colAlloc`, `ar5Lines` | portal multi-row sets | Collections form rows; stored as collection items after submit |
 | `costCentres`, `accountCodes` | master data | Coding on billing lines, invoice lines, GL tags |
 | `reconAccounts` | `x_ar_recon_account` | Deposit / imprest / bank recon accounts (D37) |

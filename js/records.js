@@ -669,7 +669,7 @@ export function cancelInvoice(id) {
   const i = S.invoices.find(x => x.id === id); if (!i) return "Record not found.";
   if ((invoiceUse().applied[i.id] || 0) > 0) return "A BSU deposit is matched to this invoice. Remove the match first.";
   i.state = "cancelled";
-  for (const m of Object.values(S.matches)) if (m && m.status === "proposed" && m.allocations.some(a => a.invoiceId === i.id)) { m.status = "unmatched"; m.allocations = []; m.reason = `Proposal removed: ${i.number} was cancelled.`; }
+  for (const a of S.allocations) if (a.status === "proposed" && a.invoiceId === i.id) { a.status = "removed"; a.reason = `Proposal removed: ${i.number} was cancelled.`; }
   const r = reqById(i.requestId);
   if (r) { journal(r, "work_note", `Invoice ${i.number} was cancelled.`); updateBilled(r); }
   return null;
@@ -677,7 +677,7 @@ export function cancelInvoice(id) {
 
 /** Generic form save: coerce values by field type, validate, write. Returns {errors} or {rec}. */
 export function saveRecord(table, id, raw) {
-  // BSU decision 21: New allocation (from a deposit, invoice or Collections case). Manual only (D5); stored on the deposit's match.
+  // BSU decision 21: New allocation (from a deposit, invoice or Collections case). Manual only (D5); stored on S.allocations.
   if (table === "allocations") {
     // BSU decision 39: the allocation fills one invoice line or one collection item (AR-v Cash Bail: the case, until its table is defined)
     const errors = {}, cb = raw.requestId && S.requests.find(x => x.id === raw.requestId)?.colCategory === "cash_bail";

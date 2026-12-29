@@ -9,6 +9,7 @@ import { DAY, esc, fmt, isoToday, nameSim, today } from "../util.js";
 import { acctById, acctLabel, yesterday } from "../bsu.js";
 import { BANKS } from "../schema.js";
 import { acctType, bsuPage } from "./bsu.js";
+import { acceptedAll, acceptedOf, matchOf } from "../allocations.js";
 import { allocate, candidateList, depositCandidates, targetById } from "../matching.js";
 import { codingOf, invLinesOf, planTags } from "../gltags.js";
 import { reqCustName, custName, ctrNo, daysLabel, fieldHtml, icon, initials, invChip, invMoney, meterRow, depositChip, depositMoney, refLink, relatedTable, reqChip, sn } from "./common.js";
@@ -38,7 +39,7 @@ const CODING_FILTERS = ["coding", "needs_coding", "part_coded", "coded"];
 const vaseLink = a => { if (a.invLineId) { const l = S.invLines.find(x => x.id === a.invLineId), i = S.invoices.find(x => x.id === a.invoiceId); return `${refLink("invoices", a.invoiceId, i?.number)} · ${refLink("invLines", a.invLineId, `line ${l?.seq ?? "?"}`)}`; }
   if (a.colItemId) { const c = S.colItems.find(x => x.id === a.colItemId); return `${refLink("colItems", a.colItemId, c?.number)} <span class="chip c-neutral">${esc(recById("requests", a.requestId)?.number || "")}</span>`; }
   return a.requestId ? `${refLink("requests", a.requestId, recById("requests", a.requestId)?.number)} <span class="chip c-neutral">Cash Bail</span>` : refLink("invoices", a.invoiceId); };
-const allocRows = test => { const out = []; for (const [pid, m] of Object.entries(S.matches)) { if (!m || m.status !== "accepted") continue; for (const a of m.allocations) if (test(a, pid)) out.push({ pid, a, m }); } return out; };
+const allocRows = test => acceptedAll().filter(a => test(a, a.depositId)).map(a => ({ pid: a.depositId, a, m: matchOf(a.depositId) }));
 const itemChip = x => `<span class="chip ${x.state === "closed_complete" ? "c-ok" : x.state === "closed_incomplete" ? "c-bad" : x.state === "work_in_progress" ? "c-accent" : "c-neutral"}">${esc(TABLES.colItems.fields.find(f => f.key === "state").choices.find(c => c[0] === x.state)?.[1] || x.state || "—")}</span>`;
 const LISTS = {
   requests: {
@@ -409,13 +410,13 @@ function listView(table, filter, menuOpen) {
 export const rmCell = (pid, idx) => { const k = `${pid}|${idx}`;
   return S.ui.rmAlloc === k ? `<span class="row start nowrap"><button type="button" class="btn small bad" data-rmok="${esc(k)}"${sn("UA-ALC-remove")}>Confirm remove</button><button type="button" class="btn small" data-rmkeep="1">Keep</button></span>`
     : `<button type="button" class="btn small" data-rmalloc="${esc(k)}"${sn("UA-ALC-remove")}>Remove</button>`; };
-const idxOf = (pid, a) => S.matches[pid]?.allocations.indexOf(a) ?? -1;
+const idxOf = (pid, a) => acceptedOf(pid).indexOf(a);
 
 // ---------- BSU decision 28: Deposit ID page (lines first; match per line or by the Deposit ID total) ----------
 function depIdPage(m) {
   const g = depositGroups().find(x => x.id === m.id);
   if (!g) return `<div class="page"><p class="empty">Deposit ID ${esc(String(m.id).split("~")[0])} isn't here. Uploads made during a demo last only until the page reloads.</p><button type="button" class="btn" data-list="uploads:all">Statement uploads</button></div>`;
-  const a = acctById(g.bankAccountId), allocs = g.lines.flatMap(p => (S.matches[p.id]?.status === "accepted" ? S.matches[p.id].allocations : []).map(x => ({ p, a: x })));
+  const a = acctById(g.bankAccountId), allocs = g.lines.flatMap(p => acceptedOf(p.id).map(x => ({ p, a: x })));
   const pseudo = { id: "g", amount: g.unmatched, payer: g.lines[0].payer, reference: g.lines.map(p => p.reference).join(" "), bankAccountId: g.bankAccountId, date: g.statementDate };
   const sug = g.unmatched > 0 ? candidateList(pseudo, null).slice(0, 10) : [];
   const tabs = [
@@ -639,7 +640,7 @@ function ribbon(table, rec, tab) {
       : [w("Imprest account", esc(ch("impAccount"))), w("Month / year", esc(rec.reconMonth ? `${rec.reconMonth.slice(5, 7)}/${rec.reconMonth.slice(0, 4)}` : "—")),
         w("Documents", `${[rec.impCashbook, rec.impBankRecon, rec.impBankStmt].filter(Boolean).length} PDF`, rec.impBankRecon ? "Cashbook, bank recon, bank statement" : "Cashbook, bank statement")];
   } else if (table === "requests" && isCol(rec)) {
-    const matched = Object.values(S.matches).filter(m => m && m.status === "accepted").flatMap(m => m.allocations).filter(a => a.requestId === rec.id).reduce((s, a) => s + a.amount, 0);
+    const matched = acceptedAll().filter(a => a.requestId === rec.id).reduce((s, a) => s + a.amount, 0);
     ws = [w("Collection type", esc(rec.colType || "—")), w("Total Amount", `SGD ${fmt(rec.amount)}`), w("BSU deposits matched", `SGD ${fmt(matched)}`, rec.amount ? `${fmt(Math.max(0, rec.amount - matched))} still to match` : "", bar(matched, rec.amount, "var(--ok)"))];
   } else if (table === "requests") {
     const ls = reqLines(rec), inv = S.invoices.filter(i => i.requestId === rec.id && i.state !== "cancelled");
@@ -811,7 +812,7 @@ const newAllocBtn = (from, id) => `<button type="button" class="btn small" data-
 const tgtLink = i => i.kind === "case" ? `${refLink("requests", i.id, i.number)} <span class="chip c-neutral">Collection case · ${esc(i.form)}</span>` : refLink("invoices", i.id, i.number);
 /** Deposit: ranked open invoices and Collections cases, each with a Match button (applies the default amount). */
 function depositSuggestions(rec) {
-  const m = S.matches[rec.id], rows = depositMoney(rec).unapplied > 0 ? candidateList(rec, m).slice(0, 10) : [];
+  const m = matchOf(rec.id), rows = depositMoney(rec).unapplied > 0 ? candidateList(rec, m).slice(0, 10) : [];
   return future(rt("Suggested matches", "invoices", rows, [["Invoice or case", x => tgtLink(x.i)], ["Customer", x => esc(x.i.customer || "—")], ["Due", x => dueTxt(x.i)],
     ["Open", x => fmt(x.st.open), "num"], ["Why suggested", x => whyChips(x.sg, x.i)], ["", x => matchBtn(rec.id, x.i.id, `deposits:${rec.id}`)]],
     { id: "RL-DEP-SUG", intro: FUTURE_NOTE, empty: depositMoney(rec).unapplied > 0 ? "No open invoices or Collections cases. Use Allocations › New allocation." : "This deposit is fully matched." }));
@@ -931,8 +932,8 @@ function related(table, rec) {
   }
   if (table === "invoices" || table === "deposits") {
     const rows = [];
-    for (const [pid, m] of Object.entries(S.matches)) { if (!m || m.status === "rejected") continue;
-      for (const a of m.allocations) if ((table === "invoices" && a.invoiceId === rec.id) || (table === "deposits" && pid === rec.id)) rows.push({ pid, a, m }); }
+    for (const a of S.allocations) { if (!a || a.status === "rejected" || a.status === "removed") continue;
+      if ((table === "invoices" && a.invoiceId === rec.id) || (table === "deposits" && a.depositId === rec.id)) rows.push({ pid: a.depositId, a, m: matchOf(a.depositId) || { status: a.status, reason: a.reason } }); }
     const cols = table === "invoices"
       ? [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Invoice line", x => vaseLink(x.a)], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.m.status === "accepted" ? rmCell(x.pid, idxOf(x.pid, x.a)) : ""]]
       : [["Invoice line or collection item", x => vaseLink(x.a)], ["Customer", x => esc(x.a.requestId ? custName(recById("requests", x.a.requestId)?.customerId) : recById("invoices", x.a.invoiceId)?.customer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.m.status === "accepted" ? rmCell(x.pid, idxOf(x.pid, x.a)) : ""]];

@@ -160,8 +160,9 @@ export function loadSample() {
   // uploads are made the morning after the statement day
   for (const u of S.uploads) { const d = new Date(u.statementDate + "T00:00:00"); d.setDate(d.getDate() + 1); u.uploadedAt = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) + u.uploadedAt.slice(10); }
   S.bsu = { acctId: S.bankAccounts[0].id, date: "", text: "", fileName: "", parsed: null, error: "" };
-  S.matches = {}; S.pick = {}; S.isSample = true;
-  for (const [pid, iid, amt] of filler) S.matches[pid] = { status: "accepted", method: "manual", exception: "none", allocations: [{ invoiceId: iid, amount: amt }], reason: "Matched manually.", by: "u_ar1" };
+  S.allocations = []; S.pick = {}; S.isSample = true;
+  for (const [pid, iid, amt] of filler) S.allocations.push({ id: uid("a"), aid: null, number: "", depositId: pid, invoiceId: iid, invLineId: null, requestId: null, colItemId: null, amount: amt, status: "accepted", exception: "none", reason: "Matched manually.", by: "u_ar1" });
+  S.allocations.forEach((a, n) => { a.aid = a.id; a.number = "ALC" + String(1001 + n).padStart(7, "0"); });
 
   // AR request cases raised by the project team: [key, by, customer, contract, billing, title, amount, opened, state, assigned, invoiceNo, periodFrom, periodTo, po, details, activity]
   const invByNo = n => S.invoices.find(i => i.number === n);

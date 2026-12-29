@@ -2,6 +2,7 @@
 // 1. JS syntax  2. literal build-note IDs are registered  3. generated docs regenerated and in sync
 // 4. every module folder is complete and listed in the index  5. relative links in the docs resolve
 // 6. drift: field / build-note IDs quoted in module specs exist in the schema and the registry (warning)
+// 7. money smoke tests (integer cents, BSU CSV parse, allocation caps)
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -88,6 +89,10 @@ for (const f of walk(ROOT, [".md"])) {
     });
   }
 }
+
+// 7. Smoke tests
+try { execFileSync(process.execPath, [join(ROOT, "tools/smoke.mjs")], { cwd: ROOT, stdio: "inherit" }); }
+catch { errors.push("tools/smoke.mjs failed"); }
 
 for (const w of warnings) console.log(`warn  ${w}`);
 for (const e of errors) console.log(`ERROR ${e}`);

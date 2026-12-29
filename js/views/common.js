@@ -34,8 +34,7 @@ export function invChip(i) {
   return `<span class="chip c-warn">Issued · unpaid</span>`;
 }
 export function depositMoney(p) {
-  const m = S.matches[p.id];
-  const applied = m && m.status === "accepted" ? m.allocations.reduce((s, a) => s + a.amount, 0) : 0;
+  const applied = S.allocations.filter(a => a.depositId === p.id && a.status === "accepted").reduce((s, a) => s + a.amount, 0);
   const state = applied <= 0 ? "Unmatched" : applied >= p.amount ? "Matched" : "Part matched";
   return { applied, unapplied: p.amount - applied, state };
 }

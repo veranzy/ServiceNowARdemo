@@ -21,3 +21,4 @@
 | 2026-12-29 | Demo state is saved in versioned `localStorage`. **Reset demo** is a filled control in the demo bar and restores the sample data. |
 | 2026-12-29 | Demo bar **Why** toggle: hover or focus a tagged element to see the decision behind it. Texts come from `docs/DECISIONS.md` and the build notes. Off on the locked AR-ix portal form. |
 | 2026-12-29 | **Why** hover text rewritten in plain business language for requirements sign-off. Decision IDs, build-note IDs and ServiceNow build terms appear only when **Show IDs** is also on. |
+| 2026-12-29 | **Why** no longer overrides the sticky workspace header, so turning Why on does not leave a blank strip under the demo bar. |

@@ -289,6 +289,7 @@ body.sn-why [data-why]{outline-offset:2px}
 body.sn-why [data-why]:hover,body.sn-why [data-why]:focus{outline:1px dashed var(--accent)}
 body.sn-why [data-why]:hover::after,body.sn-why [data-why]:focus::after{content:attr(data-why);position:absolute;left:0;top:calc(100% + 6px);z-index:60;width:max-content;max-width:min(320px,80vw);padding:8px 10px;border-radius:6px;background:var(--fg);color:var(--surface);font:400 12px/1.4 system-ui,sans-serif;white-space:normal;box-shadow:0 2px 8px rgba(0,0,0,.2);pointer-events:none}
 body.sn-why [data-why]{position:relative}
+body.sn-why .ws-head[data-why]{position:sticky}
 .ferr{font-size:12px;color:var(--bad)}
 .money-in{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface)}
 .money-in span{padding:7px 9px;background:var(--sunk);color:var(--muted);font-size:12.5px;display:grid;place-items:center}

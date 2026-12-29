@@ -19,7 +19,7 @@ Sample data is fictional (Singapore, SGD).
 | Tables, money rules, code layout | [`ARCHITECTURE.md`](ARCHITECTURE.md) | |
 | How a client ticket becomes a change | [`ENHANCEMENT_SOP.md`](ENHANCEMENT_SOP.md), triage files in [`enhancements/`](enhancements/) | |
 | The mock company (for sanitising real requirements) | [`MOCK_COMPANY.md`](MOCK_COMPANY.md) | Read before writing any example or ticket. |
-| Rules for the builder (labels and logic, locks, git) | [`../CLAUDE.md`](../CLAUDE.md), [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md) | |
+| Rules for the builder (labels and logic, locks, git) | [`../AGENTS.md`](../AGENTS.md), [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md) | |
 | The whole flow and data model on one picture | [`diagrams/end-to-end.excalidraw`](diagrams/end-to-end.excalidraw), live at <https://veranzy.github.io/ServiceNowARdemo/diagram.html> | **Diagram** in the demo bar opens it at the current screen (D33). |
 | What's next | [`../ROADMAP.md`](../ROADMAP.md), open [GitHub issues](https://github.com/veranzy/ServiceNowARdemo/issues) | |
 
@@ -33,7 +33,7 @@ If two of these disagree, the code (`js/schema.js`, `js/notes.js`) is what the d
 | [AR-00](modules/AR-00/README.md) | Shared parts of every AR form: catalogue, General information, My requests, ticket page, case states | [AR forms](https://veranzy.github.io/ServiceNowARdemo/#/portal/forms) |
 | [AR-i](modules/AR-i/README.md) | AR-i New AR request (billing with invoices) | [form](https://veranzy.github.io/ServiceNowARdemo/#/portal/form/AR-i) · [cases](https://veranzy.github.io/ServiceNowARdemo/#/ws/list/requests/all_ari) |
 | [AR-ii](modules/AR-ii/README.md) | **Refund request**: refund reasons (1 to 5 rows) and the AR2 Excel; each Excel row becomes an AR2 task. | [form](https://veranzy.github.io/ServiceNowARdemo/#/portal/form/AR-ii) |
-| [AR-iii](modules/AR-iii/README.md) | **Collections** form: one form for AR-iii, AR-iv, AR-v (money collected without an invoice). Shell, fields to be defined | [form](https://veranzy.github.io/ServiceNowARdemo/#/portal/form/AR-iii) · [cases](https://veranzy.github.io/ServiceNowARdemo/#/ws/list/requests/all_col) |
+| [AR-iii](modules/AR-iii/README.md) | **Collections** form: one form for AR-iii, AR-iv, AR-v (money collected without an invoice). Type chosen first (D30) | [form](https://veranzy.github.io/ServiceNowARdemo/#/portal/form/AR-iii) · [cases](https://veranzy.github.io/ServiceNowARdemo/#/ws/list/requests/all_col) |
 | [AR-xiii](modules/AR-xiii/README.md) | **Imprest account recoup**: account, recoupment period, Remarks, template, Expedited with supervisor approval. | [form](https://veranzy.github.io/ServiceNowARdemo/#/portal/form/AR-xiii) |
 | [AR-xiv](modules/AR-xiv/README.md) | **Imprest account reconcile**: account, month / year, Remarks, PDF uploads by department. | [form](https://veranzy.github.io/ServiceNowARdemo/#/portal/form/AR-xiv) |
 | [AR-x](modules/AR-x/README.md) | **AR10 Refund (payment / journal)**: payee rows, Expedited, the AR10 Excel; each Excel row becomes an AR10 task checked against the payee rows. | [form](https://veranzy.github.io/ServiceNowARdemo/#/portal/form/AR-x) |
@@ -41,7 +41,7 @@ If two of these disagree, the code (`js/schema.js`, `js/notes.js`) is what the d
 | [AR-xi](modules/AR-xi/README.md) | **Deposit / imprest account reconciliation**: created by AR in the workspace (no portal form, D35); account type decides the attachments; Internal review. | [cases](https://veranzy.github.io/ServiceNowARdemo/#/ws/list/requests/all_arxi) |
 | [AR-xvi](modules/AR-xvi/README.md) | **Bank reconciliation**: created by AR in the workspace (no portal form, D35); bank account, recon date, uploads; Internal review. | [cases](https://veranzy.github.io/ServiceNowARdemo/#/ws/list/requests/all_arxvi) |
 | [CCI](modules/CCI/README.md) | Customers, contracts, invoices, billing schedules | [contracts](https://veranzy.github.io/ServiceNowARdemo/#/ws/list/contracts/all) · [invoices](https://veranzy.github.io/ServiceNowARdemo/#/ws/list/invoices/all) |
-| [BSU](modules/BSU/README.md) | Bank statement upload and cash application (manual matching) | [upload](https://veranzy.github.io/ServiceNowARdemo/#/ws/bsu) · [cash application](https://veranzy.github.io/ServiceNowARdemo/#/ws/cash) |
+| [BSU](modules/BSU/README.md) | Bank statement upload and cash application (manual matching) | [upload](https://veranzy.github.io/ServiceNowARdemo/#/ws/bsu) · [bank lines](https://veranzy.github.io/ServiceNowARdemo/#/ws/list/deposits/all) |
 | [UIX](modules/UIX/README.md) | Workspace look and layout (Horizon) | [workspace](https://veranzy.github.io/ServiceNowARdemo/#/ws) |
 
 Personas: switch between **Project team · Portal** and **AR team · Workspace** with the demo bar at the top.

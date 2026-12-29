@@ -14,5 +14,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Syntax, build-note IDs, generated docs, module folders, links
+      - name: Syntax, build-note IDs, generated docs, module folders, links, smoke tests
         run: node tools/check.mjs --ci

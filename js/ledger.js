@@ -1,4 +1,5 @@
-// Read-side ledger logic over customers, contracts, invoices and payment allocations.
+// Read-side ledger logic over customers, contracts, invoices and BSU deposit allocations.
+import { acceptedAll } from "./allocations.js";
 import { S } from "./state.js";
 import { nameSim, nameToks, normTok, today, uid } from "./util.js";
 
@@ -7,12 +8,10 @@ export const allocKey = a => a.invoiceId || a.requestId;
 
 export function invoiceUse() {
   const applied = {}, reserved = {};
-  for (const [pid, m] of Object.entries(S.matches)) {
-    if (!m || m.status === "rejected") continue;
-    for (const a of m.allocations) {
-      const tgt = m.status === "accepted" ? applied : reserved;
-      tgt[allocKey(a)] = (tgt[allocKey(a)] || 0) + a.amount;
-    }
+  for (const a of S.allocations) {
+    if (!a || a.status === "rejected" || a.status === "removed") continue;
+    const tgt = a.status === "accepted" ? applied : reserved;
+    tgt[allocKey(a)] = (tgt[allocKey(a)] || 0) + a.amount;
   }
   return { applied, reserved };
 }
@@ -21,8 +20,8 @@ export const invById = id => S.invoices.find(i => i.id === id);
 
 export function invoiceState(i) {
   const { applied, reserved } = invoiceUse();
-  const holders = Object.entries(S.matches).filter(([, mm]) => mm && mm.status === "proposed" && mm.allocations.some(a => allocKey(a) === i.id))
-    .map(([pid]) => S.deposits.find(x => x.id === pid)?.payer).filter(Boolean);
+  const holders = S.allocations.filter(a => a.status === "proposed" && allocKey(a) === i.id)
+    .map(a => S.deposits.find(x => x.id === a.depositId)?.payer).filter(Boolean);
   return { applied: applied[i.id] || 0, reserved: reserved[i.id] || 0, open: i.amount - (applied[i.id] || 0) - (reserved[i.id] || 0), holders };
 }
 
@@ -70,8 +69,7 @@ export function ctrStatus(k) {
 export const vaseKey = a => a.invLineId || a.colItemId || null;
 export function lineUse() {
   const applied = {};
-  for (const m of Object.values(S.matches)) { if (!m || m.status !== "accepted") continue;
-    for (const a of m.allocations) { const k = vaseKey(a); if (k) applied[k] = (applied[k] || 0) + a.amount; } }
+  for (const a of acceptedAll()) { const k = vaseKey(a); if (k) applied[k] = (applied[k] || 0) + a.amount; }
   return applied;
 }
 /** Amount due of an invoice line (line total − its allocations) or a collection item (amount − its allocations). */

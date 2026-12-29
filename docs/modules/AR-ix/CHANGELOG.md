@@ -29,3 +29,4 @@
 | 2026-11-17 | Decision 26 / D31: workspace **Link** section with `REQ.link_contract`; GIRO setup panel text now says *set it as Link Contract Reference on this case and Save*. Portal form (locked) unchanged. |
 | 2026-11-18 | UIX decision 16: the case opens on Activity; GIRO setup is the second side panel. |
 | 2026-11-19 | Status *Ready for build (Release 1)* (owner). Its build tasks are now listed in `docs/DEV_TASKS.md` (add-only: later changes add Changed / Retired tasks). |
+| 2026-11-19 | `docs/DEV_TASKS.md` was later dropped (owner). The 2026-11-19 row above is kept as history; that file is no longer in the repo. |

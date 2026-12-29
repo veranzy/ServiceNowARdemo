@@ -11,7 +11,9 @@
 | 2026-11-25 | Catalogue: AR-ii tile active (*Refund request*, AR-ii module, #13); `ar_form` gains AR-ii; AR requests menu gains All AR-ii and Open AR2 tasks. |
 | 2026-11-25 | Catalogue: AR-x tile active (*Refund (payment / journal)*, AR10, #14); `ar_form` gains AR-x; AR requests menu gains All AR-x and Open AR10 tasks. Shared Excel template upload (`PT-69`) for AR-ii and AR-x. |
 | 2026-12-20 | Catalogue: one tile *AR-xiii · AR-xiv Imprest account* active (AR-xiii module, D34); `ar_form` gains IMP; AR requests menu gains All Imprest account. |
+| 2026-12-29 | Spec catalogue line updated for D36: AR-xiii and AR-xiv are two tiles again. No screen change. |
 | 2026-12-21 | Workspace-created forms (D35, AR-xi module): catalogue tile AR-xi greyed out (`PT-81`); `ar_form` AR-xi named *Deposit / imprest account reconciliation*; My requests also shows cases where the user is the requester AR named (`requested_for`), not tagged CC. AR requests menu gains All AR-xi (with New). New IDs: `PT-81`. Retired IDs: none. |
 | 2026-12-21 | AR-xvi module (D35): catalogue tile AR-xvi greyed out (`PT-81`); `ar_form` AR-xvi named *Bank reconciliation*; AR requests menu gains All AR-xvi (with New). No new IDs. |
 | 2026-12-21 | Catalogue: AR-xiii *Imprest account recoup* and AR-xiv *Imprest account reconcile* are separate tiles again (D36); `ar_form` choice IMP removed; AR requests menu: All AR-xiii, All AR-xiv. Reminder (owner): align the other AR forms on an optional Remarks field (AR-xiii open question 12). |
 | 2026-12-21 | Case states: choice **Assigned** added to `state` for AR-xi and AR-xvi only (AR-xi decision 9, D37); hidden on every other form; counts as open. Changed IDs: `REQ.state`. |
+| 2026-12-29 | Spec catalogue line updated for D36: AR-xiii and AR-xiv are two tiles again. No screen change. |

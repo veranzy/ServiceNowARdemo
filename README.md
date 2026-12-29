@@ -1,6 +1,6 @@
 # Receivables Desk — ServiceNow AR prototype
 
-Clickable prototype and requirements pack for an **accounts receivable app on ServiceNow** (custom scoped app). It is a static browser demo: no backend, no build step, sample data only.
+Clickable prototype and requirements pack for an **accounts receivable app on ServiceNow** (custom scoped app, AR work in Workspace UI). Business users walk the demo to sign off requirements. It is a static browser demo: no backend, no build step, sample data only.
 
 Live demo: https://veranzy.github.io/ServiceNowARdemo/
 
@@ -29,15 +29,15 @@ Useful hashes:
 - Bank statement upload: http://localhost:8000/#/ws/bsu
 - End-to-end diagram: http://localhost:8000/diagram.html
 
-Reload resets the demo. **Reset demo** in the top bar does the same.
+Reload keeps the demo state. **Reset demo** in the top bar restores the sample data. Turn on **Why** to hover or focus a tagged control and read, in plain language, what it does and why the requirement exists.
 
-There is no `npm install`, no compile step, and no unit-test suite. The repo check is:
+There is no `npm install` and no compile step. The repo check is:
 
 ```bash
 node tools/check.mjs
 ```
 
-That command checks JS syntax, build-note IDs, generated docs, module folders, and Markdown links. CI runs `node tools/check.mjs --ci`.
+That command checks JS syntax, build-note IDs, generated docs, module folders, Markdown links, and Node smoke tests for cents, BSU CSV parsing, and allocation caps. CI runs `node tools/check.mjs --ci`.
 
 ## Docs
 

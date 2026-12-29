@@ -10,7 +10,7 @@ const order = [...preferred.filter(k => TABLES[k]), ...Object.keys(TABLES).filte
 let md = `# ServiceNow build mapping
 
 Generated from \`js/schema.js\` by \`node tools/mapping.mjs\`. Edit the schema, not this file's table sections.
-Every screen element in the prototype carries the same references (turn on **Build notes** in the demo bar).
+Every screen element in the prototype carries the same references (turn on **Show IDs** in the demo bar).
 
 Scope: \`${SCOPE}\` is a placeholder for the real application scope (for example \`x_1234_ar\`).
 All tables are **custom tables in the scoped app**, except that each customer references the platform **\`core_company\`** table for its name (D26). No CSM or Contract Management tables are used.

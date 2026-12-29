@@ -2,15 +2,18 @@
 import { ctrById, custById, invoiceUse, lineUse, vaseDue } from "../ledger.js";
 import { caseRecurring, isARi, REQ_OPEN, REQ_STATE, displayOf, recById, userById } from "../records.js";
 import { CODE, noteText } from "../notes.js";
+import { whyText } from "../why.js";
 import { BANKS, COLLECTION_FORMS, TABLES } from "../schema.js";
 import { S } from "../state.js";
 import { DAY, esc, fmt, today } from "../util.js";
 
-/** Build-notes attributes for a registered note ID (js/notes.js); the overlay shows "[ID] text" when Build notes is on. */
+/** Show IDs attributes for a registered note ID (js/notes.js); the overlay shows "[ID] text" when Show IDs is on. */
 export const sn = id => {
   const text = noteText(id);
   if (text === null) console.warn(`Unregistered build note ID: ${id}`);
-  return ` data-snid="${esc(id)}" data-sn="${esc(text ?? "")}"${S.ui.notes ? ` title="${esc(`${id}: ${text ?? ""}`)}"` : ""}`;
+  const lockedIx = S.ui.persona === "project" && S.ui.portal?.page === "form" && S.ui.portal?.formCode === "AR-ix";
+  const why = S.ui.why && !lockedIx ? whyText(id, { notes: S.ui.notes }) : null;
+  return ` data-snid="${esc(id)}" data-sn="${esc(text ?? "")}"${S.ui.notes ? ` title="${esc(`${id}: ${text ?? ""}`)}"` : ""}${why ? ` data-why="${esc(why)}" tabindex="0"` : ""}`;
 };
 
 const REQ_CHIP = { new: "c-accent", assigned: "c-accent", work_in_progress: "c-neutral", awaiting_requestor_info: "c-warn", closed_complete: "c-ok", closed_incomplete: "c-bad", cancelled: "c-neutral" };
@@ -34,8 +37,7 @@ export function invChip(i) {
   return `<span class="chip c-warn">Issued · unpaid</span>`;
 }
 export function depositMoney(p) {
-  const m = S.matches[p.id];
-  const applied = m && m.status === "accepted" ? m.allocations.reduce((s, a) => s + a.amount, 0) : 0;
+  const applied = S.allocations.filter(a => a.depositId === p.id && a.status === "accepted").reduce((s, a) => s + a.amount, 0);
   const state = applied <= 0 ? "Unmatched" : applied >= p.amount ? "Matched" : "Part matched";
   return { applied, unapplied: p.amount - applied, state };
 }

@@ -1,7 +1,7 @@
 # Enhancement SOP: client enhancement tickets
 
 How we take a client enhancement request from a GitHub issue to a change on the live demo.
-It sits on top of the brief (`CLAUDE.md`: *Labels and logic: confirm first*, *Locks*, *Quality bar*)
+It sits on top of the brief (`AGENTS.md`: *Labels and logic: confirm first*, *Locks*, *Quality bar*)
 and the git rules (`docs/GIT_WORKFLOW.md`). If this SOP and the brief disagree, the brief wins.
 
 ## Roles

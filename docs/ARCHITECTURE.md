@@ -42,6 +42,9 @@ concept: deposits come from BSU uploads, live in `x_ar_bank_statement` (code key
 index.html              just #app; everything renders from JS
 css/styles.css          tokens (light/dark), workspace, portal, matching tabs, Show IDs overlay
 js/main.js              delegated event handling (click/change/input/submit) and boot
+js/ws-nav.js            workspace tabs, Save, UI actions, search
+js/portal-form.js       portal form coerce, dependent fields, Excel read
+js/bsu-actions.js       BSU parse / sample / save actions
 js/state.js             S: data tables + UI state (persona, workspace tabs, portal page, drafts)
 js/schema.js            ServiceNow tables/fields/roles/record producer (no DOM)
 js/records.js           lifecycle: createRequest, requestAction (assign), issueInvoice (needs approval date),
@@ -67,7 +70,9 @@ tools/diagrams/end_to_end.py   canvas source (layout + clean corporate style); t
 data/AR_form.csv        demo AR-i / AR-ix cases, one row per case, headers = x_ar_request field names
 js/views/app.js         render(): demo bar + active persona; toast; setStatus
 js/router.js            page URLs (#/ws/…, #/portal/…): URL → screen on load and Back / Forward, screen → URL after render (UIX decision 14)
-js/views/workspace.js   workspace shell, landing page, list pages (LISTS), record pages (LAYOUT, UI actions, activity)
+js/views/workspace.js   workspace shell and landing page
+js/views/ws-lists.js    list menu, filters, columns, Horizon list page
+js/views/ws-record.js   record pages, matching tabs, coding, activity, side panels
 js/views/portal.js      portal home, AR forms catalogue (AR-i … AR-xvi), AR-i form, confirmation, My requests, ticket page
 js/views/bsu.js         BSU page: statement-day checklist, upload + preview, recent uploads
 js/views/common.js      sn() Show IDs attribute, fieldHtml (forms from schema), chips, related lists, icons

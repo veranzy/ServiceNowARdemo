@@ -1,4 +1,4 @@
-// Read-side ledger logic over customers, contracts, invoices and payment allocations.
+// Read-side ledger logic over customers, contracts, invoices and BSU deposit allocations.
 import { S } from "./state.js";
 import { nameSim, nameToks, normTok, today, uid } from "./util.js";
 

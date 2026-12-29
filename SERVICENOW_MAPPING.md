@@ -1,7 +1,7 @@
 # ServiceNow build mapping
 
 Generated from `js/schema.js` by `node tools/mapping.mjs`. Edit the schema, not this file's table sections.
-Every screen element in the prototype carries the same references (turn on **Build notes** in the demo bar).
+Every screen element in the prototype carries the same references (turn on **Show IDs** in the demo bar).
 
 Scope: `x_ar` is a placeholder for the real application scope (for example `x_1234_ar`).
 All tables are **custom tables in the scoped app**, except that each customer references the platform **`core_company`** table for its name (D26). No CSM or Contract Management tables are used.
@@ -221,7 +221,7 @@ Case raised by the project team through an AR form record producer (AR-i … AR-
 | `preferred_invoice_date_choice` | Preferred invoice date | Choice | Choices: Per Billing Cycle (`per_cycle`), Expedited (`expedited`). One-invoice requests only (ad-hoc contract, no contract, or contract type not on file); hidden and cleared for a recurring contract. Optional (AR-i decision 38) |
 | `preferred_invoice_date_justification` | Provide Justification for expedited or Off billing cycle request | String (1000) | Shown when Preferred invoice date = Expedited (UI policy). Shown when Expedited; optional |
 | `billing_line_items_required` | Require billing line item? | Choice | Choices: Yes (`yes`), No (`no`). Yes shows the billing line items table (multi-row variable set) |
-| `amount` | Request value | Currency | Read-only on form. AR-i: calculated, one-off lines + recurring amount × number of periods. Collections (AR-iii, AR-iv, AR-v): the amount to collect; BSU deposits are matched against it on Cash application (D29) |
+| `amount` | Request value | Currency | Read-only on form. AR-i: calculated, one-off lines + recurring amount × number of periods. Collections (AR-iii, AR-iv, AR-v): the amount to collect; BSU deposits are matched against it on the case record (D29) |
 | `po_number` | Customer PO number | String | Shown when V@G = Yes (UI policy). AR-i Invoice details; shown only when V@G = Yes (Agency type SB) (AR-i decision 42) |
 | `customer_poc_name` | POC name | String | AR-i customer details. Found customer: read-only copy of the customer master; new customer: typed in; AR copies it to the customer by hand (D23 as amended by D31) |
 | `customer_poc_email` | POC email | String | AR-i customer details; must be a valid email. Same rule as POC name |

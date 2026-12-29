@@ -6,7 +6,7 @@ import { BANKS, COLLECTION_FORMS, TABLES } from "../schema.js";
 import { S } from "../state.js";
 import { DAY, esc, fmt, today } from "../util.js";
 
-/** Build-notes attributes for a registered note ID (js/notes.js); the overlay shows "[ID] text" when Build notes is on. */
+/** Show IDs attributes for a registered note ID (js/notes.js); the overlay shows "[ID] text" when Show IDs is on. */
 export const sn = id => {
   const text = noteText(id);
   if (text === null) console.warn(`Unregistered build note ID: ${id}`);

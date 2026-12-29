@@ -1,5 +1,5 @@
 // ServiceNow build model: scoped custom tables, fields, choices and roles.
-// This file is the single source for record forms, list columns, the Build notes overlay
+// This file is the single source for record forms, list columns, the Show IDs overlay
 // and SERVICENOW_MAPPING.md (regenerate with `node tools/mapping.mjs`). No DOM access here.
 
 export const SCOPE = "x_ar"; // placeholder: replace with the real application scope, e.g. x_1234_ar
@@ -27,7 +27,7 @@ const SUB_BU_NAMES = {
 };
 export const DEPT_SUB_BUS = DEPARTMENTS.flatMap(d => SUB_BU_NAMES[d].map((n, i) => [`${d.slice(0, 3).toUpperCase()}-${i + 1}`, n, d]));
 
-/** Portal AR forms catalogue (D9): AR-i … AR-xvi. Only AR-i is defined so far. */
+/** Portal AR forms catalogue (D9): AR-i … AR-xvi. Built forms are listed in AR_FORMS.active. */
 /** Collections (D28, D30): AR-iii, AR-iv and AR-v are one form. Its tiles open the same form with the type preselected;
  *  the case records ar_form = COL and the chosen type in collection_type. Names and descriptions: placeholders until the owner gives them. */
 export const COLLECTION_TILES = ["AR-iii", "AR-iv", "AR-v"];
@@ -222,7 +222,7 @@ export const TABLES = {
       { key: "invoiceTiming", name: "preferred_invoice_date_choice", label: "Preferred invoice date", type: "Choice", choices: INVOICE_TIMING, help: "One-invoice requests only (ad-hoc contract, no contract, or contract type not on file); hidden and cleared for a recurring contract. Optional (AR-i decision 38)" },
       { key: "expediteReason", name: "preferred_invoice_date_justification", label: "Provide Justification for expedited or Off billing cycle request", type: "String (1000)", wide: true, showIf: { key: "invoiceTiming", eq: "expedited" }, help: "Shown when Expedited; optional" },
       { key: "needItems", name: "billing_line_items_required", label: "Require billing line item?", type: "Choice", choices: YES_NO, help: "Yes shows the billing line items table (multi-row variable set)" },
-      { key: "amount", name: "amount", label: "Request value", type: "Currency", readonly: true, help: "AR-i: calculated, one-off lines + recurring amount × number of periods. Collections (AR-iii, AR-iv, AR-v): the amount to collect; BSU deposits are matched against it on Cash application (D29)" },
+      { key: "amount", name: "amount", label: "Request value", type: "Currency", readonly: true, help: "AR-i: calculated, one-off lines + recurring amount × number of periods. Collections (AR-iii, AR-iv, AR-v): the amount to collect; BSU deposits are matched against it on the case record (D29)" },
       { key: "poNumber", name: "po_number", label: "Customer PO number", type: "String", showIf: { key: "vag", eq: "yes" }, help: "AR-i Invoice details; shown only when V@G = Yes (Agency type SB) (AR-i decision 42)" },
       { key: "pocName", name: "customer_poc_name", label: "POC name", type: "String", help: "AR-i customer details. Found customer: read-only copy of the customer master; new customer: typed in; AR copies it to the customer by hand (D23 as amended by D31)" },
       { key: "pocEmail", name: "customer_poc_email", label: "POC email", type: "String", help: "AR-i customer details; must be a valid email. Same rule as POC name" },
@@ -759,7 +759,7 @@ export const RECORD_PRODUCER_ARIX = {
     "applicantName", "applicantEmail", "applicantMobile", "giroRemarks", "giroStart", "giroEnd", "carplate", "giroLocation", "giroAmount"],
   script: "current.opened_by = gs.getUserID(); current.ar_form = 'AR-ix'; current.short_description = 'GIRO ' + type + ' – ' + purpose; current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>; contract_option = none → current.contract = the customer's no-contract shell for the department, if it exists;"
 };
-/** Collections form (AR-iii module, D30): one record producer for AR-iii, AR-iv and AR-v. Shell: fields to be defined. */
+/** Collections form (AR-iii module, D30): one record producer for AR-iii, AR-iv and AR-v. Type chosen first; fields are defined in the AR-iii spec. */
 export const RECORD_PRODUCER_COL = {
   name: "Submission of Supporting Documents – Collections",
   table: "requests",

@@ -33,7 +33,7 @@ Cross-module decisions go in [`../DECISIONS.md`](../DECISIONS.md).
 ## Index (sign-off checklist)
 
 **Lock** says what Claude may not change. *Open*: normal rules. *Locked*: no change of any kind to that part
-until the owner unlocks it (CLAUDE.md → *Locks*). Only the owner edits this column: write *Locked* or *Open*
+until the owner unlocks it (AGENTS.md → *Locks*). Only the owner edits this column: write *Locked* or *Open*
 for a module or a named part of it (e.g. *Portal form: Locked*) with the date.
 
 | Code | Module | Persona | Status | Lock |

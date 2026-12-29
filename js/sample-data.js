@@ -1,4 +1,4 @@
-// Demo dataset: customers, contracts, invoices and payments loaded on start.
+// Demo dataset: customers, contracts, invoices and BSU deposits loaded on start.
 import { loadCases } from "./cases.js";
 import { initCoding } from "./gltags.js";
 import { S } from "./state.js";

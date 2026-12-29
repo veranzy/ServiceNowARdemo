@@ -28,7 +28,7 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `GLT-METER` | Coding summary on the bank line's Coding tab (BSU decision 38): coded amount of the line amount, coding state chip and progress bar (stored fields uncoded_amount, coding_state) |
 | `WS-01` | Unified navigation header (Next Experience). Workspace "Receivables Workspace", role x_ar.ar_team |
 | `WS-02` | Global search: AR request, invoice, Deposit ID and contract numbers, customer names |
-| `WS-03` | Workspace sidebar: Home, Lists, BSU page, Cash application page |
+| `WS-03` | Workspace sidebar: Home, Lists, BSU page |
 | `WS-04` | List menu (sys_ux_list_menu_config): categories and lists with conditions |
 | `WS-05` | Workspace tabs: landing / list tab plus one tab per opened record |
 | `WS-06` | Landing page: single-score data visualisations, each linked to a list menu module |
@@ -90,7 +90,7 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 |---|---|
 | `CUS-TREE` | RETIRED 2026-11-16 (CCI): Billing hierarchy tab removed from the customer record; usage and purpose to revisit (GitHub issue #6) |
 
-## Cash application
+## Retired
 
 | ID | ServiceNow |
 |---|---|
@@ -311,7 +311,7 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `REQ.preferred_invoice_date_choice` | x_ar_request.preferred_invoice_date_choice · Choice · One-invoice requests only (ad-hoc contract, no contract, or contract type not on file); hidden and cleared for a recurring contract. Optional (AR-i decision 38) |
 | `REQ.preferred_invoice_date_justification` | x_ar_request.preferred_invoice_date_justification · String (1000) · Shown when Expedited; optional |
 | `REQ.billing_line_items_required` | x_ar_request.billing_line_items_required · Choice · Yes shows the billing line items table (multi-row variable set) |
-| `REQ.amount` | x_ar_request.amount · Currency · read-only · AR-i: calculated, one-off lines + recurring amount × number of periods. Collections (AR-iii, AR-iv, AR-v): the amount to collect; BSU deposits are matched against it on Cash application (D29) |
+| `REQ.amount` | x_ar_request.amount · Currency · read-only · AR-i: calculated, one-off lines + recurring amount × number of periods. Collections (AR-iii, AR-iv, AR-v): the amount to collect; BSU deposits are matched against it on the case record (D29) |
 | `REQ.po_number` | x_ar_request.po_number · String · AR-i Invoice details; shown only when V@G = Yes (Agency type SB) (AR-i decision 42) |
 | `REQ.customer_poc_name` | x_ar_request.customer_poc_name · String · AR-i customer details. Found customer: read-only copy of the customer master; new customer: typed in; AR copies it to the customer by hand (D23 as amended by D31) |
 | `REQ.customer_poc_email` | x_ar_request.customer_poc_email · String · AR-i customer details; must be a valid email. Same rule as POC name |

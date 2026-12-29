@@ -1,14 +1,14 @@
 # Git workflow
 
 Rules for every working session on this repo, human or Claude. The repo is the **single source of
-truth** (CLAUDE.md): if it isn't committed and pushed to `main`, it doesn't exist. Every push to `main`
+truth** (AGENTS.md): if it isn't committed and pushed to `main`, it doesn't exist. Every push to `main`
 redeploys the live demo, so `main` must always be demo-ready.
 
 ## 1. Start of session (5 minutes)
 
 1. **Get the latest `main`.** `git pull --ff-only origin main` (or a fresh clone). Never work from a
    copy you haven't just updated.
-2. **Read** `CLAUDE.md`, then the index in `docs/modules/README.md` (status and **Lock** of every module;
+2. **Read** `AGENTS.md`, then the index in `docs/modules/README.md` (status and **Lock** of every module;
    nothing locked may change).
 3. **Check open GitHub issues** for parked questions (`gh api repos/veranzy/ServiceNowARdemo/issues`).
 4. **Name the module** you are working on (`AR-i`, `CCI`, …) before changing anything. One session can
@@ -26,7 +26,7 @@ Every commit subject starts with exactly one code:
 | `CCI` | Customers, contracts and invoices |
 | `BSU` | Bank statement upload and cash application |
 | `UIX` | Workspace look and layout |
-| `DOCS` | The brief (`CLAUDE.md`), this workflow, `docs/DECISIONS.md`, README, ROADMAP-only changes |
+| `DOCS` | The brief (`AGENTS.md`), this workflow, `docs/DECISIONS.md`, README, ROADMAP-only changes |
 | `TOOLS` | `tools/`, `.github/`, checks and generators (no product change) |
 
 A new module adds its code here and to `docs/modules/README.md` in the same commit that creates its folder.
@@ -56,9 +56,9 @@ AR-i: preferred invoice date becomes a day of the month
 1. `node tools/check.mjs`: JS syntax, unregistered build-note IDs, generated docs in sync, module
    folders complete, no broken links in the docs. It regenerates the generated docs; commit them if they
    changed. Fix every error before pushing.
-2. Read the diff for any label or logic change the owner didn't ask for or confirm (CLAUDE.md → *Labels and
+2. Read the diff for any label or logic change the owner didn't ask for or confirm (AGENTS.md → *Labels and
    logic: confirm first*). Undo it, or ask before pushing.
-3. For a UI change, click through the affected flow (CLAUDE.md → *Checking changes*), including 400 px
+3. For a UI change, click through the affected flow (AGENTS.md → *Checking a UI change*), including 400 px
    wide in dark mode, with no console errors.
 
 ## 5. Push and confirm
@@ -91,4 +91,4 @@ AR-i: preferred invoice date becomes a day of the month
 1. Everything committed and pushed; `git status` clean; both workflow runs green.
 2. The module's `CHANGELOG.md`, status in `docs/modules/README.md` and `ROADMAP.md` are current.
 3. Tell the owner: commits pushed, IDs added / retired, questions still open, and the suggested next step
-   with the questions it needs (CLAUDE.md → *How we work*, step 5).
+   with the questions it needs (AGENTS.md → *Modules, one at a time*).

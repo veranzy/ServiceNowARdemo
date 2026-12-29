@@ -1,4 +1,4 @@
-// Build-note registry. Every Build notes label has a stable ID so the owner can request a change with
+// Build-note registry. Every Show IDs tag has a stable ID so the owner can request a change with
 // "<ID> - <change>" (e.g. "BSU-04 - add a column for currency"). docs/BUILD_NOTES.md lists every ID;
 // regenerate it with `node tools/notes.mjs`. No DOM access here.
 import { RECORD_PRODUCER, RECORD_PRODUCER_ARIX, ROLES, SCOPE, TABLES } from "./schema.js";
@@ -14,7 +14,7 @@ export const NOTES = {
   // workspace shell
   "WS-01": `Unified navigation header (Next Experience). Workspace "Receivables Workspace", role ${ROLES.ar.role}`,
   "WS-02": "Global search: AR request, invoice, Deposit ID and contract numbers, customer names",
-  "WS-03": "Workspace sidebar: Home, Lists, BSU page, Cash application page",
+  "WS-03": "Workspace sidebar: Home, Lists, BSU page",
   "WS-04": "List menu (sys_ux_list_menu_config): categories and lists with conditions",
   "WS-05": "Workspace tabs: landing / list tab plus one tab per opened record",
   "WS-06": "Landing page: single-score data visualisations, each linked to a list menu module",
@@ -321,7 +321,7 @@ export function noteText(id) {
 export function allNotes() {
   const out = [];
   const add = (id, area) => out.push({ id, area, text: noteText(id) });
-  for (const id of Object.keys(NOTES)) add(id, id.startsWith("PT") ? "Portal" : id.startsWith("BSU") ? "BSU page" : id.startsWith("CSH") ? "Cash application" : id.startsWith("REQ") ? "AR request record" : id.startsWith("CUS") ? "Customer record" : "Workspace");
+  for (const id of Object.keys(NOTES)) add(id, id.startsWith("PT") ? "Portal" : id.startsWith("BSU") ? "BSU page" : id.startsWith("CSH") ? "Retired" : id.startsWith("REQ") ? "AR request record" : id.startsWith("CUS") ? "Customer record" : "Workspace");
   for (const [key, code] of Object.entries(CODE)) {
     const label = TABLES[key].label;
     for (const p of ["LST", "RP", "HDR", "FRM"]) add(`${p}-${code}`, label);

@@ -219,7 +219,7 @@ function itemUpdated(el, i) {
 }
 
 // ---------- events ----------
-// Build notes: Alt/Option+click an outlined element copies "<ID> - " so the owner can paste a change request.
+// Show IDs: Alt/Option+click an outlined element copies "<ID> - " so the owner can paste a change request.
 document.addEventListener("click", e => {
   if (!S.ui.notes || !e.altKey) return;
   const n = e.target.closest("[data-snid]"); if (!n) return;

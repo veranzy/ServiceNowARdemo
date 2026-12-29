@@ -1,7 +1,7 @@
 # Architecture: domain model and code layout
 
-Moved from `CLAUDE.md` on 2026-11-17 to keep the brief short. **Builder** reference: read it before changing
-code. Rules (labels and logic, locks, git) stay in [`CLAUDE.md`](../CLAUDE.md). Readers start at
+Moved from the project brief on 2026-11-17 to keep it short. **Builder** reference: read it before changing
+code. Rules (labels and logic, locks, git) stay in [`AGENTS.md`](../AGENTS.md). Readers start at
 [`docs/README.md`](README.md).
 
 ## Domain model (all custom tables, see `js/schema.js`)
@@ -19,10 +19,10 @@ concept: deposits come from BSU uploads, live in `x_ar_bank_statement` (code key
 "BSU deposit" in the UI and docs, never "payment".
 
 - **`js/schema.js` is the single source** for tables, columns, types, choices, roles and the record
-  producer. Forms, list columns, Build notes and `SERVICENOW_MAPPING.md` all read it.
+  producer. Forms, list columns, Show IDs and `SERVICENOW_MAPPING.md` all read it.
   After changing it run `node tools/mapping.mjs` to regenerate the mapping doc.
 - Invoice `state`: draft / issued / cancelled. Payment status (Unpaid / Part paid / Paid / Overdue) is
-  calculated from accepted allocations. Only **issued** invoices can receive payments.
+  calculated from accepted allocations. Only **issued** invoices can receive allocations from BSU deposits.
 - AR request `state` (AR-00 decision 4): new / work_in_progress / awaiting_requestor_info / closed_complete /
   closed_incomplete / cancelled, set by AR with a dropdown; `substate` (awaiting_input / awaiting_comment) only for
   awaiting_requestor_info; `assignment_group` (Accounts Receivable). Case actions: Assign to me, Save. Link section on Details (D31): `linkCustomer` / `linkContract` set `customerId` / `contractId` on save. There is
@@ -39,7 +39,7 @@ concept: deposits come from BSU uploads, live in `x_ar_bank_statement` (code key
 
 ```
 index.html              just #app; everything renders from JS
-css/styles.css          tokens (light/dark), workspace, portal, cash application, build-notes overlay
+css/styles.css          tokens (light/dark), workspace, portal, matching tabs, Show IDs overlay
 js/main.js              delegated event handling (click/change/input/submit) and boot
 js/state.js             S: data tables + UI state (persona, workspace tabs, portal page, drafts)
 js/schema.js            ServiceNow tables/fields/roles/record producer (no DOM)
@@ -68,7 +68,7 @@ js/router.js            page URLs (#/ws/…, #/portal/…): URL → screen on lo
 js/views/workspace.js   workspace shell, landing page, list pages (LISTS), record pages (LAYOUT, UI actions, activity)
 js/views/portal.js      portal home, AR forms catalogue (AR-i … AR-xvi), AR-i form, confirmation, My requests, ticket page
 js/views/bsu.js         BSU page: statement-day checklist, upload + preview, recent uploads
-js/views/common.js      sn() build-note attribute, fieldHtml (forms from schema), chips, related lists, icons
+js/views/common.js      sn() Show IDs attribute, fieldHtml (forms from schema), chips, related lists, icons
 tools/mapping.mjs       generates SERVICENOW_MAPPING.md from the schema
 js/notes.js             build-note ID registry (table codes, element notes, UI actions, related lists)
 tools/notes.mjs         generates docs/BUILD_NOTES.md (every ID and what it maps to)

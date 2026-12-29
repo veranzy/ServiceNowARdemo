@@ -27,7 +27,7 @@ Do **not** add AI / LLM features to the app unless the owner asks. An earlier pr
 
 If two sources disagree, the **code** (`js/schema.js`, `js/notes.js`, the views) is what the demo shows. Flag the drift; do not silently “tidy” generated docs.
 
-Other files in `docs/` still mention `CLAUDE.md`. Treat those references as this file.
+Living docs point at this file. Historical changelog rows may still mention `CLAUDE.md` as the brief at the time.
 
 ## What the app does today
 
@@ -255,22 +255,17 @@ Useful demo records: `ARQ0001001` (AR-i, Link required before Generate invoice),
 - **Reload resets everything.** Demo-only; there is no persistence layer.
 - **`S.matches` is the live allocation store.** `TABLES.allocations` describes the ServiceNow table; the demo does not keep a separate `S.allocations` array.
 - **Deposit IDs repeat.** Record URLs for deposits use the internal id (`js/router.js`).
-- **`S.items` exists on state but `TABLES.items` does not.** Billing lines are `S.lines`. Treat `items` as leftover from retired `x_ar_request_item`.
 - **Suggested matches** are marked Future in the UI (BSU decision 29) but still usable in the demo. Matching remains manual.
 - **Allocations live in cents.** Mixing display dollars into `S` will corrupt totals.
 - **Customer `.name` is a getter.** Do not assign `customer.name`; set `companyId` and the `companies` row.
 - **CSV case load swallows fetch failure** (`js/cases.js`): a missing CSV yields zero CSV cases rather than a hard error.
-- **Show IDs** is the demo-bar label. Older docs and `SERVICENOW_MAPPING.md` still say “Build notes”.
-- **`tools/mapping.mjs` header still says “Build notes”.** The generated mapping is otherwise produced from schema.
+- **Show IDs** is the demo-bar label. Build-note IDs themselves stay stable (`docs/BUILD_NOTES.md`).
 - **Invoice preview** is HTML + browser print, not a generated PDF attachment.
 - **Daily invoice check, recon auto-create, and recon reminders** run as mock jobs while sample data loads (`js/cases.js`), not as a real scheduler.
 - **Google Fonts** are loaded from the network in `index.html`. Offline demos still run; type may fall back.
 - **Vendored SheetJS** is for the demo only. `.gitignore` ignores `*.xlsx`, so do not commit filled workbooks.
 - **Public repo and public demo.** No real customer data, credentials, or tokens.
-- **`ar5.png`** sits at the repo root and is not referenced by the app or docs.
-- Several comments and generated notes are stale (Cash application page, “Only AR-i is defined”, sample-data “payments”). Prefer current decisions and code over old comments.
-- `docs/DECISIONS.md` contains **D34 twice** (struck replacement plus an unstruck copy). D36 is the current imprest-form decision.
-- Other docs still point at `CLAUDE.md` for builder rules. This file is now the brief.
+- Historical changelog rows may still mention dropped files such as `docs/DEV_TASKS.md`. Those files are gone; the rows are kept as history.
 
 ## Out of scope unless the owner asks
 

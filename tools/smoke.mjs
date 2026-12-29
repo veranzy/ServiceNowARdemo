@@ -12,6 +12,8 @@ globalThis.window = { scrollY: 0, scrollTo: noop, innerWidth: 1200, addEventList
 globalThis.location = { hash: "", href: "http://localhost/" };
 globalThis.history = { pushState: noop, replaceState: noop };
 globalThis.CSS = { escape: s => String(s) };
+const store = {};
+globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
 
 const { cents, fmt } = await import("../js/util.js");
 const { parseCSV } = await import("../js/io.js");

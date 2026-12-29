@@ -26,7 +26,7 @@ const idxOf = (pid, a) => acceptedOf(pid).indexOf(a);
 // ---------- BSU decision 28: Deposit ID page (lines first; match per line or by the Deposit ID total) ----------
 function depIdPage(m) {
   const g = depositGroups().find(x => x.id === m.id);
-  if (!g) return `<div class="page"><p class="empty">Deposit ID ${esc(String(m.id).split("~")[0])} isn't here. Uploads made during a demo last only until the page reloads.</p><button type="button" class="btn" data-list="uploads:all">Statement uploads</button></div>`;
+  if (!g) return `<div class="page"><p class="empty">Deposit ID ${esc(String(m.id).split("~")[0])} isn't here. Reset demo restores the sample uploads.</p><button type="button" class="btn" data-list="uploads:all">Statement uploads</button></div>`;
   const a = acctById(g.bankAccountId), allocs = g.lines.flatMap(p => acceptedOf(p.id).map(x => ({ p, a: x })));
   const pseudo = { id: "g", amount: g.unmatched, payer: g.lines[0].payer, reference: g.lines.map(p => p.reference).join(" "), bankAccountId: g.bankAccountId, date: g.statementDate };
   const sug = g.unmatched > 0 ? candidateList(pseudo, null).slice(0, 10) : [];

@@ -180,6 +180,8 @@ td.empty{text-align:left}   /* CCI decision 19: "No …" row inside an empty tab
 .switch{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
 .switch input{accent-color:#f2c94c;width:15px;height:15px}
 .demobar .btn.ghost{color:#f2f2f2;border-color:#5a606b;padding:4px 10px}
+.demobar .db-reset{background:#f2c94c;color:#2b2200;border-color:#f2c94c;font-weight:600;padding:4px 10px}
+.demobar .db-reset:hover,.demobar .db-reset:focus{filter:brightness(1.05);outline:2px solid #fff;outline-offset:1px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom, 0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;
   font-weight:500;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:50;max-width:calc(100vw - 32px)}
 

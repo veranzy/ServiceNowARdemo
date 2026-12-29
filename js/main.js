@@ -6,6 +6,7 @@ import { addManualTag, confirmCoding, editRemainder, editTag, rebuildTags, remov
 import { invoiceState } from "./ledger.js";
 import { depositMoney } from "./views/common.js";
 import { custDetailsOf, itemCalc, nextCycleDate, createRequest, journal, me, needBillTo, portalComment, recById, validateARi } from "./records.js";
+import { clearDemo, persistReady, restoreDemo } from "./persist.js";
 import { loadSample } from "./sample-data.js";
 import { BILLING_KINDS, TABLES, clearHidden, fieldVisible } from "./schema.js";
 import { $, S } from "./state.js";
@@ -31,7 +32,7 @@ document.addEventListener("click", e => {
   if (!t) return;
   const d = t.dataset;
   if (d.persona) { S.ui.persona = d.persona; return render(); }
-  if (t.id === "resetDemo") { loadSample(); toast("Demo data reset."); return render(); }
+  if (t.id === "resetDemo") { clearDemo(); loadSample().then(() => { persistReady(); toast("Demo data reset."); }); return; }
   // portal
   if (d.pnav) { if (d.pnav === "form") P().formCode = d.form || "AR-i"; P().page = d.pnav; if (d.pnav !== "form") P().errors = {}; render(); return window.scrollTo(0, 0); }
   if (d.ticket) { P().page = "ticket"; P().id = d.ticket; render(); return window.scrollTo(0, 0); }
@@ -283,7 +284,9 @@ document.addEventListener("submit", e => {
   }
 });
 
-// boot: read the URL first (the first render rewrites nothing until the router starts), then route once the CSV cases are in
+// boot: restore a matching saved snapshot, otherwise load the sample data; then route
 const initialHash = location.hash;
-loadSample().then(() => startRouter(render, toast, initialHash));
+const boot = restoreDemo() ? Promise.resolve() : loadSample();
+boot.then(() => { persistReady(); startRouter(render, toast, initialHash); });
 window.addEventListener("resize", syncBarHeight);
+window.addEventListener("beforeunload", () => persistReady());

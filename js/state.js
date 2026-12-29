@@ -10,6 +10,7 @@ export const S = {
   ui: {
     persona: "ar",          // "ar" → workspace, "project" → portal
     notes: false,           // ID tags (off by default; "Show IDs" in the demo bar)
+    why: false,             // hover context (off by default; "Why" in the demo bar)
     toast: null,
     ws: { main: { kind: "home" }, tabs: [], active: "main", lmOpen: null, side: { open: true, w: 380 }, q: "", composer: {} },
     portal: { page: "home", id: null, draft: null, errors: {} }

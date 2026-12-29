@@ -1,4 +1,5 @@
 // Top-level render: the demo control bar (not part of the ServiceNow product) and the active persona's UI.
+import { scheduleSave } from "../persist.js";
 import { syncUrl } from "../router.js";
 import { auditTick, me } from "../records.js";
 import { ROLES } from "../schema.js";
@@ -43,7 +44,7 @@ function demoBar() {
     <label class="switch" title="Purple ID tags for change requests: write '<ID> - <change>'"><input type="checkbox" id="notesToggle"${S.ui.notes ? " checked" : ""}><span>Show IDs</span></label>
     ${S.ui.notes ? `<span class="db-hint">Alt/Option+click an element to copy its ID</span>` : ""}
     <a class="btn small ghost db-link" href="diagram.html${diagramHash()}" title="End-to-end diagram (Excalidraw): core flow and data model, opened at this screen">Diagram</a>
-    <button type="button" class="btn small ghost" id="resetDemo">Reset demo</button>
+    <button type="button" class="btn small db-reset" id="resetDemo" title="Restore the sample data and clear saved demo state">Reset demo</button>
   </div>`;
 }
 
@@ -53,6 +54,7 @@ export function render() {
   // keep window scroll stable across re-renders
   const y = window.scrollY, focusId = document.activeElement?.id;
   document.body.classList.toggle("sn-notes", S.ui.notes);
+  document.body.classList.toggle("sn-why", !!S.ui.why);
   document.body.dataset.persona = S.ui.persona;
   root.innerHTML = demoBar() + (S.ui.persona === "ar" ? workspaceView() : portalView()) +
     `<div class="toast" id="toast" role="status" aria-live="polite"${S.ui.toast ? "" : " hidden"}>${esc(S.ui.toast || "")}</div>`;
@@ -60,6 +62,7 @@ export function render() {
   window.scrollTo(0, y);
   if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
   syncUrl();   // UIX decision 14: the URL follows the screen
+  scheduleSave();
 }
 
 /** The demo bar is pinned (position: sticky); other sticky elements sit below it via --db-h. */

@@ -18,3 +18,4 @@
 | 2026-11-18 | Decision 17: landing card *Billing periods due* removed (owner). |
 | 2026-12-20 | D33: demo bar **Diagram** link opens `diagram.html` at the part matching the screen (a table's box, the BSU step or the core flow). Demo tooling; no IDs added or retired. |
 | 2026-12-29 | Mapping and tools now say **Show IDs** (the demo-bar label) instead of *Build notes*. Unused `ar5.png` and leftover `S.items` removed. |
+| 2026-12-29 | Demo state is saved in versioned `localStorage`. **Reset demo** is a filled control in the demo bar and restores the sample data. |

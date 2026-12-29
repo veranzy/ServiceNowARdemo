@@ -2,26 +2,24 @@
 
 Single source of truth for coding agents and new contributors. `CLAUDE.md` points here.
 
-This is a **clickable prototype** plus a requirements pack for a **ServiceNow accounts receivable app** (custom scoped app on App Engine, AR work in **Workspace UI**). It is **not** a ServiceNow instance and it has **no backend**.
+This is a **clickable prototype** plus a requirements pack for a **ServiceNow accounts receivable app** (custom scoped app on App Engine, AR work in **Workspace UI**). It is **not** a ServiceNow instance. Keep it a **static in-browser demo**: no backend, and no AI / LLM features in the app unless the owner asks. An earlier prototype (“App 1”) had Claude-powered matching; that is frozen.
 
-**Purpose.** Business end users — AR / finance staff and project-team staff, not ServiceNow developers — walk the demo to **sign off requirements**. What they see on workspace screens should match how a ServiceNow Workspace UI would look and behave, so sign-off matches what gets built. Every screen still maps to something a developer can configure: tables, fields, record producers, portal widgets, workspace pages, UI actions, business rules, flows.
+**Purpose.** Business end users — AR / finance staff and project-team staff, not ServiceNow developers — walk the demo to **sign off requirements**. The real target is a ServiceNow App Engine scoped app on Workspace UI. What they see on workspace screens should match how a ServiceNow Workspace UI would look and behave, so sign-off matches what gets built. Every screen still maps to something a developer can configure: tables, fields, record producers, portal widgets, workspace pages, UI actions, business rules, flows.
 
 Live demo (deploys from `main` via GitHub Pages): https://veranzy.github.io/ServiceNowARdemo/
-
-Do **not** add AI / LLM features to the app unless the owner asks. An earlier prototype (“App 1”) had Claude-powered matching; that is frozen.
 
 ## Read first
 
 | Need | File |
 |---|---|
-| This brief, run commands, conventions, gotchas | `AGENTS.md` (this file) |
+| This brief, how changes are made, run commands, conventions, gotchas | `AGENTS.md` (this file) |
 | Domain model and file map (longer) | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 | Reader-agent ticket rules | [`docs/README.md`](docs/README.md), [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md) |
 | Module specs, status, **locks** | [`docs/modules/README.md`](docs/modules/README.md) |
 | Cross-module decisions D1… | [`docs/DECISIONS.md`](docs/DECISIONS.md) |
 | Field names, labels, choices | [`js/schema.js`](js/schema.js) → generated [`SERVICENOW_MAPPING.md`](SERVICENOW_MAPPING.md) |
 | Build-note IDs | [`js/notes.js`](js/notes.js) → generated [`docs/BUILD_NOTES.md`](docs/BUILD_NOTES.md) |
-| Git commit codes and push rules | [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md) |
+| Git commit codes | [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md) |
 | Enhancement tickets | [`docs/ENHANCEMENT_SOP.md`](docs/ENHANCEMENT_SOP.md) |
 | Mock company (public repo: sanitise real names) | [`docs/MOCK_COMPANY.md`](docs/MOCK_COMPANY.md) |
 | Diagrams | [`docs/diagrams/README.md`](docs/diagrams/README.md), viewer `diagram.html` |
@@ -30,6 +28,15 @@ Do **not** add AI / LLM features to the app unless the owner asks. An earlier pr
 If two sources disagree, the **code** (`js/schema.js`, `js/notes.js`, the views) is what the demo shows. Flag the drift; do not silently “tidy” generated docs.
 
 Living docs point at this file. Historical changelog rows may still mention `CLAUDE.md` as the brief at the time.
+
+## How changes are made
+
+1. **Read.** This file, the module index (locks) in [`docs/modules/README.md`](docs/modules/README.md), and any recorded decision the change would touch. If a lock or decision would be overridden, stop and ask.
+2. **Stay in scope.** Do only what was asked (*Working rules*). Ask before a label or logic change the owner did not request.
+3. **Build.** Keep the prototype a static in-browser demo (*Purpose*). Workspace screens stay faithful to ServiceNow Workspace UI; user-facing text, including **Why** hover notes, stays in plain business language (*Working rules*).
+4. **Verify.** `node tools/check.mjs --ci` must pass. Serve with `python3 -m http.server` and exercise the affected flows in a headless browser (*Checking a UI change*). UI changes need screenshots.
+5. **Open a PR.** Work on a branch. Never push to `main` (*Git*). Do not merge or publish unless the owner asks.
+6. **Report.** The PR says what changed, how it was verified, any demo-only or not-Workspace-faithful items, and open questions for the owner.
 
 ## What the app does today
 
@@ -229,6 +236,12 @@ If a request conflicts with a recorded decision, point out the conflict and ask.
 
 **Style.** Plain English. Sample or anonymised data only. Singapore context: SGD, UEN, local bank CSV shapes. Mock company: `docs/MOCK_COMPANY.md`.
 
+**Scope.** Do only what was asked. If you notice something broken, list it; do not fix it unless asked.
+
+**User-facing text.** Labels, help, errors and **Why** hover notes are plain business language. ServiceNow jargon, table names and decision or build-note IDs appear only with **Show IDs** on. Why text comes from recorded decisions and build notes (`js/why.js`); never invent a rationale. If the rationale is missing, ask the owner.
+
+**Workspace fidelity.** Workspace screens must stay faithful to what ServiceNow Workspace UI can deliver. Flag a pattern that would not carry over; do not add it. Demo-only chrome is listed under Gotchas.
+
 **Visuals (D33).** Flows and data models as Excalidraw. Shared canvas: `docs/diagrams/end-to-end.excalidraw`. If a change alters the core flow or table links, update the canvas in the same change. Drawing rules: `docs/diagrams/README.md`.
 
 **Reader agents** still only read and raise GitHub issues (`docs/AGENT_GUIDE.md`). Coding agents that were asked to change the repo may edit files, subject to the rules above.
@@ -249,15 +262,15 @@ If a request conflicts with a recorded decision, point out the conflict and ask.
 
 ## Git
 
-Follow [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md): module code prefixes (`AR-i:`, `CCI:`, `BSU:`, `DOCS:`, `TOOLS:`, …), docs in the same commit as the code, `node tools/check.mjs` before push, never force-push `main`.
+Commit codes, message shape and the local check are in [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md): module code prefixes (`AR-i:`, `CCI:`, `BSU:`, `DOCS:`, `TOOLS:`, …), docs in the same commit as the code, never force-push `main`. That file still describes a direct push to `main`; this section is the current rule.
 
-A push to `main` deploys GitHub Pages. Do not push to `main` or deploy unless the owner asked. Prefer a pull request when the session requires one.
+Never push to `main` directly: every push to `main` deploys GitHub Pages. Work on a branch and open a pull request. Do not merge unless the owner asks. If you stack PRs, say so in the PR and note the merge order.
 
 Commit subjects: `<CODE>: <what changed>`, imperative, at most 72 characters.
 
 ## Checking a UI change
 
-Serve over HTTP. Click through the affected flow. Also check 400px width, dark mode, and the browser console (`sn()` warnings count).
+Before a PR, `node tools/check.mjs --ci` must pass. Serve with `python3 -m http.server` and exercise the affected flows in a headless browser. Click through the flow, including 400px width, dark mode, and the browser console (`sn()` warnings count). UI changes need screenshots.
 
 Useful demo records: `ARQ0001001` (AR-i, Link required before Generate invoice), `ARQ0001009` (recurring AR-i with schedule / daily-job draft), BSU sample CSV on the upload page, Coding review list.
 
@@ -272,8 +285,8 @@ Useful demo records: `ARQ0001001` (AR-i, Link required before Generate invoice),
 - **Customer `.name` is a getter.** Do not assign `customer.name`; set `companyId` and the `companies` row.
 - **CSV case load swallows fetch failure** (`js/cases.js`): a missing CSV yields zero CSV cases rather than a hard error.
 - **Show IDs** is the demo-bar label. Build-note IDs themselves stay stable (`docs/BUILD_NOTES.md`).
-- **Why** hover text is for business sign-off. Keep ServiceNow jargon out of the default text.
-- **Workspace fidelity.** Do not add UI patterns that ServiceNow Workspace UI could not reasonably deliver. Demo-only chrome (demo bar, Show IDs, Why, Diagram, Reset demo, sample CSV, localStorage) is allowed if it stays off the product screens. Existing items to watch: Suggested matches tabs marked Future but still usable; invoice preview is browser print, not a generated PDF; daily invoice check and recon jobs are mock; Deposit ID *Match total* uses a confirm dialog.
+- **Why** hover text is for business sign-off. Default text is plain language; IDs and ServiceNow terms appear only with **Show IDs** (*Working rules*).
+- **Workspace fidelity.** Do not add UI patterns that ServiceNow Workspace UI could not reasonably deliver; flag them instead (*Working rules*). Demo-only chrome (demo bar, Show IDs, Why, Diagram, Reset demo, sample CSV, localStorage) is allowed if it stays off the product screens. Existing items to watch: Suggested matches tabs marked Future but still usable; invoice preview is browser print, not a generated PDF; daily invoice check and recon jobs are mock; Deposit ID *Match total* uses a confirm dialog.
 - **Invoice preview** is HTML + browser print, not a generated PDF attachment.
 - **Daily invoice check, recon auto-create, and recon reminders** run as mock jobs while sample data loads (`js/cases.js`), not as a real scheduler.
 - **Google Fonts** are loaded from the network in `index.html`. Offline demos still run; type may fall back.

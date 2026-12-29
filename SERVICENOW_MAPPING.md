@@ -373,7 +373,7 @@ The only record of money received (D7): one row per deposit (credit) loaded by B
 
 ### Allocation — `x_ar_allocation`
 
-Applies part or all of a BSU deposit to an invoice, or to an open Collections case (AR-iii, AR-iv, AR-v; D29). Saving it creates the bank line's GL tags (BSU decision 38). One table with two references (BSU decision 37): exactly one of invoice or request is set (business rule or data policy). Remove sets the state to Removed; the record is never deleted. A business rule recalculates the stored totals of the deposit, invoice and Collections case from Applied allocations. Always created manually by the AR team (no auto-matching, D5).
+Applies part or all of a BSU deposit to an invoice, or to an open Collections case (AR-iii, AR-iv, AR-v; D29). On New allocation AR reviews and confirms the GL coding for the matched amount; Save creates the bank line's GL tags Confirmed with the codes AR chose (BSU decision 40, amends 38). One table with two references (BSU decision 37): exactly one of invoice or request is set (business rule or data policy). Remove sets the state to Removed; the record is never deleted. A business rule recalculates the stored totals of the deposit, invoice and Collections case from Applied allocations. Always created manually by the AR team (no auto-matching, D5).
 
 | Column | Label | Type | Notes |
 |---|---|---|---|
@@ -445,7 +445,7 @@ Lines of an invoice (CCI decisions 25, 26): copied from the AR-i case's billing 
 
 ### GL tag — `x_ar_gl_tag`
 
-GL tags of a bank line (BSU decision 38). Created by the business rule on x_ar_allocation when AR saves a match (manual only, D5): the allocation value is split over the target's source lines pro rata (largest remainder, so the tags add up to the cent); an invoice line's share splits into net and GST (GST worked out first, kept at cents, no rounding up; net = share − GST), the GST as its own tag or in the line's tag per the line's GST coding. Source lines: invoice lines; AR3 rows; AR4 rows; AR5 case lines or the Cash Bail case. Remove match sets the allocation's tags to Removed (records kept). AR edits and confirms tags on the bank line's Coding tab; the unmatched part is coded on the bank line (remainder fields).
+GL tags of a bank line (BSU decisions 38 and 40). On New allocation the matched amount is split over the target's source lines (largest remainder, so the tags add up to the cent); an invoice line's share splits into net and GST (GST worked out first, kept at cents, no rounding up; net = share − GST), the GST as its own row or in the line's row per the line's GST coding. Account code and cost centre are suggested from the source line; AR may change them and must confirm before Save. Save writes the tags Confirmed with those codes. Source lines: invoice lines; AR3 rows; AR4 rows; AR5 case lines or the Cash Bail case. Remove match sets the allocation's tags to Removed (records kept). The Coding tab stays for review, later edits (an edit returns the tag to Proposed), Add row, Rebuild and Confirm coding; the unmatched part is coded on the bank line (remainder fields).
 
 | Column | Label | Type | Notes |
 |---|---|---|---|
@@ -651,8 +651,8 @@ Generated from `UI_ACTIONS` in `js/notes.js` (active actions only; retired IDs a
 | `UA-CLI-save` | Save (update) on the collection item (AR-iii decision 27): State, Assigned to, Account Code, Other account code, Cost Centre |
 | `UA-IVL-save` | Save (update) on the invoice line (CCI decision 26): Description, Account code, Cost centre, GST coding, GST account code, GST cost centre. Existing GL tags keep their codes until AR rebuilds them on the bank line |
 | `UA-GLT-add` | Add row on the bank line's Coding tab (BSU decision 38): inserts an x_ar_gl_tag with source Added by AR, amount 0, no codes; AR enters the amount (taken from the unmatched part) and codes |
-| `UA-GLT-rebuild` | Rebuild from matches on the bank line's Coding tab (BSU decision 38): the line's GL tags from allocations are set to Removed and made again from the current source lines (invoice lines, Collections lines); tags added by AR stay |
-| `UA-GLT-confirm` | Confirm coding on the bank line's Coding tab (BSU decision 38): every GL tag with an account code and a cost centre, and the remainder coding when set, becomes Confirmed; rows without both codes stay Proposed and are reported |
+| `UA-GLT-rebuild` | Rebuild from matches on the bank line's Coding tab (BSU decision 38, kept by 40): the line's GL tags from allocations are set to Removed and made again from the current source lines (invoice lines, Collections lines), state Proposed; tags added by AR stay |
+| `UA-GLT-confirm` | Confirm coding on the bank line's Coding tab (BSU decision 38, kept by 40): every GL tag with an account code and a cost centre, and the remainder coding when set, becomes Confirmed; rows without both codes stay Proposed and are reported. Used after an edit, Add row, Rebuild, or for the unmatched remainder |
 | `UA-DEP-setcoding` | Set coding on the Coding review list (BSU decision 38): one account code and cost centre (active master data) applied as the remainder coding of every bank line in the list as filtered and searched; state Proposed. List action (declarative action on the list) with a modal for the two references |
 | `UA-PT-addrefund` | AR-ii: Add More in the Reason for Refund multi-row set (max 5 rows, AR-ii decision 3) |
 | `UA-RFT-save` | Save (update) on the AR2 task: State, Assigned to |
@@ -692,7 +692,7 @@ Generated from `UI_ACTIONS` in `js/notes.js` (active actions only; retired IDs a
 | `UA-DEP-newalloc` | New allocation (was New, BSU decision 36) on the deposit's Allocations tab (BSU decision 21) → New allocation form with BSU deposit prefilled; AR picks an invoice or a Collection case and may change the amount |
 | `UA-INV-newalloc` | New allocation (was New, BSU decision 36) on the invoice's Allocations tab (BSU decision 21) → New allocation form with Invoice prefilled; AR picks the BSU deposit |
 | `UA-REQ-newalloc` | New allocation (was New, BSU decision 36) on the Collections case's BSU deposits matched tab (BSU decision 21, D29) → New allocation form with Collection case prefilled; AR picks the BSU deposit |
-| `UA-ALC-insert` | Submit (insert) of x_ar_allocation (BSU decision 21): exactly one of invoice or request; amount empty = default (smaller of deposit unmatched and target due); blocked above either; returns to the record it was opened from |
+| `UA-ALC-insert` | Submit (insert) of x_ar_allocation (BSU decision 21; coding BSU decision 40): exactly one of invoice or request; amount empty = default (smaller of deposit unmatched and target due); blocked above either; blocked until GL coding is confirmed and every coding row has an account code and a cost centre; Save writes GL tags Confirmed with the codes AR chose; returns to the record it was opened from |
 | `UA-BSU-new` | New (list action on Statement uploads): opens the upload form (catalog item Bank statement upload) |
 | `UA-BSU-save` | Save to bank statements → submits the catalog item: creates the RITM (sc_req_item, one per bank account per day); a flow parses the CSV with the bank's template, inserts one x_ar_bank_statement row per deposit referencing the RITM, and closes the RITM complete; then opens the bank statement lines of that RITM (list of x_ar_bank_statement where bsu = the RITM; BSU decision 23) |
 | `UA-BSU-sample` | Demo only: generate a sample CSV in the bank's layout |

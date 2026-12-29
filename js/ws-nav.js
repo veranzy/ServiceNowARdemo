@@ -34,7 +34,7 @@ export function showMain(main) { W().main = main; W().active = "main"; W().q = "
 export function saveActive(tab, { quiet } = {}) {
   if (!tab.id.startsWith("new") && (!tab.vals || !Object.keys(tab.vals).length)) { tab.errors = {}; return true; }
   const res = saveRecord(tab.table, tab.id, tab.vals || {});
-  if (res.errors) { tab.errors = res.errors; tab.msg = { kind: "err", text: "Fix the highlighted fields, then try again." }; return false; }
+  if (res.errors) { tab.errors = res.errors; tab.msg = { kind: "err", text: res.errors.glCoding || "Fix the highlighted fields, then try again." }; return false; }
   tab.errors = {}; tab.vals = {}; tab.msg = null;
   if (res.alloc) {   // BSU decision 21: back to the record the allocation was made from
     const w = W(); w.tabs = w.tabs.filter(t => t !== tab); w.active = tab.from && w.tabs.some(t => t.key === tab.from) ? tab.from : "main";

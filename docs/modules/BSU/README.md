@@ -103,8 +103,8 @@ pay several invoices and / or Collections cases; its allocations show what it fu
    changes it and saves (decision 22). Nothing is matched until AR saves.
 3. **Allocations** (`RL-DEP-ALC`) lists what is matched; **New allocation** (`UA-DEP-newalloc`, shown while money is left) opens
    the **New allocation** form with the deposit filled in: AR picks an *Invoice* **or** a *Collection case*, may
-   change the *Allocation value* (empty = the default above) and add a *Reason*, then **Save** (`UA-ALC-insert`) returns to
-   the deposit. Several allocations cover partial and multi-invoice payments.
+   change the *Allocation value* (empty = the default above) and add a *Reason*, reviews and confirms the **GL coding**
+   (decision 40), then **Save** (`UA-ALC-insert`) returns to the deposit. Several allocations cover partial and multi-invoice payments.
 4. **Remove match** (header action, `UA-DEP-remove`) clears the deposit's allocations.
 
 **From an invoice or a Collections case:** the same, the other way round. The invoice has **Allocations**
@@ -115,7 +115,8 @@ only issued invoices with amount due get suggestions. A Collections case has **B
 Total Amount (AR-iii decision 19). Matching never changes the case state: AR closes it with the State dropdown (decision 11).
 
 **Validation on Save:** a BSU deposit, and exactly one of Invoice or Collection case; the amount must be above zero
-and no more than either the deposit's unmatched amount or the target's amount due. The pickers only offer deposits
+and no more than either the deposit's unmatched amount or the target's amount due. GL coding must be confirmed, and
+every coding row needs an account code and a cost centre (decision 40). The pickers only offer deposits
 with money left, issued invoices with amount due and open Collections cases with an amount still to match.
 
 **Allocation value and delta (decision 22).** An allocation is a child item of both sides: the deposit and the
@@ -149,13 +150,13 @@ A bank line is the **water**, an invoice line or a collection item is the **vase
 - Tabs: invoice line and collection item **Allocations** (`RL-IVL-ALC`, `RL-CLI-ALC`) with *New allocation*; the Allocations tabs on the bank line, invoice and
   case show the line or item filled.
 
-## GL tagging at bank line level (decision 38, D38)
+## GL tagging at bank line level (decision 38, D38; coding on allocation: decision 40)
 
-Since decision 39 an allocation fills one invoice line or collection item, so its tags come from that line or item only. GL is to be discussed further (owner).
+Since decision 39 an allocation fills one invoice line or collection item, so its tags come from that line or item only.
 
-All GL tagging is done on the bank line. Diagrams: [`docs/diagrams/proposals/bsu-gl-tagging/`](../../diagrams/proposals/bsu-gl-tagging/README.md).
+All GL tagging is done on the bank line. Diagrams: [`docs/diagrams/proposals/bsu-gl-tagging/`](../../diagrams/proposals/bsu-gl-tagging/README.md) (the 2026-12-20 proposal; decision 40 moved confirm onto New allocation).
 
-1. **On match** (manual only, D5): saving an allocation makes its **GL tags** (`x_ar_gl_tag`, Proposed). *New allocation* previews them (`ALC-GLPREV`).
+1. **On New allocation** (manual only, D5; decision 40): the form shows the **GL coding** rows for the matched amount (`ALC-GLPREV`). Account code and cost centre are suggested from the source line; AR may change them and must tick *I confirm this GL coding* (`ALC-GLCONF`). Save is blocked if a row is missing a code or coding is not confirmed. Saving writes the **GL tags** (`x_ar_gl_tag`) **Confirmed** with the codes AR chose.
    - The allocation value is split over the target's source lines in proportion to their amounts (largest remainder, so the tags add up to the cent).
    - **Invoice:** its invoice lines (CCI decision 26). A line with GST splits its share into net and GST: GST = share × line GST ÷ line total, kept at cents
      without rounding up; net = share − GST. The GST is a **separate tag** (the line's GST account code and cost centre; defaults: system property
@@ -164,9 +165,9 @@ All GL tagging is done on the bank line. Diagrams: [`docs/diagrams/proposals/bsu
    - Example: S$ 2,180 pays 40% of a S$ 5,450 invoice (line 1 3,000 + GST 270; line 2 2,000 + GST 180) → line 1 net 1,200 and GST 108, line 2 net 800 and GST 72.
 2. **Remainder:** the unmatched part of a line is coded on the bank line (remainder account code, cost centre, state), defaulting to the payment mode's
    account code and cost centre (open question 11 answered).
-3. **Coding tab** on the bank line (`RL-DEP-GLT`): source, account code, cost centre, amount, state per tag, then the unmatched part. Changing a code sets the
+3. **Coding tab** on the bank line (`RL-DEP-GLT`): source, account code, cost centre, amount, state per tag, then the unmatched part. Used for review and later edits. Changing a code sets the
    row back to Proposed and flags it edited. *Add row* (`UA-GLT-add`) adds a tag taking part of the remainder; *Rebuild from matches* (`UA-GLT-rebuild`)
-   remakes the match tags from today's source lines (rows AR added stay); *Confirm coding* (`UA-GLT-confirm`) confirms every tag with both codes and the coded remainder.
+   remakes the match tags from today's source lines as Proposed (rows AR added stay); *Confirm coding* (`UA-GLT-confirm`) confirms every tag with both codes and the coded remainder.
 4. **Coding state** (stored on the bank line): *Needs coding* (nothing confirmed), *Part coded*, *Coded* (confirmed tags and remainder add up to the amount,
    each with both codes); *Uncoded amount*.
 5. **Coding review** (List menu → *Bank statements*; filters Coding review, Needs coding, Part coded, Coded): columns Value date, Deposit ID, Bank account,
@@ -181,9 +182,9 @@ All GL tagging is done on the bank line. Diagrams: [`docs/diagrams/proposals/bsu
 | Item | Build |
 |---|---|
 | `x_ar_gl_tag` | Bank line (mandatory), allocation, source type, one source reference (invoice line, AR3 row, AR4 row, AR5 case line), account code, cost centre, amount, state Proposed / Confirmed / Removed, edited. |
-| Business rule | After insert / update of `x_ar_allocation`: Script Include `x_ar.GLTagger` plans and inserts the tags; state → Removed sets the allocation's tags to Removed; recalculates the bank line's `coding_state` and `uncoded_amount`. |
+| Business rule | After insert of `x_ar_allocation`: Script Include `x_ar.GLTagger` inserts the tags Confirmed with the codes AR confirmed on New allocation (decision 40); state → Removed sets the allocation's tags to Removed; recalculates the bank line's `coding_state` and `uncoded_amount`. Rebuild remakes match tags Proposed. |
 | Bank line fields | `coding_state`, `uncoded_amount`, `remainder_account_code`, `remainder_cost_centre`, `remainder_state`. |
-| Workspace | Related list *Coding* with inline edit and the three UI actions; preview component on *New allocation*; list *Coding review* with the declarative action *Set coding*. |
+| Workspace | *New allocation* form (or Workspace modal) with an embedded editable list of coding rows and a mandatory confirm; related list *Coding* with inline edit and the three UI actions; list *Coding review* with the declarative action *Set coding*. The coding rows are a draft list on the form until Save (multi-row set or equivalent); they are not yet `x_ar_gl_tag` records. |
 
 ## Bank CSV layouts (mock)
 

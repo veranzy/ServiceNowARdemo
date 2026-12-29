@@ -85,7 +85,7 @@ export function vasesOf(targetId) {
 /** BSU decision 39 (was decision 21): manual allocation of a bank line (water) to an invoice line or collection item (vase).
  *  `amount` in cents, or null for the default: as much as fits. A container target pours into its vases in order, one allocation
  *  each. Never more than the water left or the room in a vase. Returns an error text or null. */
-export function allocate(pid, targetId, amount, note) {
+export function allocate(pid, targetId, amount, note, coding) {
   const p = S.deposits.find(x => x.id === pid);
   if (!p) return "Choose a BSU deposit.";
   const vs = vasesOf(targetId).filter(v => v.ok);
@@ -103,7 +103,7 @@ export function allocate(pid, targetId, amount, note) {
   const meta = { reason: "Matched manually" + (n ? `: ${n}` : "."), by: S.ui.persona === "ar" ? "u_ar1" : null };
   const saved = made.map(na => makeAllocation(pid, na, meta));
   refreshException(pid);
-  for (const na of saved) tagAllocation(pid, na);   // BSU decision 38: GL tags are made when AR saves the match
+  for (const na of saved) tagAllocation(pid, na, coding && saved.length === 1 ? { rows: coding.rows, state: "confirmed" } : { state: "confirmed" });   // BSU decision 40: tags saved Confirmed
   return null;
 }
 

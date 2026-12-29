@@ -3,7 +3,7 @@
 import { withCompany } from "./ledger.js";
 import { S } from "./state.js";
 
-export const PERSIST_VERSION = 2;
+export const PERSIST_VERSION = 3;
 const KEY = "receivables-desk.demo";
 
 const TABLES = ["users", "groups", "companies", "customers", "contracts", "requests", "invoices", "deposits", "allocations",

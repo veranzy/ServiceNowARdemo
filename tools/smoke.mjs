@@ -20,6 +20,7 @@ const { parseCSV } = await import("../js/io.js");
 const { parseStatement } = await import("../js/bsu.js");
 const { allocate, remainingToApply } = await import("../js/matching.js");
 const { matchOf } = await import("../js/allocations.js");
+const { saveRecord } = await import("../js/records.js");
 const { S } = await import("../js/state.js");
 
 let failed = 0;
@@ -80,13 +81,13 @@ function fixture() {
   S.ui.persona = "ar";
   S.deposits = [{ id: "p1", number: "MBF-021026-AR", amount: 10000, payer: "ACME", reference: "INV-1" }];
   S.invoices = [{ id: "i1", number: "INV-10001", state: "issued", amount: 8000, customer: "Acme", customerId: "c1" }];
-  S.invLines = [{ id: "l1", invoiceId: "i1", seq: 1, total: 8000, amount: 8000, gst: 0 }];
+  S.invLines = [{ id: "l1", invoiceId: "i1", seq: 1, total: 8000, amount: 8000, gst: 0, accountCode: "ac1", costCentre: "cc1" }];
   S.allocations = [];
   S.glTags = [];
   S.requests = [];
   S.colItems = [];
-  S.accountCodes = [];
-  S.costCentres = [];
+  S.accountCodes = [{ id: "ac1", code: "4500", name: "Service income", active: true }, { id: "ac2", code: "4100", name: "Other income", active: true }];
+  S.costCentres = [{ id: "cc1", code: "ENG", name: "Engineering", active: true }, { id: "cc2", code: "FIN", name: "Finance", active: true }];
 }
 
 test("allocation cannot exceed the bank line or the invoice line", () => {
@@ -109,6 +110,33 @@ test("a second allocation uses only what is left on the bank line", () => {
   assert.equal(allocate("p1", "l2", 5000), "Only 40.00 is left on MBF-021026-AR.");
   assert.equal(allocate("p1", "l2", 4000), null);
   assert.equal(S.allocations.filter(a => a.status === "accepted").length, 2);
+});
+
+test("New allocation save is blocked without confirmed GL codes", () => {
+  fixture();
+  const draft = { depositId: "p1", invoiceId: "i1", invLineId: "l1", amount: 8000, glRows: [{ accountCode: "ac1", costCentre: "cc1" }] };
+  const noConfirm = saveRecord("allocations", "new1", draft);
+  assert.equal(noConfirm.errors?.glCoding, "Confirm the GL coding before saving.");
+  assert.equal(S.allocations.length, 0);
+  const missing = saveRecord("allocations", "new1", { ...draft, glCodingConfirmed: true, glRows: [{ accountCode: "ac1", costCentre: null }] });
+  assert.equal(missing.errors?.glCoding, "Every GL coding row needs an account code and a cost centre.");
+  assert.equal(S.allocations.length, 0);
+});
+
+test("saving New allocation writes Confirmed GL tags with the codes AR chose", () => {
+  fixture();
+  const res = saveRecord("allocations", "new1", {
+    depositId: "p1", invoiceId: "i1", invLineId: "l1", amount: 8000, glCodingConfirmed: true,
+    glRows: [{ accountCode: "ac2", costCentre: "cc2" }]
+  });
+  assert.equal(res.errors, undefined);
+  assert.equal(S.allocations.filter(a => a.status === "accepted").length, 1);
+  const tags = S.glTags.filter(t => t.state !== "removed");
+  assert.equal(tags.length, 1);
+  assert.equal(tags[0].state, "confirmed");
+  assert.equal(tags[0].accountCode, "ac2");
+  assert.equal(tags[0].costCentre, "cc2");
+  assert.equal(tags[0].amount, 8000);
 });
 
 if (failed) { console.log(`\n${failed} smoke test(s) failed.`); process.exit(1); }

@@ -10,7 +10,7 @@ import { BANKS } from "../schema.js";
 import { acctType, bsuPage } from "./bsu.js";
 import { acceptedAll, acceptedOf, matchOf } from "../allocations.js";
 import { allocate, candidateList, depositCandidates, targetById } from "../matching.js";
-import { codingOf, invLinesOf, planTags } from "../gltags.js";
+import { codingOf, codingRows, invLinesOf, planTags } from "../gltags.js";
 import { reqCustName, custName, ctrNo, daysLabel, fieldHtml, icon, initials, invChip, invMoney, meterRow, depositChip, depositMoney, refLink, relatedTable, reqChip, sn } from "./common.js";
 
 import { LISTS, CODING_FILTERS, acCode, ccCode, vaseLink, allocRows, itemChip, codingChip, depositGroups, filterOf, REQ_FORM_LISTS, agingOf, giroChip, giroCaseChip, ctrTypeChip, ctrStatusChip, issuedOf, mine } from "./ws-lists.js";
@@ -575,22 +575,26 @@ function codingTab(p) {
     <p class="small"${sn("GLT-METER")}>Coded <b>SGD ${fmt(c.coded)}</b> of SGD ${fmt(p.amount)} ${codingChip(p)}</p>${meterRow("", c.coded, p.amount, "var(--ok)")}${over}
     <div class="tablewrap"><table><thead><tr><th>Source</th><th>Account code</th><th>Cost centre</th><th class="num">Amount</th><th>State</th><th></th></tr></thead>
     <tbody>${body}${rem}${!body && !rem ? `<tr><td colspan="6" class="empty small">Nothing to code.</td></tr>` : ""}</tbody></table></div>
-    <p class="muted small">GL tags are made when a match is saved, from the invoice lines or the Collections case's lines (GST split per line). Rows from matches change only when you rebuild them. Changing a code sets the row back to Proposed.</p></section>`;
+    <p class="muted small">GL tags are made when a match is saved, with the codes AR confirmed on New allocation. The unmatched part is coded here. Changing a code sets the row back to Proposed. Rebuild remakes the match rows from today's source lines.</p></section>`;
   return sec("RL-DEP-GLT", "Coding", rows.length, html);
 }
-/** BSU decision 38: GL tag preview on the New allocation form (what Save will create). */
-function glPreview(v) {
+/** BSU decision 40: GL coding on the New allocation form. Same split as before; AR edits the suggested codes and confirms. */
+function glPreview(v, tab) {
   const p = recById("deposits", v.depositId), t = (v.invoiceId || v.requestId) && targetById(v.invoiceId || v.requestId);
-  if (!p || !t) return `<section class="rel"${sn("ALC-GLPREV")}><header><h3>GL tags</h3></header><p class="muted small">Choose the BSU deposit and an invoice or Collection case to see the GL tags this match will create.</p></section>`;
+  if (!p || !t) return `<section class="rel"${sn("ALC-GLPREV")}><header><h3>GL coding</h3></header><p class="muted small">Choose the BSU deposit and an invoice or Collection case to see the GL coding for this match.</p></section>`;
   const vase = v.invLineId ? S.invLines.find(x => x.id === v.invLineId) : v.colItemId ? S.colItems.find(x => x.id === v.colItemId) : null;   // BSU decision 39
-  if (!vase && !(v.requestId && recById("requests", v.requestId)?.colCategory === "cash_bail")) return `<section class="rel"${sn("ALC-GLPREV")}><header><h3>GL tags</h3></header><p class="muted small">Choose the ${v.invoiceId ? "invoice line" : "collection item"} to see the GL tags this match will create.</p></section>`;
+  if (!vase && !(v.requestId && recById("requests", v.requestId)?.colCategory === "cash_bail")) return `<section class="rel"${sn("ALC-GLPREV")}><header><h3>GL coding</h3></header><p class="muted small">Choose the ${v.invoiceId ? "invoice line" : "collection item"} to see the GL coding for this match.</p></section>`;
   const amt = typeof v.amount === "number" && v.amount > 0 ? v.amount : Math.min(depositMoney(p).unapplied, vase ? vaseDue(vase) : invoiceState(t).open);
-  const tags = planTags({ invoiceId: v.invoiceId, invLineId: v.invLineId, requestId: v.requestId, colItemId: v.colItemId, amount: amt });
-  return `<section class="rel"${sn("ALC-GLPREV")}><header><h3>GL tags this match will create <span class="count">${tags.length}</span></h3></header>
+  const planned = { invoiceId: v.invoiceId, invLineId: v.invLineId, requestId: v.requestId, colItemId: v.colItemId, amount: amt };
+  const tags = codingRows(planned, tab?.vals?.glRows);
+  if (tab) (tab.vals ||= {}).glRows = tags.map(x => ({ ...x }));
+  const sel = (i, k, ref, val, lab) => `<select id="glalc-${i}-${k}" data-glalc="${i}:${k}" aria-label="${esc(lab)}">${opts(ref, val)}</select>`;
+  return `<section class="rel"${sn("ALC-GLPREV")}><header><h3>GL coding <span class="count">${tags.length}</span></h3></header>
     <div class="tablewrap"><table><thead><tr><th>Source</th><th>Account code</th><th>Cost centre</th><th class="num">Amount</th></tr></thead><tbody>
-    ${tags.map(x => `<tr><td>${esc(x.label)}<span class="desc">${esc(SRC[x.sourceType])}</span></td><td>${esc(acCode(x.accountCode) || "—")}</td><td>${esc(ccCode(x.costCentre) || "—")}</td><td class="num mono">${fmt(x.amount)}</td></tr>`).join("") || `<tr><td colspan="4" class="empty small">No tags.</td></tr>`}
+    ${tags.map((x, i) => `<tr><td>${esc(x.label)}<span class="desc">${esc(SRC[x.sourceType])}</span></td><td>${sel(i, "accountCode", "accountCodes", x.accountCode, "Account code")}</td><td>${sel(i, "costCentre", "costCentres", x.costCentre, "Cost centre")}</td><td class="num mono">${fmt(x.amount)}</td></tr>`).join("") || `<tr><td colspan="4" class="empty small">No coding rows.</td></tr>`}
     </tbody><tfoot><tr><th colspan="3">Total</th><td class="num mono">${fmt(tags.reduce((s, x) => s + x.amount, 0))}</td></tr></tfoot></table></div>
-    <p class="muted small">Split over the source lines in proportion to their amounts. GST follows each invoice line's GST coding. You can change codes on the bank line's Coding tab after saving.</p></section>`;
+    <p class="muted small">Split of the matched amount. Account code and cost centre are suggested from the invoice line or collection item. GST follows each invoice line's GST coding. Change a code if needed, then confirm.</p>
+    <label class="fcheck glconf"${sn("ALC-GLCONF")}><input type="checkbox" id="glCodingConfirmed" data-glalcok${tab?.vals?.glCodingConfirmed ? " checked" : ""}> <span>I confirm this GL coding</span></label></section>`;
 }
 
 /** Billing hierarchy on the customer (D15): customer › contract / shell › billing lines › invoices or schedule. Invoices not raised from a line are listed under their contract. */
@@ -621,7 +625,7 @@ function recordPage(tab) {
     : [{ key: "details", label: "Details" }, ...(isNew ? [] : [...related(table, rec), historyTab(table, rec)])];
   const cur = tabs.find(x => x.key === tab.sub) || tabs[0];
   const view = table === "requests" ? `<div${sn(isXi(shown) ? "REQ-FV-ARXI" : isXvi(shown) ? "REQ-FV-ARXVI" : isIx(rec) ? "REQ-FV-ARIX" : isCol(rec) ? "REQ-FV-COL" : isAR2(rec) ? "REQ-FV-AR2" : isAR10(rec) ? "REQ-FV-AR10" : isRecoup(rec) ? "REQ-FV-ARXIII" : isReconImp(rec) ? "REQ-FV-ARXIV" : "REQ-FV-ARI")}>${sections}</div>` : sections;
-  const form = `<form class="rform" data-rform="${esc(tab.key)}" novalidate${sn(`FRM-${CODE[table]}`)}>${view}</form>${table === "allocations" && isNew ? glPreview(shown) : ""}`;
+  const form = `<form class="rform" data-rform="${esc(tab.key)}" novalidate${sn(`FRM-${CODE[table]}`)}>${view}${table === "allocations" && isNew ? glPreview(shown, tab) : ""}</form>`;
   // CCI 2026-11-16: customer and contract pages show every tab (no More menu)
   const MAXT = table === "customers" || table === "contracts" ? Infinity : window.innerWidth < 760 ? 2 : 5, shownT = tabs.slice(0, MAXT), moreT = tabs.slice(MAXT), curMore = moreT.includes(cur);
   const tabBtn = x => `<button type="button" role="tab" class="rtab" data-rtab="${esc(x.key)}" aria-selected="${x === cur}">${esc(x.label)}${x.n !== undefined ? ` <span class="count">${x.n}</span>` : ""}${futureBadge(x)}</button>`;

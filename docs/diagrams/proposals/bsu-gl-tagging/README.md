@@ -1,8 +1,9 @@
 # BSU GL tagging (proposal)
 
 **Status:** **decided by the owner on 2026-12-20** and built in the prototype: D38, BSU decision 38, CCI decision 26,
-AR-i decision 44, AR-iii decision 26. The end-to-end canvas has the new tables. These diagrams stay as the detailed view;
-the client can still change the design in review.
+AR-i decision 44, AR-iii decision 26. **Amended 2026-12-30 (BSU decision 40):** GL coding is confirmed on New allocation
+and tags are saved Confirmed; the Coding tab stays for review and later edits. These diagrams stay as the 2026-12-20
+detailed view. The end-to-end canvas has the new tables.
 
 | Diagram | View | What it shows |
 |---|---|---|

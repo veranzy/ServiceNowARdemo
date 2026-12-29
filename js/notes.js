@@ -9,7 +9,8 @@ const T = Object.fromEntries(Object.entries(CODE).map(([k, c]) => [c, k]));
 
 /** Screen elements that aren't a field, list, record page, related list or UI action. */
 export const NOTES = {
-  "ALC-GLPREV": "GL tag preview on the New allocation form (BSU decision 38): read-only list from Script Include x_ar.GLTagger.plan(deposit, target, allocation value): source, account code, cost centre and amount of each tag Save will create; refreshes when the target or the value changes",
+  "ALC-GLPREV": "GL coding on the New allocation form (BSU decision 40, amends 38): editable list from Script Include x_ar.GLTagger.plan(deposit, target, allocation value): source, suggested account code and cost centre, amount; AR may change the codes; refreshes when the target or the value changes. Save is blocked if a row is missing a code",
+  "ALC-GLCONF": "I confirm this GL coding (New allocation, BSU decision 40): mandatory checkbox; Save is blocked until AR confirms the coding rows",
   "GLT-METER": "Coding summary on the bank line's Coding tab (BSU decision 38): coded amount of the line amount, coding state chip and progress bar (stored fields uncoded_amount, coding_state)",
   // workspace shell
   "WS-01": `Unified navigation header (Next Experience). Workspace "Receivables Workspace", role ${ROLES.ar.role}`,
@@ -174,8 +175,8 @@ export const UI_ACTIONS = {
   "UA-CLI-save": "Save (update) on the collection item (AR-iii decision 27): State, Assigned to, Account Code, Other account code, Cost Centre",
   "UA-IVL-save": "Save (update) on the invoice line (CCI decision 26): Description, Account code, Cost centre, GST coding, GST account code, GST cost centre. Existing GL tags keep their codes until AR rebuilds them on the bank line",
   "UA-GLT-add": "Add row on the bank line's Coding tab (BSU decision 38): inserts an x_ar_gl_tag with source Added by AR, amount 0, no codes; AR enters the amount (taken from the unmatched part) and codes",
-  "UA-GLT-rebuild": "Rebuild from matches on the bank line's Coding tab (BSU decision 38): the line's GL tags from allocations are set to Removed and made again from the current source lines (invoice lines, Collections lines); tags added by AR stay",
-  "UA-GLT-confirm": "Confirm coding on the bank line's Coding tab (BSU decision 38): every GL tag with an account code and a cost centre, and the remainder coding when set, becomes Confirmed; rows without both codes stay Proposed and are reported",
+  "UA-GLT-rebuild": "Rebuild from matches on the bank line's Coding tab (BSU decision 38, kept by 40): the line's GL tags from allocations are set to Removed and made again from the current source lines (invoice lines, Collections lines), state Proposed; tags added by AR stay",
+  "UA-GLT-confirm": "Confirm coding on the bank line's Coding tab (BSU decision 38, kept by 40): every GL tag with an account code and a cost centre, and the remainder coding when set, becomes Confirmed; rows without both codes stay Proposed and are reported. Used after an edit, Add row, Rebuild, or for the unmatched remainder",
   "UA-DEP-setcoding": "Set coding on the Coding review list (BSU decision 38): one account code and cost centre (active master data) applied as the remainder coding of every bank line in the list as filtered and searched; state Proposed. List action (declarative action on the list) with a modal for the two references",
   "UA-PT-addrefund": "AR-ii: Add More in the Reason for Refund multi-row set (max 5 rows, AR-ii decision 3)",
   "UA-RFT-save": "Save (update) on the AR2 task: State, Assigned to",
@@ -227,7 +228,7 @@ export const UI_ACTIONS = {
   "UA-DEP-newalloc": `New allocation (was New, BSU decision 36) on the deposit's Allocations tab (BSU decision 21) → New allocation form with BSU deposit prefilled; AR picks an invoice or a Collection case and may change the amount`,
   "UA-INV-newalloc": `New allocation (was New, BSU decision 36) on the invoice's Allocations tab (BSU decision 21) → New allocation form with Invoice prefilled; AR picks the BSU deposit`,
   "UA-REQ-newalloc": `New allocation (was New, BSU decision 36) on the Collections case's BSU deposits matched tab (BSU decision 21, D29) → New allocation form with Collection case prefilled; AR picks the BSU deposit`,
-  "UA-ALC-insert": `Submit (insert) of ${TABLES.allocations.table} (BSU decision 21): exactly one of invoice or request; amount empty = default (smaller of deposit unmatched and target due); blocked above either; returns to the record it was opened from`,
+  "UA-ALC-insert": `Submit (insert) of ${TABLES.allocations.table} (BSU decision 21; coding BSU decision 40): exactly one of invoice or request; amount empty = default (smaller of deposit unmatched and target due); blocked above either; blocked until GL coding is confirmed and every coding row has an account code and a cost centre; Save writes GL tags Confirmed with the codes AR chose; returns to the record it was opened from`,
   "UA-DEP-export": "RETIRED 2026-11-18 (BSU decision 21: matching moved to standard record tabs). Was: Export matches to CSV",
   "UA-BSU-new": "New (list action on Statement uploads): opens the upload form (catalog item Bank statement upload)",
   "UA-BSU-save": `Save to bank statements → submits the catalog item: creates the RITM (${TABLES.uploads.table}, one per bank account per day); a flow parses the CSV with the bank's template, inserts one ${TABLES.deposits.table} row per deposit referencing the RITM, and closes the RITM complete; then opens the bank statement lines of that RITM (list of x_ar_bank_statement where bsu = the RITM; BSU decision 23)`,
@@ -250,7 +251,7 @@ export const RELATED = {
   "RL-CON-INV": "contract", "RL-CON-REQ": "contract", "RL-CON-RQL": "contract", "RL-CON-SCH": "contract",
   "RL-INV-ALC": "invoice", "RL-DEP-ALC": "deposit", "RL-REQ-ALC": "request", "RL-REQ-CTX": "ar_request (RETIRED 2026-12-27, AR-iii decision 27: replaced by RL-REQ-CLI)", "RL-REQ-CAL": "ar_request (RETIRED 2026-12-27, AR-iii decision 27: replaced by RL-REQ-CLI)", "RL-REQ-C5L": "ar_request (RETIRED 2026-12-27, AR-iii decision 27: replaced by RL-REQ-CLI)", "RL-REQ-RFT": "ar_request", "RL-REQ-RFR": "ar_request", "RL-REQ-PYR": "ar_request", "RL-REQ-PYT": "ar_request", "RL-CCT-CAL": "cost_centre (RETIRED 2026-12-27: replaced by RL-CCT-CLI)", "RL-INV-RQL": "invoice (RETIRED 2026-12-20, CCI decision 26: replaced by RL-INV-IVL Invoice lines)", "RL-BNK-PMD": "bank_account", "RL-ACT-CAL": "account_code (RETIRED 2026-12-27: replaced by RL-ACT-CLI)",
   "RL-BSU-DEP": "bsu", "RL-BNK-BSU": "bank_account", "RL-BNK-DEP": "bank_account",
-  "RL-DEP-GLT": "bank_statement (tab Coding: GL tags, BSU decision 38)", "RL-REQ-CLI": "ar_request (tab Collection items, AR-iii decision 27)",
+  "RL-DEP-GLT": "bank_statement (tab Coding: GL tags, BSU decisions 38 and 40: review, later edits, remainder, Add row, Rebuild, Confirm coding)", "RL-REQ-CLI": "ar_request (tab Collection items, AR-iii decision 27)",
   "RL-IVL-ALC": "invoice_line (tab Allocations: what fills the line, BSU decision 39)", "RL-CLI-ALC": "collection_item (tab Allocations, BSU decision 39)",
   "RL-CCT-CLI": "cost_centre (collection items using it, AR-iii decision 27)", "RL-ACT-CLI": "account_code (collection items using it, AR-iii decision 27)", "RL-INV-IVL": "invoice (tab Invoice lines, CCI decision 26)"
 };

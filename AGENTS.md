@@ -20,6 +20,7 @@ Live demo (deploys from `main` via GitHub Pages): https://veranzy.github.io/Serv
 | Field names, labels, choices | [`js/schema.js`](js/schema.js) → generated [`SERVICENOW_MAPPING.md`](SERVICENOW_MAPPING.md) |
 | Build-note IDs | [`js/notes.js`](js/notes.js) → generated [`docs/BUILD_NOTES.md`](docs/BUILD_NOTES.md) |
 | Git commit codes | [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md) |
+| ServiceNow and AR design checks | [`docs/BEST_PRACTICES.md`](docs/BEST_PRACTICES.md) |
 | Enhancement tickets | [`docs/ENHANCEMENT_SOP.md`](docs/ENHANCEMENT_SOP.md) |
 | Mock company (public repo: sanitise real names) | [`docs/MOCK_COMPANY.md`](docs/MOCK_COMPANY.md) |
 | Diagrams | [`docs/diagrams/README.md`](docs/diagrams/README.md), viewer `diagram.html` |
@@ -31,7 +32,7 @@ Living docs point at this file. Historical changelog rows may still mention `CLA
 
 ## How changes are made
 
-1. **Read.** This file, the module index (locks) in [`docs/modules/README.md`](docs/modules/README.md), and any recorded decision the change would touch. If a lock or decision would be overridden, stop and ask.
+1. **Read.** This file, the module index (locks) in [`docs/modules/README.md`](docs/modules/README.md), and any recorded decision the change would touch. If a lock or decision would be overridden, stop and ask. Consult [`docs/BEST_PRACTICES.md`](docs/BEST_PRACTICES.md) when designing or reviewing a change.
 2. **Stay in scope.** Do only what was asked (*Working rules*). Ask before a label or logic change the owner did not request.
 3. **Build.** Keep the prototype a static in-browser demo (*Purpose*). Workspace screens stay faithful to ServiceNow Workspace UI; user-facing text, including **Why** hover notes, stays in plain business language (*Working rules*).
 4. **Verify.** `node tools/check.mjs --ci` must pass. Serve with `python3 -m http.server` and exercise the affected flows in a headless browser (*Checking a UI change*). UI changes need screenshots.

@@ -53,6 +53,8 @@ export function restoreDemo() {
   if (!snap || snap.version !== PERSIST_VERSION || !snap.data || !Array.isArray(snap.data.customers) || !Array.isArray(snap.data.allocations)) {
     clearDemo(); return false;
   }
+  // D40: a snapshot saved before the GST options has billing lines without an amount entered; load the sample data again
+  if ((snap.data.lines || []).some(l => l.entered === undefined)) { clearDemo(); return false; }
   const d = snap.data;
   for (const k of TABLES) if (d[k] !== undefined) S[k] = d[k];
   S.customers = S.customers.map(c => withCompany(c));

@@ -1,10 +1,10 @@
 // Portal form value capture and dependent-field refresh.
 import { BILLING_KINDS, TABLES, clearHidden, fieldVisible } from "./schema.js";
 import { $, S } from "./state.js";
-import { cents } from "./util.js";
+import { cents, fmt } from "./util.js";
 import { render } from "./views/app.js";
-import { colTotal, contractBox, custResults, formAlert, formSide, invSum, itemTotals } from "./views/portal.js";
-import { giroPurposesFor, giroContracts, giroTarget, giroTypesFor, itemCalc, prefillBillTo, targetContract, validateARi } from "./records.js";
+import { colTotal, contractBox, custResults, formAlert, formSide, gstSum, invSum, itemTotals } from "./views/portal.js";
+import { giroPurposesFor, giroContracts, giroTarget, giroTypesFor, itemCalc, prefillBillTo, rowCalc, targetContract, validateARi } from "./records.js";
 import { TEMPLATES, downloadTemplate, readTemplate } from "./excel.js";
 import { P } from "./ws-nav.js";
 
@@ -80,21 +80,24 @@ export async function readXl(file) {
 
 /** AR-i invoice details typed into: refresh the billing summary and contract box in place. */
 export function invUpdated() {
-  const d = P().draft; if (!d || d.form === "AR-ix" || d.form === "COL" || d.form === "AR-ii" || d.form === "AR-x" || d.form === "AR-xiii" || d.form === "AR-xiv") return;
+  const d = P().draft; if (d?.form === "COL" && $("pfGstSum")) $("pfGstSum").outerHTML = gstSum(d, d.bailAmount);   // D40: AR-v Cash Bail
+  if (!d || d.form === "AR-ix" || d.form === "COL" || d.form === "AR-ii" || d.form === "AR-x" || d.form === "AR-xiii" || d.form === "AR-xiv") return;
   const swap = (id, html) => { const n = $(id); if (n) n.outerHTML = html; };
-  swap("pfInvSum", invSum(d));
+  swap("pfGstSum", gstSum(d, d.perPeriod)); swap("pfInvSum", invSum(d));
   const box = document.querySelector(".pt-info.ctr-box"); if (box) box.outerHTML = contractBox(d);
 }
 /** Collections row typed into: refresh the total in place and clear the cell's error. */
 export function colRowUpdated(el, t) {
   const d = P().draft, tf = $(`pfTot-${t}`); if (tf) tf.outerHTML = colTotal(d, t);
+  const i = +el.name.split(":")[2], c = d[t]?.[i] && rowCalc(d[t][i]);   // D40: the row's calculated cells
+  for (const k of ["net", "gst", "total"]) { const n = $(`cr-${t}-${i}-${k}`); if (n && c) n.textContent = fmt(c[k]); }
   if (P().errors[el.name]) { delete P().errors[el.name]; el.removeAttribute("aria-invalid"); el.closest("td")?.querySelector(".ferr")?.remove(); const a = $("pfAlert"); if (a) a.innerHTML = formAlert(Object.keys(P().errors).length); }
   portalFieldUpdated(el);
 }
 /** Billing line item typed into: recalculate its GST / total and the table totals in place. */
 export function itemUpdated(el, i) {
   const d = P().draft, k = el.name.split(":")[2], c = itemCalc(d.items[i]);
-  const g = $(`pfItemGst-${i}`), t = $(`pfItemTot-${i}`); if (g) g.textContent = fmt(c.gst); if (t) t.textContent = fmt(c.total);
+  const n = $(`pfItemNet-${i}`), g = $(`pfItemGst-${i}`), t = $(`pfItemTot-${i}`); if (n) n.textContent = fmt(c.amount); if (g) g.textContent = fmt(c.gst); if (t) t.textContent = fmt(c.total);
   const tf = $("pfItemTotals"); if (tf) tf.outerHTML = itemTotals(d);
   const key = `item:${i}:${k}`;
   if (P().errors[key]) { delete P().errors[key]; el.removeAttribute("aria-invalid"); el.closest("td")?.querySelector(".ferr")?.remove(); const a = $("pfAlert"); if (a) a.innerHTML = formAlert(Object.keys(P().errors).length); }

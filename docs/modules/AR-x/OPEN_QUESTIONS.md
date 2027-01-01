@@ -9,3 +9,4 @@ parked ones link their GitHub issue (label `AR-x`).
 4. Should the AR10 task keep the other Excel columns (collection reference, case report no., refund reason, debit deposit account, NRIC/UEN, non-SGD amount, journal account code and cost centre)? Today payee and amount only (decision 3). (Owner)
 5. Is the Excel mandatory? Today optional: without it the case has no AR10 tasks. Row limit for the payee table (today 1 to 99)? (Owner)
 6. The template's *Deposit a/c* dropdown values (e.g. "Digital Security Deposit/Misc – …"): are they the bank accounts in the app (Bank accounts master), and per department? (Client)
+7. **GST and the Excel** (decision 6, D40): is the Excel amount the amount as typed on the form, or the total with GST? They differ only for Before GST. Today: as typed. (Owner / Client)

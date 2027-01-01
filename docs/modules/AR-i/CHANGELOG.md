@@ -42,3 +42,4 @@
 | 2026-11-27 | CCI decision 24: **Add** in the case's Billing lines and Billing schedule tabs (workspace only). |
 | 2026-12-20 | Open question 28 (owner): amounts entered before GST or inclusive of GST (reverse GST at cents level, no rounding up); conflicts with D25. Portal form stays locked; nothing built, no IDs added or retired. |
 | 2026-12-20 | Decision 44 (owner unlocked the portal form): billing line item Account code and Cost center are master data dropdowns (`RQL.account_code`, `RQL.cost_center`: String → Reference). No IDs added or retired. |
+| 2027-01-01 | Decision 45 (owner, D40): GST before / none / inclusive with a 7 / 8 / 9% rate, on the amount billed and per billing line item; open question 28 answered. Fixed: typing in a billing line item updated its GST only after the next redraw. **New IDs:** `PT-86`, `REQ.gst_option`, `REQ.gst_rate`, `RQL.amount_entered`, `RQL.gst_option`, `RQL.gst_rate`. **Retired:** `RQL.gst_applicable`. |

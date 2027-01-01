@@ -1,12 +1,12 @@
 // Workspace record pages: header, ribbon, tabs, matching, coding, activity and side panels.
 import { ctrById, ctrStatus, custById, invoiceState, lineUse, rollup, vaseDue } from "../ledger.js";
-import { onForm, inExcel, caseRecurring, linesTotal, draftDate, isARi, DOC_LABEL, periodAmounts, GIRO_PURPOSE, LINE_TYPE, REQ_OPEN, ccEmails, contactFor, activeGiroCase, giroCases, giroLabel, ctrLabel, displayOf, historyOf, isShell, freqLabel, linesLabel, me, nextBilling, periodDates, periodsDue, recById, reqLines, schedulePeriods, setupStatus, userById, freeCompanies, wsMandatory } from "../records.js";
+import { gstOfCase, onForm, inExcel, caseRecurring, linesTotal, draftDate, isARi, DOC_LABEL, periodAmounts, GIRO_PURPOSE, LINE_TYPE, REQ_OPEN, ccEmails, contactFor, activeGiroCase, giroCases, giroLabel, ctrLabel, displayOf, historyOf, isShell, freqLabel, linesLabel, me, nextBilling, periodDates, periodsDue, recById, reqLines, schedulePeriods, setupStatus, userById, freeCompanies, wsMandatory } from "../records.js";
 import { CODE } from "../notes.js";
 import { COLLECTION_FORMS, ROLES, TABLES, WS_FORMS, WS_ONLY_STATES, RECON_REMINDER_DAYS, fieldVisible } from "../schema.js";
 import { S } from "../state.js";
 import { DAY, esc, fmt, isoToday, nameSim, today } from "../util.js";
 import { acctById, acctLabel, yesterday } from "../bsu.js";
-import { BANKS } from "../schema.js";
+import { BANKS, gstText } from "../schema.js";
 import { acctType, bsuPage } from "./bsu.js";
 import { acceptedAll, acceptedOf, matchOf } from "../allocations.js";
 import { allocate, candidateList, depositCandidates, targetById } from "../matching.js";
@@ -105,7 +105,7 @@ const LAYOUT = {
     ["4. Contract and bill-to", ["contractOption", "contractId", "newCtrType", "newCtrNumber", "newCtrRef", "newCtrPo", "newCtrTitle", "newCtrStart", "newCtrEnd", "newCtrValue",
       "billToName", "billToEmail", "billToPhone", "billToAddress", "newCtrCycle", "newCtrCycleOther", "newCtrInvDate", "newCtrTerms", "newCtrTermsOther",
       "newCtrProrate", "newCtrProFirst", "newCtrProLast", "giroOnContract"], isI],
-    ["5. Invoice details", ["title", "attnName", "attnEmail", "perPeriod", "invoiceTiming", "expediteReason", "poNumber", "needItems"], isI],
+    ["5. Invoice details", ["title", "attnName", "attnEmail", "perPeriod", "gstOption", "gstRate", "invoiceTiming", "expediteReason", "poNumber", "needItems"], isI],
     ["6. Customer documents", ["docContract", "docAcra", "docBillingForm", "details"], isI],
     // AR-ix form view (portal: PT-44, PT-32, PT-33, PT-46; AR-ix decisions 17–21)
     ["2. Select Customer", ["customerId"], isIx],
@@ -115,12 +115,12 @@ const LAYOUT = {
     ["5. Attachments", ["@attachments"], isIx],
     // Collections form view (D30, portal: PT-49, PT-50); the rest of the form is to be defined
     ["2. Collection type", ["colType"], isCol],
-    ["3. Collection Details", ["colDate", "colRef", "colCategory", "ar5Date", "ar5Receipt", "bailAmount", "bailAccountCode", "bailCostCentre", "bailorName", "ibCase",
+    ["3. Collection Details", ["colDate", "colRef", "colCategory", "ar5Date", "ar5Receipt", "bailAmount", "gstOption", "gstRate", "bailAccountCode", "bailCostCentre", "bailorName", "ibCase",
       "caseStatus", "ar5RefundTo", "accusedName", "ar5Forfeit", "ar5CourtOrder", "ar5RefundS", "ar5Invest", "ar5Refund", "colRemarks"], isCol],
     ["4. Supporting Documents", ["@attachments"], isCol],
     // AR-ii form view (portal: PT-65, PT-66, PT-67); the rows are the AR2 tasks tab
     ["2. Reason for Refund", ["urgentReason"], isAR2],
-    ["3. Supporting documents", ["@attachments"], isAR2],
+    ["3. Supporting documents", ["gstOption", "gstRate", "@attachments"], isAR2],
     // AR-x form view (portal: PT-70 … PT-72); Payee and amount rows and AR10 tasks are tabs
     ["3. Expedited", ["ar10Expedited", "urgentReason"], isAR10],
     ["4. Remarks", ["colRemarks"], isAR10],
@@ -141,13 +141,13 @@ const LAYOUT = {
     ["2. Reconciliation details", ["bankReconAccount", "reconDate", "reconDesc"], isXvi],
     ["3. Attachments", ["docControlBook", "docBankRecon", "docBankStatement", "docGlBalance"], isXvi],
     ["4. Internal review", ["assignmentGroup", "assignedTo", "assignedOn", "lastReminder", "endorsementDate", "state", "substate", "colRemarks"], isWs]],
-  refundTasks: [["AR2 task", ["number", "requestId", "seq", "collectionRef", "reason", "amount", "caseRef", "payee", "nonSgd", "state", "assignedTo"]]],
+  refundTasks: [["AR2 task", ["number", "requestId", "seq", "collectionRef", "reason", "amount", "net", "gst", "total", "caseRef", "payee", "nonSgd", "state", "assignedTo"]]],
   ar10Tasks: [["AR10 task", ["number", "requestId", "seq", "payee", "amount", "state", "assignedTo"]]],
-  lines: [["Billing line", ["number", "requestId", "contractId", "seq", "amount", "gstApplicable", "gst", "total", "lpiRate", "accountCode", "costCenter"]]],   // CCI decision 23: PT-43 columns
+  lines: [["Billing line", ["number", "requestId", "contractId", "seq", "entered", "gstOption", "gstRate", "amount", "gst", "total", "lpiRate", "accountCode", "costCenter"]]],   // CCI decision 23: PT-43 columns
   invoices: [["Invoice", ["customerId", "contractId", "desc", "amount", "date", "approvalDate", "due"]], ["Source", ["state", "requestId", "scheduleId", "periodDate"]]],
   allocations: [["Allocation", ["depositId", "invoiceId", "invLineId", "requestId", "colItemId", "amount", "reason"]]],   // BSU decision 39: the vase (invoice line or collection item)
-  colItems: [["Collection item", ["number", "requestId", "itemType", "seq", "collectionType", "desc", "caseNumber", "caseStatus", "amount", "state", "assignedTo"]], ["Coding", ["accountCode", "accountCodeOther", "costCentre"]]],   // AR-iii decision 27   // BSU decision 21: New allocation form
-  invLines: [["Invoice line", ["invoiceId", "seq", "desc", "amount", "accountCode", "costCentre"]], ["GST", ["gst", "gstCoding", "gstAccountCode", "gstCostCentre", "total"]], ["Source", ["lineId"]]],   // CCI decision 26
+  colItems: [["Collection item", ["number", "requestId", "itemType", "seq", "collectionType", "desc", "caseNumber", "caseStatus", "entered", "gstOption", "gstRate", "net", "gst", "amount", "state", "assignedTo"]], ["Coding", ["accountCode", "accountCodeOther", "costCentre"]]],   // AR-iii decision 27   // BSU decision 21: New allocation form
+  invLines: [["Invoice line", ["invoiceId", "seq", "desc", "amount", "accountCode", "costCentre"]], ["GST", ["gstRate", "gst", "gstCoding", "gstAccountCode", "gstCostCentre", "total"]], ["Source", ["lineId"]]],   // CCI decision 26
   deposits: [["Deposit", ["number", "bankAccountId", "uploadId", "date", "amount", "txnId", "paymentModeId", "bankRef", "payer", "reference"]]],
   paymentModes: [["Payment mode", ["bankAccountId", "name", "prefix", "suffix", "accountCode", "costCentre", "active"]]],
   uploads: [["Statement upload", ["number", "bankAccountId", "statementDate", "fileName", "uploadedBy", "uploadedAt", "depositCount", "depositTotal", "skippedCount", "ignoredCount", "reuploadReason", "fileHash"]]],
@@ -165,7 +165,7 @@ const LAYOUT = {
   accountCodes: [["Account code", ["code", "name", "treatment", "active"]]],
   contacts: [["Billing contact", ["customerId", "requestor", "department", "name", "email", "phone", "address", "requestId", "active"]]],
   documents: [["Customer document", ["number", "customerId", "requestor", "docType", "fileName", "contractId", "department", "requestId", "received"]]],
-  schedules: [["Billing schedule", ["number", "contractId", "customerId", "department", "desc", "frequency", "amount", "firstDate", "lastDate", "firstAmount", "lastAmount", "requestId"]]],
+  schedules: [["Billing schedule", ["number", "contractId", "customerId", "department", "desc", "frequency", "amount", "gstOption", "gstRate", "firstDate", "lastDate", "firstAmount", "lastAmount", "requestId"]]],
 };
 /** Fields AR can't edit on the workspace form (set by the portal or by UI actions). */
 const RO = { requests: ["form", "customerId", "contractId", "newCustomer", "newCustName", "newCustUen", "newCustAddress", "billToName", "billToEmail", "billToPhone", "billToAddress", "contractOption", "newCtrType", "newCtrNumber", "newCtrRef", "newCtrPo", "newCtrTitle", "newCtrStart", "newCtrEnd", "newCtrValue", "newCtrCycle", "newCtrCycleOther", "newCtrInvDate", "newCtrTerms", "newCtrTermsOther", "newCtrProrate", "newCtrProFirst", "newCtrProLast", "giroType"], lines: ["lineType"] };
@@ -325,7 +325,7 @@ function actionBar(items) {
 }
 
 /** CCI decision 23: billing line columns (the AR-i form's PT-43 table), shown the same on the case, the contract and the invoice. */
-const LINE_COLS = [["Item number", l => refLink("lines", l.id, String(l.seq ?? l.number))], ["Amount (w/o GST)", l => fmt(l.amount), "num"], ["GST", l => l.gstApplicable === "no" ? "No" : "Yes"],
+const LINE_COLS = [["Item number", l => refLink("lines", l.id, String(l.seq ?? l.number))], ["Amount (w/o GST)", l => fmt(l.amount), "num"], ["GST", l => esc(gstText(l))],
   ["GST amount", l => fmt(l.gst || 0), "num"], ["Total amount", l => fmt(l.total || 0), "num"], ["Late payment interest (%)", l => l.lpiRate ? `${esc(l.lpiRate)}%` : "—"],
   ["Account code", l => esc(acCode(l.accountCode) || "—")], ["Cost center", l => esc(ccCode(l.costCenter) || "—")]];   // master data since 2026-12-20 (owner)
 /** CCI decision 26: invoice line columns (the invoice's own lines and their coding). */
@@ -439,7 +439,7 @@ function related(table, rec) {
     const its = S.colItems.filter(x => x.requestId === rec.id).sort((a, b) => a.seq - b.seq);
     const itemTab = its.length || rec.colCategory !== "cash_bail" ? [rt("Collection items", "colItems", its, [["Number", x => refLink("colItems", x.id, x.number)], ["Row", x => String(x.seq), "num"],
       ["Item", x => esc(x.collectionType || x.desc || x.caseNumber || "—"), "wrap"], ["Account Code", x => x.accountCode === "other" ? `Others: ${esc(x.accountCodeOther || "—")}` : esc(acCode(x.accountCode) || "—")], ["Cost Centre", x => esc(ccCode(x.costCentre) || "—")],
-      ["Amount", x => fmt(x.amount), "num"], ["Amount due", x => fmt(vaseDue(x)), "num"], ["State", x => itemChip(x)]], { id: "RL-REQ-CLI" })] : [];
+      ["GST", x => esc(gstText(x))], ["GST amount", x => fmt(x.gst || 0), "num"], ["Amount", x => fmt(x.amount), "num"], ["Amount due", x => fmt(vaseDue(x)), "num"], ["State", x => itemChip(x)]], { id: "RL-REQ-CLI" })] : [];
     const rows = allocRows(a => a.requestId === rec.id);
     return [...itemTab, rt("BSU deposits matched", "allocations", rows, [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Collection item", x => vaseLink(x.a)], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => rmCell(x.pid, idxOf(x.pid, x.a))]], { id: "RL-REQ-ALC", intro: allocDelta(rec.amount || 0, rows), actions: REQ_OPEN.includes(rec.state) && invoiceState(targetById(rec.id)).open > 0 ? newAllocBtn(`requests:${rec.id}`, "UA-REQ-newalloc") : "" }), targetSuggestions(rec, "RL-REQ-SUG")];
   }
@@ -455,7 +455,7 @@ function related(table, rec) {
   if (table === "requests" && isAR2(rec)) {   // AR-ii decisions 6, 7: reason rows (summary) and AR2 tasks (from the Excel)
     const rs = S.refundReasons.filter(x => x.requestId === rec.id).sort((a, b) => a.seq - b.seq), ts = S.refundTasks.filter(x => x.requestId === rec.id).sort((a, b) => a.seq - b.seq);
     return [rt("AR2 tasks", "refundTasks", ts, [["Number", x => refLink("refundTasks", x.id, x.number)], ["S/N", x => String(x.seq), "num"], ["Collection reference No. (e.g. Reciept No.)", x => esc(x.collectionRef || "—")],
-      ["Refund Reason", x => esc(x.reason || "—"), "wrap"], ["Amount ($)", x => fmt(x.amount), "num"], ["Case Reference No. (if applicable)", x => esc(x.caseRef || "—")], ["Name of Payee", x => esc(x.payee || "—")],
+      ["Refund Reason", x => esc(x.reason || "—"), "wrap"], ["Amount ($)", x => fmt(x.amount), "num"], ["GST amount", x => fmt(x.gst || 0), "num"], ["Total amount", x => fmt(x.total ?? x.amount), "num"], ["Case Reference No. (if applicable)", x => esc(x.caseRef || "—")], ["Name of Payee", x => esc(x.payee || "—")],
       ["If amount for refund is not in SGD (if applicable)", x => esc(x.nonSgd || "—")], ["State", x => taskChip("refundTasks", x)], ["Assigned to", x => esc(userById(x.assignedTo)?.name || "—")]], { id: "RL-REQ-RFT", empty: "No Excel rows were processed for this case." }),
       rt("Reason for Refund", "refundReasons", rs, [["Row", x => String(x.seq), "num"], ["Reason for Refund", x => esc(choiceLabel("refundReasons", "reason", x.reason))], ["No. of cases registered", x => esc(x.casesCount), "num"]], { id: "RL-REQ-RFR" })];
   }
@@ -463,7 +463,7 @@ function related(table, rec) {
     const ps = S.ar10Payees.filter(x => x.requestId === rec.id).sort((a, b) => a.seq - b.seq), ts = S.ar10Tasks.filter(x => x.requestId === rec.id).sort((a, b) => a.seq - b.seq);
     return [rt("AR10 tasks", "ar10Tasks", ts, [["Number", x => refLink("ar10Tasks", x.id, x.number)], ["S/N", x => String(x.seq), "num"], ["Name of Beneficiary /Vendor", x => esc(x.payee || "—")], ["Amount (SGD)", x => fmt(x.amount), "num"],
       ["On the form", x => onFormChip(x)], ["State", x => taskChip("ar10Tasks", x)], ["Assigned to", x => esc(userById(x.assignedTo)?.name || "—")]], { id: "RL-REQ-PYT", empty: "No Excel rows were processed for this case." }),
-      rt("Payee and amount", "ar10Payees", ps, [["Row", x => String(x.seq), "num"], ["Name of Beneficiary /Vendor", x => esc(x.payee)], ["Amount (SGD)", x => fmt(x.amount), "num"],
+      rt("Payee and amount", "ar10Payees", ps, [["Row", x => String(x.seq), "num"], ["Name of Beneficiary /Vendor", x => esc(x.payee)], ["Amount (SGD)", x => fmt(x.amount), "num"], ["GST", x => esc(gstText(x))], ["GST amount", x => fmt(x.gst || 0), "num"], ["Total amount", x => fmt(x.total ?? x.amount), "num"],
         ["In the Excel", x => inExcel(x) ? `<span class="chip c-ok">Yes</span>` : `<span class="chip c-warn">No</span>`, "", "=PYR.in_excel"]], { id: "RL-REQ-PYR" })];
   }
   if (table === "requests" && isIx(rec)) {
@@ -487,7 +487,7 @@ function related(table, rec) {
     return [sec("SCH-PER", "Billing periods", per.filter(p => !p.more).length, `<section class="rel"${sn("SCH-PER")}><header><h3>Billing periods <span class="count">${per.filter(p => !p.more).length}</span></h3><span class="muted small">The daily invoice check creates each period's draft invoice 5 working days before its date; AR issues it</span></header>
       <div class="tablewrap"><table><thead><tr><th>Period</th><th>Status</th><th>Invoice</th><th class="num">Amount</th></tr></thead><tbody>
       ${per.map(p => p.more ? `<tr><td colspan="4" class="muted small">${p.remaining} more ${esc(freqLabel(rec.frequency).toLowerCase())} period${p.remaining === 1 ? "" : "s"} until ${esc(rec.lastDate)}.</td></tr>`
-        : `<tr><td>${esc(p.date)}</td><td><span class="chip ${p.status === "Invoiced" ? "c-ok" : p.status === "Due" ? "c-warn" : "c-neutral"}">${p.status}</span></td><td>${p.inv ? `${refLink("invoices", p.inv.id, p.inv.number)} ${invChip(p.inv)}` : "—"}</td><td class="num">${fmt(p.inv ? p.inv.amount : (() => { const ds = periodDates(rec.frequency, rec.firstDate, rec.lastDate); return periodAmounts(rec, ds)[ds.indexOf(p.date)] ?? rec.amount; })())}</td>
+        : `<tr><td>${esc(p.date)}</td><td><span class="chip ${p.status === "Invoiced" ? "c-ok" : p.status === "Due" ? "c-warn" : "c-neutral"}">${p.status}</span></td><td>${p.inv ? `${refLink("invoices", p.inv.id, p.inv.number)} ${invChip(p.inv)}` : "—"}</td><td class="num">${fmt(p.inv ? p.inv.amount : (() => { const ds = periodDates(rec.frequency, rec.firstDate, rec.lastDate); return gstOfCase(rec, periodAmounts(rec, ds)[ds.indexOf(p.date)] ?? rec.amount).total; })())}</td>
           </tr>`).join("")}
       </tbody></table></div></section>`),
       rt("Invoices", "invoices", S.invoices.filter(i => i.scheduleId === rec.id).sort(LISTS.invoices.sort), [["Number", i => refLink("invoices", i.id, i.number)], ["Description", i => esc(i.desc), "wrap"], ["Amount", i => fmt(i.amount), "num"], ["Status", i => invChip(i)]], { id: "RL-SCH-INV" })];
@@ -508,7 +508,7 @@ function related(table, rec) {
     // #10 E10.4: AR requests → Invoices → Billing schedule → Billing lines → GIRO history
     const per = [];   // E10.8: the schedule's periods (2nd invoice onwards), one row each
     for (const sch of S.schedules.filter(x => x.contractId === rec.id)) { const ds = periodDates(sch.frequency, sch.firstDate, sch.lastDate), am = periodAmounts(sch, ds);
-      ds.forEach((date, ix) => per.push({ sch, date, amount: am[ix] ?? sch.amount, inv: S.invoices.find(i => i.scheduleId === sch.id && i.periodDate === date && i.state !== "cancelled") })); }
+      ds.forEach((date, ix) => per.push({ sch, date, amount: gstOfCase(sch, am[ix] ?? sch.amount).total, inv: S.invoices.find(i => i.scheduleId === sch.id && i.periodDate === date && i.state !== "cancelled") })); }
     per.sort((a, b) => a.date.localeCompare(b.date));
     return [rt("AR requests", "requests", rs.sort(LISTS.requests.sort), [["Number", r => refLink("requests", r.id, r.number)], ["What", r => esc(r.title), "wrap"], ["Amount", r => fmt(r.amount), "num"], ["State", r => reqChip(r)]], { id: "RL-CON-REQ" }),
       rt("Invoices", "invoices", is.sort(LISTS.invoices.sort), [["Number", i => refLink("invoices", i.id, i.number)], ["Description", i => esc(i.desc), "wrap"], ["Amount", i => fmt(i.amount), "num"], ["Due", i => esc(i.due || "—")], ["Status", i => invChip(i)]], { id: "RL-CON-INV", actions: newBtn("invoices", "New", { contract: rec.id }) }),
@@ -608,7 +608,7 @@ function recordPage(tab) {
   const canEdit = isNew || editable(table, rec);
   const vals = tab.vals || null;
   const shown = vals ? { ...rec, ...vals } : rec;
-  const ro = isNew ? [] : RO[table] || [];   // a new record (e.g. a billing line added on the contract, #10) sets every field once
+  const ro = isNew ? [] : [...(RO[table] || []), ...(table === "requests" && !isARi(rec) ? ["gstOption", "gstRate"] : [])];   // D40: set on the form; the case amounts were worked out from it   // a new record (e.g. a billing line added on the contract, #10) sets every field once
   // D35: a new AR request (workspace-created form) shows only its form's sections; its UI policies (showIf) apply and its mandatory fields are marked
   const ws = table === "requests" && isWs(shown), wsReq = ws ? wsMandatory(shown) : [];
   const stateChoices = table === "requests" && !ws ? def.fields.find(f => f.key === "state").choices.filter(c => !WS_ONLY_STATES.includes(c[0])) : undefined;   // AR-xi decision 9: Assigned only on AR-xi / AR-xvi

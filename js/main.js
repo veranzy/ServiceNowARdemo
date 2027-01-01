@@ -5,7 +5,7 @@ import { act, allocate, removeAllocation, targetById, vasesOf } from "./matching
 import { addManualTag, confirmCoding, editRemainder, editTag, rebuildTags, removeManualTag, setCoding } from "./gltags.js";
 import { invoiceState } from "./ledger.js";
 import { depositMoney } from "./views/common.js";
-import { custDetailsOf, itemCalc, nextCycleDate, createRequest, journal, me, needBillTo, portalComment, recById, validateARi } from "./records.js";
+import { custDetailsOf, gstRateOf, itemCalc, nextCycleDate, createRequest, journal, me, needBillTo, portalComment, recById, validateARi } from "./records.js";
 import { clearDemo, persistReady, restoreDemo } from "./persist.js";
 import { loadSample } from "./sample-data.js";
 import { BILLING_KINDS, TABLES, clearHidden, fieldVisible } from "./schema.js";
@@ -52,9 +52,9 @@ document.addEventListener("click", e => {
   if (d.xlsample !== undefined) { const dr = P().draft; Object.assign(dr, { xlRows: sampleRows(dr.form), xlFile: TEMPLATES[dr.form].file.replace(".xlsx", "_sample.xlsx"), xlError: "" }); return render(); }
   if (d.xltemplate !== undefined) { downloadTemplate(P().draft.form).catch(err => toast(err.message)); return; }
   if (d.xlclear !== undefined) { Object.assign(P().draft, { xlRows: [], xlFile: "", xlError: "" }); return render(); }
-  if (d.cradd !== undefined) { const dr = P().draft, k = d.cradd; (dr[k] ||= []).push(k === "refundReasons" ? { reason: "", casesCount: 1 } : k === "ar10Payees" ? { payee: "", amount: 0 } : k === "colTx" ? { collectionType: "", amount: 0 } : k === "ar5Lines" ? { caseNumber: "", amount: 0, caseStatus: "" } : { desc: "", amount: 0, costCentre: "", accountCode: "" }); delete P().errors[k]; render(); return $(`cr-${k}-${dr[k].length - 1}-${k === "colTx" ? "collectionType" : k === "refundReasons" ? "reason" : k === "ar10Payees" ? "payee" : "desc"}`)?.focus(); }
+  if (d.cradd !== undefined) { const dr = P().draft, k = d.cradd; (dr[k] ||= []).push(k === "refundReasons" ? { reason: "", casesCount: 1 } : { ...(k === "ar10Payees" ? { payee: "", amount: 0 } : k === "colTx" ? { collectionType: "", amount: 0 } : k === "ar5Lines" ? { caseNumber: "", amount: 0, caseStatus: "" } : { desc: "", amount: 0, costCentre: "", accountCode: "" }), gstOption: "none", gstRate: "" }); delete P().errors[k]; render(); return $(`cr-${k}-${dr[k].length - 1}-${k === "colTx" ? "collectionType" : k === "refundReasons" ? "reason" : k === "ar10Payees" ? "payee" : "desc"}`)?.focus(); }
   if (d.crdel !== undefined) { const [k, i] = d.crdel.split(":"); P().draft[k].splice(+i, 1); P().errors = Object.fromEntries(Object.entries(P().errors).filter(([x]) => !x.startsWith(`crow:${k}:`))); return render(); }
-  if (d.iadd !== undefined) { const it = P().draft.items ||= []; it.push({ amount: 0, gstApplicable: "yes", lpiRate: 0, accountCode: "", costCenter: "" }); delete P().errors.items; render(); return $(`pi${it.length - 1}-itemNo`)?.focus(); }
+  if (d.iadd !== undefined) { const it = P().draft.items ||= []; it.push({ entered: 0, gstOption: "before", gstRate: "9", lpiRate: 0, accountCode: "", costCenter: "" }); delete P().errors.items; render(); return $(`pi${it.length - 1}-itemNo`)?.focus(); }
   if (d.tobok !== undefined) { delete P().tobNotice; return render(); }   // AR-i decision 43: Type of billing popup
   if (d.iremove !== undefined) { P().draft.items.splice(+d.iremove, 1); P().errors = Object.fromEntries(Object.entries(P().errors).filter(([k]) => !k.startsWith("item:"))); return render(); }
   if (d.unattach !== undefined) { P().draft.attachments.splice(+d.unattach, 1); return render(); }
@@ -103,7 +103,7 @@ document.addEventListener("click", e => {
     const r = S.requests.find(x => x.id === d.prefillRequest), k = r?.contractId ? S.contracts.find(x => x.id === r.contractId) : null;
     if (d.new === "lines") return newTab("lines", { requestId: r?.id, contractId: k?.id || null });
     if (!k) return toast("Set Link Contract Reference first: a billing schedule sits under a contract.");
-    return newTab("schedules", { contractId: k.id, customerId: k.customerId, department: r.department || k.department || "", requestId: r.id, desc: r.title, amount: r.perPeriod || 0, frequency: "monthly", firstDate: nextCycleDate(k) || k.start || "", lastDate: k.end || "" });
+    return newTab("schedules", { contractId: k.id, customerId: k.customerId, department: r.department || k.department || "", requestId: r.id, desc: r.title, amount: r.perPeriod || 0, gstOption: r.gstOption, gstRate: r.gstRate, frequency: "monthly", firstDate: nextCycleDate(k) || k.start || "", lastDate: k.end || "" });
   }
   if (d.new && d.prefillContract) {   // New billing schedule (CCI decisions 8–9): contract, customer, monthly, first billing date on the next cycle day
     const k = S.contracts.find(x => x.id === d.prefillContract);
@@ -190,8 +190,8 @@ document.addEventListener("change", e => {
         d.typeOfBilling = k.typeOfBilling; } }
     if (el.name === "department" && d.deptSubBu && !d.deptSubBu.startsWith(String(d.department).slice(0, 3).toUpperCase())) d.deptSubBu = "";
     if (el.name === "contractId" || el.name === "department") contractChanged(d);
-    if (el.name === "needItems" && d.needItems === "yes" && !(d.items || []).length) d.items = [{ amount: 0, lpiRate: 0, accountCode: "" }];
-    clearHidden("requests", d);
+    if (el.name === "needItems" && d.needItems === "yes" && !(d.items || []).length) d.items = [{ entered: 0, gstOption: "before", gstRate: "9", lpiRate: 0, accountCode: "" }];
+    clearHidden("requests", d); if (el.name === "gstOption") d.gstRate = gstRateOf(d);   // D40: the rate returns to the default when GST applies again
     if (el.tagName === "SELECT" || ["checkbox", "radio", "file"].includes(el.type)) { const now = validateARi(d); for (const k of Object.keys(P().errors)) if (!now[k]) delete P().errors[k]; return render(); }
     portalFieldUpdated(el); return invUpdated();
   }
@@ -210,6 +210,7 @@ document.addEventListener("change", e => {
     // CCI decision 23: billing schedule "From AR request" fills the empty schedule fields from the case; AR can change them
     if (tab.table === "schedules" && el.name === "requestId" && tab.vals.requestId) {
       const r = recById("requests", tab.vals.requestId), cur = { ...(tab.id.startsWith("new") ? {} : recById("schedules", tab.id)), ...tab.vals }, k = r && recById("contracts", r.contractId);
+      if (r && !cur.amount) Object.assign(tab.vals, { gstOption: r.gstOption || "before", gstRate: gstRateOf(r) });   // D40: the amount and its GST choice come together
       if (r) { const fill = { desc: r.title, amount: r.perPeriod, frequency: "monthly", firstDate: k?.start, lastDate: k?.end, department: r.department };
         for (const [f, v] of Object.entries(fill)) if (!cur[f] && v) tab.vals[f] = v; }
       render();
@@ -223,6 +224,7 @@ document.addEventListener("change", e => {
     if (TABLES[tab.table].fields.some(f => f.showIf?.key === el.name)) {
       const merged = { ...(tab.id.startsWith("new") ? {} : recById(tab.table, tab.id)), ...tab.vals };
       for (const k of clearHidden(tab.table, merged)) tab.vals[k] = "";
+      if (el.name === "gstOption") tab.vals.gstRate = gstRateOf(merged);   // D40
       for (const f of TABLES[tab.table].fields) if (f.showIf && !fieldVisible(tab.table, f, merged) && recById(tab.table, tab.id)?.[f.key]) tab.vals[f.key] = "";
       render();
     }
@@ -235,8 +237,8 @@ document.addEventListener("input", e => {
   if (el.id === "bsuReason") { S.bsu.reason = el.value; if (S.bsu.reasonErr && el.value.trim()) { S.bsu.reasonErr = ""; el.removeAttribute("aria-invalid"); el.closest("label")?.classList.remove("has-err"); el.closest("label")?.querySelector(".ferr")?.remove(); } return; }
   if (el.dataset.composer) { const c = W().composer[el.dataset.composer] ||= { kind: "work_note", text: "" }; c.text = el.value; return; }
   if (el.id === "pfCustQ") { P().draft.custQ = el.value; const n = $("pfCustResults"); if (n) n.outerHTML = custResults(P().draft); return; }
-  if (el.closest("#arForm") && el.name?.startsWith("item:")) { const [, i, k] = el.name.split(":"); P().draft.items[+i][k] = coerce("lines", k, el); return itemUpdated(el, +i); }
-  if (el.closest("#arForm") && el.name?.startsWith("crow:")) { const [, t, i, k] = el.name.split(":"); P().draft[t][+i][k] = t && TABLES[t].fields.find(x => x.key === k)?.type === "Integer" ? (el.value === "" ? 0 : Math.trunc(+el.value)) : coerce(t, k, el); if (k === "accountCode") return render();   // AR-iii decision 20: Others shows the free text
+  if (el.closest("#arForm") && el.name?.startsWith("item:")) { const [, i, k] = el.name.split(":"); const it = P().draft.items[+i]; it[k] = coerce("lines", k, el); if (k === "gstOption") { it.gstRate = gstRateOf(it); return render(); } return itemUpdated(el, +i); }
+  if (el.closest("#arForm") && el.name?.startsWith("crow:")) { const [, t, i, k] = el.name.split(":"), row = P().draft[t][+i]; row[k] = t && TABLES[t].fields.find(x => x.key === k)?.type === "Integer" ? (el.value === "" ? 0 : Math.trunc(+el.value)) : coerce(t, k, el); if (k === "gstOption") row.gstRate = gstRateOf(row); if (k === "accountCode" || k === "gstOption") return render();   // AR-iii decision 20: Others shows the free text
     return colRowUpdated(el, t); }
   if (el.closest("#arForm") && el.name && el.tagName !== "SELECT") { P().draft[el.name] = coerce("requests", el.name, el); portalFieldUpdated(el); return invUpdated(); }
   const rf = el.closest("[data-rform]");

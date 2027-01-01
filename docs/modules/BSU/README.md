@@ -158,8 +158,8 @@ All GL tagging is done on the bank line. Diagrams: [`docs/diagrams/proposals/bsu
 
 1. **On New allocation** (manual only, D5; decision 40): the form shows the **GL coding** rows for the matched amount (`ALC-GLPREV`). Account code and cost centre are suggested from the source line; AR may change them and must tick *I confirm this GL coding* (`ALC-GLCONF`). Save is blocked if a row is missing a code or coding is not confirmed. Saving writes the **GL tags** (`x_ar_gl_tag`) **Confirmed** with the codes AR chose.
    - The allocation value is split over the target's source lines in proportion to their amounts (largest remainder, so the tags add up to the cent).
-   - **Invoice:** its invoice lines (CCI decision 26). A line with GST splits its share into net and GST: GST = share × line GST ÷ line total, kept at cents
-     without rounding up; net = share − GST. The GST is a **separate tag** (the line's GST account code and cost centre; defaults: system property
+   - **Invoice:** its invoice lines (CCI decision 26). A line with GST splits its share into net and GST: GST = share × line GST ÷ line total, rounded
+     to the cent (D40); net = share − GST. The GST is a **separate tag** (the line's GST account code and cost centre; defaults: system property
      `x_ar.gst_account_code` = 2310 GST output tax, and the line's cost centre) or stays **in the line's tag**, per the line's *GST coding*.
    - **Collections case:** AR3 rows, AR4 rows (*Others* gives no code), AR5 case lines, or the Cash Bail case's codes (AR-iii decision 26). No rows: one tag without codes.
    - Example: S$ 2,180 pays 40% of a S$ 5,450 invoice (line 1 3,000 + GST 270; line 2 2,000 + GST 180) → line 1 net 1,200 and GST 108, line 2 net 800 and GST 72.

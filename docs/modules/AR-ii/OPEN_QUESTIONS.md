@@ -10,3 +10,4 @@ parked ones link their GitHub issue (label `AR-ii`).
 5. Is the **Excel template** mandatory? Today optional: without it the case has no AR2 tasks. (~~Link to a blank template~~: *Download template*, decision 6.) (Client)
 6. The Excel header says *Reciept* (kept as given). Correct it to *Receipt* in the template and the task? (Client)
 7. Should AR check the Excel rows against the Reason for Refund rows (e.g. number of rows per reason = No. of cases registered)? No check today. (Owner)
+8. **GST on refunds** (decision 8, D40): is one GST choice for the whole Excel right, or does the template need GST columns so that each row can differ? (Owner / Client)

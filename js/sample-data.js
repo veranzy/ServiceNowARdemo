@@ -240,9 +240,9 @@ export function loadSample() {
   }
   // CCI decision 23: billing lines = the PT-43 rows of the AR-i form (Zephyr breaks its monthly charge into two; Pacific Crest its milestone into two)
   let ln = 1000;
-  S.lines = [["r8", 1, 2000, 2.5, "4100-OPS", "yes"], ["r8", 2, 1500, 2.5, "4100-MNT", "yes"], ["r2", 1, 12000, 0, "4300-INS", "yes"], ["r2", 2, 6300, 0, "4300-INS", "no"]]
-    .map(([rid, seq, amt, lpiRate, accountCode, gstApplicable]) => ({ id: uid("l"), number: "RQL" + String(++ln).padStart(7, "0"), requestId: rid, contractId: null,
-      ...itemCalc({ seq, amount: cents(amt), lpiRate, accountCode, costCenter: "", gstApplicable }) }));
+  S.lines = [["r8", 1, 2000, 2.5, "4100-OPS", "before"], ["r8", 2, 1500, 2.5, "4100-MNT", "before"], ["r2", 1, 12000, 0, "4300-INS", "before"], ["r2", 2, 6300, 0, "4300-INS", "none"]]
+    .map(([rid, seq, amt, lpiRate, accountCode, gstOption]) => ({ id: uid("l"), number: "RQL" + String(++ln).padStart(7, "0"), requestId: rid, contractId: null,
+      ...itemCalc({ seq, entered: cents(amt), lpiRate, accountCode, costCenter: "", gstOption, gstRate: gstOption === "none" ? "" : "9" }) }));
   for (const r of S.requests) if (S.lines.some(l => l.requestId === r.id)) r.needItems = "yes";
 
   // Billing contacts per customer per department (D11)
@@ -310,7 +310,7 @@ export function loadSample() {
   let dn = 1000;
   S.documents = dc.map(r => ({ id: uid("d"), number: "DOC" + String(++dn).padStart(7, "0"), customerId: cid[r[0]].id, docType: r[1], fileName: r[2], contractId: r[3] ? kid[r[3]].id : null, department: r[4], requestId: null, received: shiftDate(r[5]) }));
   // A running billing schedule: Tanjong POS retainer, monthly on the 12th; Aug and Sep already invoiced
-  const tsch = { id: "s1", number: "SCH0001001", customerId: cid.tanj.id, contractId: kid["TR-2026-02"].id, department: "Digital", desc: "POS support retainer", frequency: "monthly", amount: cents(4400),
+  const tsch = { id: "s1", number: "SCH0001001", customerId: cid.tanj.id, contractId: kid["TR-2026-02"].id, department: "Digital", desc: "POS support retainer", frequency: "monthly", amount: cents(4400), gstOption: "inclusive", gstRate: "9",
     firstDate: shiftDate("2026-08-12"), lastDate: kid["TR-2026-02"].end, requestId: null };
   S.schedules = [tsch];
   for (const [no, d] of [["INV-10045", "2026-08-12"], ["INV-10046", "2026-09-12"]]) { const i = invByNo(no); i.scheduleId = tsch.id; i.periodDate = shiftDate(d); }

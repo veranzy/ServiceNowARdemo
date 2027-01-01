@@ -17,4 +17,5 @@
 15. Should later money movements that use a bank line (e.g. an AR-ii / AR-x refund of an overpayment) go through the same allocation table, with one more reference column per target, or get their own design? Decided later (decision 37). (Owner)
 16. After decision 40, what should happen to GL tags already saved as Proposed on existing matches (demo localStorage is reset by persist version 3; a live instance would need a one-off confirm or rebuild)? (Owner)
 17. *Match total* on the Deposit ID page (Future, decision 29) still saves without the New allocation coding step. Should that Future path open New allocation, or keep suggested codes Confirmed? (Owner)
-18. GST coding rows on New allocation use the same confirm checkbox as the net rows. Should a GST row be locked to the GST account, or stay editable like the other rows? (Owner)
+18. ~~GST coding rows on New allocation use the same confirm checkbox as the net rows. Should a GST row be locked to the GST account, or stay editable like the other rows?~~ **Answered 2027-01-02 (decision 41):** not locked; the officer picks one of the GST codes. (Owner)
+19. Which two GST codes does the finance team use (D41)? The demo has 2310 and a placeholder, 2320. (Owner)

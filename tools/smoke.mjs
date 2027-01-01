@@ -18,7 +18,7 @@ globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => {
 const { cents, fmt } = await import("../js/util.js");
 const { parseCSV } = await import("../js/io.js");
 const { parseStatement } = await import("../js/bsu.js");
-const { allocate, remainingToApply } = await import("../js/matching.js");
+const { allocate, remainingToApply, removeAllocation } = await import("../js/matching.js");
 const { matchOf } = await import("../js/allocations.js");
 const { saveRecord } = await import("../js/records.js");
 const { S } = await import("../js/state.js");
@@ -47,7 +47,7 @@ test("parseCSV reads quoted commas", () => {
 // D40: GST given in three ways, rounded half up to the cent
 const { gstCalc } = await import("../js/schema.js");
 const { createRequest, generateInvoice, itemCalc } = await import("../js/records.js");
-const { gstPart, invLinesOf } = await import("../js/gltags.js");
+const { codingOf, confirmCoding, directCoded, editRemainder, gstCodes, gstPart, invLinesOf, planTags } = await import("../js/gltags.js");
 
 test("GST: added, none and included, at 7, 8 and 9%", () => {
   assert.deepEqual(gstCalc(100000, "before", "9"), { net: 100000, gst: 9000, total: 109000 });
@@ -180,6 +180,35 @@ test("saving New allocation writes Confirmed GL tags with the codes AR chose", (
   assert.equal(tags[0].accountCode, "ac2");
   assert.equal(tags[0].costCentre, "cc2");
   assert.equal(tags[0].amount, 8000);
+});
+
+test("GST of a collection item gets its own GL row; the officer picks the GST code", () => {
+  fixture();
+  S.accountCodes.push({ id: "g1", code: "2310", name: "GST output tax", active: true, gstCode: true }, { id: "g2", code: "2320", name: "GST code 2", active: true, gstCode: true });
+  assert.deepEqual(gstCodes().map(a => a.id), ["g1", "g2"]);
+  S.requests = [{ id: "r1", number: "ARQ1", form: "COL", colCategory: "ar3" }];
+  S.colItems = [{ id: "x1", number: "CLI1", requestId: "r1", seq: 1, itemType: "ar3", entered: 10000, net: 9174, gst: 826, amount: 10000, accountCode: "ac1", costCentre: "cc1" }];
+  const a = { requestId: "r1", colItemId: "x1", amount: 10000 }, rows = planTags(a);
+  assert.deepEqual(rows.map(t => [t.sourceType, t.amount, t.accountCode]), [["ar3", 9174, "ac1"], ["gst", 826, "g1"]]);
+  assert.deepEqual(planTags({ ...a, amount: 5000 }).map(t => t.amount), [4587, 413]);
+  rows[1].accountCode = "g2";
+  const res = saveRecord("allocations", "new1", { depositId: "p1", ...a, glCodingConfirmed: true, glRows: rows });
+  assert.equal(res.errors, undefined);
+  assert.deepEqual(S.glTags.map(t => [t.amount, t.accountCode, t.state]), [[9174, "ac1", "confirmed"], [826, "g2", "confirmed"]]);
+  S.requests = [{ id: "r2", number: "ARQ2", form: "COL", colCategory: "cash_bail", bailAmount: 10000, gstOption: "before", gstRate: "9", bailAccountCode: "ac1", bailCostCentre: "cc1" }];
+  assert.deepEqual(planTags({ requestId: "r2", amount: 10900 }).map(t => t.amount), [10000, 900]);
+});
+
+test("money coded without an allocation counts as matched, and only while the coding holds", () => {
+  fixture(); S.remCoding = {}; S.paymentModes = []; const p = S.deposits[0], left = () => remainingToApply(p, matchOf("p1"));
+  assert.equal(allocate("p1", "l1", 8000), null);
+  editRemainder("p1", "accountCode", "ac2"); confirmCoding("p1"); assert.equal(left(), 2000);   // no cost centre: still unmatched
+  editRemainder("p1", "costCentre", "cc2"); assert.equal(left(), 2000);                        // not confirmed yet
+  confirmCoding("p1"); assert.equal(left(), 0); assert.equal(directCoded(p), 2000); assert.equal(codingOf(p).state, "Coded");
+  assert.match(allocate("p1", "l1", 1), /fully matched/);
+  assert.equal(removeAllocation("p1", 0).amount, 8000); assert.equal(left(), 10000);           // the confirmation was for 20.00 only
+  confirmCoding("p1"); assert.equal(left(), 0);
+  editRemainder("p1", "accountCode", ""); assert.equal(left(), 10000);
 });
 
 if (failed) { console.log(`\n${failed} smoke test(s) failed.`); process.exit(1); }

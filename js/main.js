@@ -203,9 +203,9 @@ document.addEventListener("change", e => {
     if (el.type === "file") render();   // D35: show the attached file name
     if (el.name === "reconAcctType") { tab.vals.reconAccount = ""; render(); }   // D37: the account follows the account type
     if (el.name === "requestedFor") { const u = S.users.find(x => x.id === tab.vals.requestedFor); if (u?.department) Object.assign(tab.vals, { department: u.department, deptSubBu: "" }); render(); }   // D35: department defaults from the requester
-    if (tab.table === "allocations") {   // BSU decision 40: refresh GL coding; decision 39: a new invoice / case clears its line / item
+    if (tab.table === "allocations" && el.name !== "reason") {   // BSU decision 40: refresh GL coding (codes AR picked stay unless the target changes, D41); decision 39: a new invoice / case clears its line / item
       if (el.name === "invoiceId") tab.vals.invLineId = null; if (el.name === "requestId") tab.vals.colItemId = null;
-      delete tab.vals.glRows; tab.vals.glCodingConfirmed = false; render(); }
+      if (["invoiceId", "requestId", "invLineId", "colItemId"].includes(el.name)) delete tab.vals.glRows; tab.vals.glCodingConfirmed = false; render(); }
     if (el.name === "linkCustomer") { const cur = tab.vals.linkContract ?? recById(tab.table, tab.id)?.linkContract; if (cur && S.contracts.find(k => k.id === cur)?.customerId !== tab.vals.linkCustomer) tab.vals.linkContract = null; render(); }
     // CCI decision 23: billing schedule "From AR request" fills the empty schedule fields from the case; AR can change them
     if (tab.table === "schedules" && el.name === "requestId" && tab.vals.requestId) {

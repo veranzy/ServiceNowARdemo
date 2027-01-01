@@ -3,6 +3,7 @@ import { ctrById, custById, invoiceUse, lineUse, vaseDue } from "../ledger.js";
 import { caseRecurring, isARi, REQ_OPEN, REQ_STATE, displayOf, recById, userById } from "../records.js";
 import { CODE, noteText } from "../notes.js";
 import { whyText } from "../why.js";
+import { directCoded, gstCodes } from "../gltags.js";
 import { BANKS, COLLECTION_FORMS, TABLES } from "../schema.js";
 import { S } from "../state.js";
 import { DAY, esc, fmt, today } from "../util.js";
@@ -36,10 +37,11 @@ export function invChip(i) {
   if (m.pay === "Part paid") return `<span class="chip c-accent">Part paid</span>`;
   return `<span class="chip c-warn">Issued · unpaid</span>`;
 }
+/** applied = allocations; direct = coded without an allocation (D42); both count as matched. */
 export function depositMoney(p) {
   const applied = S.allocations.filter(a => a.depositId === p.id && a.status === "accepted").reduce((s, a) => s + a.amount, 0);
-  const state = applied <= 0 ? "Unmatched" : applied >= p.amount ? "Matched" : "Part matched";
-  return { applied, unapplied: p.amount - applied, state };
+  const direct = directCoded(p), matched = applied + direct, state = matched <= 0 ? "Unmatched" : matched >= p.amount ? "Matched" : "Part matched";
+  return { applied, direct, matched, unapplied: p.amount - matched, state };
 }
 export const depositChip = p => { const s = depositMoney(p).state; return `<span class="chip ${s === "Matched" ? "c-ok" : s === "Part matched" ? "c-accent" : "c-warn"}">${s}</span>`; };
 
@@ -90,6 +92,7 @@ function refOptionsAll(f, rec, formVals) {
   }
   // Collections (#9 §8, AC-10): active cost centres of the requesting department; active account codes
   if (f.ref === "costCentres") { const dep = formVals?.department ?? rec.department; return S.costCentres.filter(c => c.active && (!dep || c.department === dep)).map(c => [c.id, `${c.code} · ${c.name}`]); }
+  if (f.key === "gstAccountCode") return gstCodes(rec.gstAccountCode).map(a => [a.id, `${a.code} · ${a.name}`]);   // D41
   if (f.ref === "accountCodes") return S.accountCodes.filter(a => a.active).map(a => [a.id, `${a.code} · ${a.name}`]);
   if (f.ref === "contracts") {
     const cust = formVals?.customerId ?? rec.customerId;

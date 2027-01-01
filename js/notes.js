@@ -9,7 +9,7 @@ const T = Object.fromEntries(Object.entries(CODE).map(([k, c]) => [c, k]));
 
 /** Screen elements that aren't a field, list, record page, related list or UI action. */
 export const NOTES = {
-  "ALC-GLPREV": "GL coding on the New allocation form (BSU decision 40, amends 38): editable list from Script Include x_ar.GLTagger.plan(deposit, target, allocation value): source, suggested account code and cost centre, amount; AR may change the codes; refreshes when the target or the value changes. Save is blocked if a row is missing a code",
+  "ALC-GLPREV": "GL coding on the New allocation form (BSU decision 40, amends 38): editable list from Script Include x_ar.GLTagger.plan(deposit, target, allocation value): source, suggested account code and cost centre, amount; AR may change the codes, and the suggested code shows beside a changed one; a GST row lists only the account codes marked GST code (D41); a new target resets the codes, a new value or bank line keeps them and asks to confirm again, a Reason changes nothing. Save is blocked if a row is missing a code",
   "ALC-GLCONF": "I confirm this GL coding (New allocation, BSU decision 40): mandatory checkbox; Save is blocked until AR confirms the coding rows",
   "GLT-METER": "Coding summary on the bank line's Coding tab (BSU decision 38): coded amount of the line amount, coding state chip and progress bar (stored fields uncoded_amount, coding_state)",
   // workspace shell
@@ -268,8 +268,8 @@ export const CALC_COLS = {
   "BSU.lines_coded": "Calculated column Lines coded (BSU decision 38): xx/yy, lines with coding state Coded / lines with this Deposit ID",
   "INV.amount_due": "Calculated: amount − matched BSU deposits",
   "INV.payment_status": "Calculated: Unpaid / Part paid / Paid / Overdue",
-  "DEP.unmatched_amount": "Calculated: amount − allocations",
-  "DEP.match_state": "Calculated: Unmatched / Part matched / Matched",
+  "DEP.unmatched_amount": "Calculated: amount − allocations − money coded without an allocation (BSU decision 42)",
+  "DEP.match_state": "Calculated: Unmatched / Part matched / Matched; confirmed GL coding without an allocation counts as matched (BSU decision 42)",
   "CUS.open_ar": "RETIRED 2026-11-18 (CCI decision 20): Open AR column on the Customers list. Was: calculated sum of amount_due on issued invoices",
   "PYT.on_form": "Calculated column On the form (AR-x decision 2): Yes when a Payee and amount row of the same case has the same payee (case-insensitive, spaces trimmed) and amount; else No. A check for AR, nothing is changed automatically",
   "PYR.in_excel": "Calculated column In the Excel (AR-x decision 2): Yes when an AR10 task of the same case (from the Excel) has the same payee and amount; else No",

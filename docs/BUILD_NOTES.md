@@ -24,7 +24,7 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 
 | ID | ServiceNow |
 |---|---|
-| `ALC-GLPREV` | GL coding on the New allocation form (BSU decision 40, amends 38): editable list from Script Include x_ar.GLTagger.plan(deposit, target, allocation value): source, suggested account code and cost centre, amount; AR may change the codes; refreshes when the target or the value changes. Save is blocked if a row is missing a code |
+| `ALC-GLPREV` | GL coding on the New allocation form (BSU decision 40, amends 38): editable list from Script Include x_ar.GLTagger.plan(deposit, target, allocation value): source, suggested account code and cost centre, amount; AR may change the codes, and the suggested code shows beside a changed one; a GST row lists only the account codes marked GST code (D41); a new target resets the codes, a new value or bank line keeps them and asks to confirm again, a Reason changes nothing. Save is blocked if a row is missing a code |
 | `ALC-GLCONF` | I confirm this GL coding (New allocation, BSU decision 40): mandatory checkbox; Save is blocked until AR confirms the coding rows |
 | `GLT-METER` | Coding summary on the bank line's Coding tab (BSU decision 38): coded amount of the line amount, coding state chip and progress bar (stored fields uncoded_amount, coding_state) |
 | `WS-01` | Unified navigation header (Next Experience). Workspace "Receivables Workspace", role x_ar.ar_team |
@@ -849,6 +849,7 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `ACT.code` | x_ar_account_code.code · String · mandatory |
 | `ACT.description` | x_ar_account_code.description · String · mandatory |
 | `ACT.gst_treatment` | x_ar_account_code.gst_treatment · Choice |
+| `ACT.gst_code` | x_ar_account_code.gst_code · True/False · D41: offered as the account code of a GST amount. AR keeps the list; the officer picks one when coding |
 | `ACT.active` | x_ar_account_code.active · True/False · Inactive records are not offered in forms (CCI decision 12) |
 
 ## Recon account
@@ -916,7 +917,7 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `IVL.gst_rate` | x_ar_invoice_line.gst_rate · Choice · read-only · D40: from the billing line, the case or the billing schedule; empty when there is no GST |
 | `IVL.gst_amount` | x_ar_invoice_line.gst_amount · Currency · read-only |
 | `IVL.gst_coding` | x_ar_invoice_line.gst_coding · Choice · Owner, 2026-12-20: AR chooses per line. Separate GST tag: the GST part of a matched amount gets its own GL tag (GST account code and cost centre). In the line's tag: the GST stays in the line's tag, with the line's codes |
-| `IVL.gst_account_code` | x_ar_invoice_line.gst_account_code · Reference → x_ar_account_code · Used when GST coding = Separate GST tag. Default: system property x_ar.gst_account_code (GST output tax) |
+| `IVL.gst_account_code` | x_ar_invoice_line.gst_account_code · Reference → x_ar_account_code · Used when GST coding = Separate GST tag. Reference qualifier: active account codes marked GST code (D41); the officer decides. Suggested first: system property x_ar.gst_account_code |
 | `IVL.gst_cost_centre` | x_ar_invoice_line.gst_cost_centre · Reference → x_ar_cost_centre · Used when GST coding = Separate GST tag. Default: the line's cost centre |
 | `IVL.total_amount` | x_ar_invoice_line.total_amount · Currency · read-only |
 | `IVL.billing_line` | x_ar_invoice_line.billing_line · Reference → x_ar_request_line · read-only |
@@ -990,8 +991,8 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `BSU.lines_coded` | Calculated column Lines coded (BSU decision 38): xx/yy, lines with coding state Coded / lines with this Deposit ID |
 | `INV.amount_due` | Calculated: amount − matched BSU deposits |
 | `INV.payment_status` | Calculated: Unpaid / Part paid / Paid / Overdue |
-| `DEP.unmatched_amount` | Calculated: amount − allocations |
-| `DEP.match_state` | Calculated: Unmatched / Part matched / Matched |
+| `DEP.unmatched_amount` | Calculated: amount − allocations − money coded without an allocation (BSU decision 42) |
+| `DEP.match_state` | Calculated: Unmatched / Part matched / Matched; confirmed GL coding without an allocation counts as matched (BSU decision 42) |
 | `CUS.open_ar` | RETIRED 2026-11-18 (CCI decision 20): Open AR column on the Customers list. Was: calculated sum of amount_due on issued invoices |
 | `PYT.on_form` | Calculated column On the form (AR-x decision 2): Yes when a Payee and amount row of the same case has the same payee (case-insensitive, spaces trimmed) and amount; else No. A check for AR, nothing is changed automatically |
 | `PYR.in_excel` | Calculated column In the Excel (AR-x decision 2): Yes when an AR10 task of the same case (from the Excel) has the same payee and amount; else No |

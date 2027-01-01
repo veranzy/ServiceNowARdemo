@@ -269,9 +269,9 @@ export function loadSample() {
   S.costCentres = DEPARTMENTS.flatMap((d, di) => DEPT_SUB_BUS.filter(x => x[2] === d).map(([, n], i) => ({ id: uid("cc"), code: `CC-${d.slice(0, 3).toUpperCase()}-${i + 1}00`, name: `${d} – ${n}`, department: d, active: true })));
   S.costCentres.push({ id: uid("cc"), code: "CC-FAC-900", name: "Facilities – Former Car Park Ops", department: "Facilities", active: false });
   S.accountCodes = [["4100", "Card and NETS collections", "no_gst"], ["4200", "Rental and carpark income", "gst"], ["4300", "Service recoveries", "recovery"], ["2400", "Deposits held", "no_gst"],
-    ["2500", "Cash bail held", "no_gst"], ["2600", "Seized monies held", "no_gst"], ["4500", "Service and project income", "gst"], ["2310", "GST output tax", "no_gst"],
+    ["2500", "Cash bail held", "no_gst"], ["2600", "Seized monies held", "no_gst"], ["4500", "Service and project income", "gst"], ["2310", "GST output tax", "no_gst", true, true], ["2320", "GST code 2 (name to be confirmed)", "no_gst", true, true],
     ["4900", "Miscellaneous income (closed)", "gst", false]]
-    .map(([code, name, treatment, active = true]) => ({ id: uid("ac"), code, name, treatment, active }));
+    .map(([code, name, treatment, active = true, gstCode = false]) => ({ id: uid("ac"), code, name, treatment, gstCode, active }));
   // BSU decision 38: a payment mode's account code and cost centre code the unmatched part of its lines (answers BSU open question 11). Demo: the deposit accounts' modes
   for (const m of S.paymentModes) { const a = S.bankAccounts.find(x => x.id === m.bankAccountId);
     if (a?.accountType === "deposit") Object.assign(m, { accountCode: S.accountCodes.find(x => x.code === "2400").id, costCentre: S.costCentres.find(c => c.active && c.department === a.department)?.id || null }); }

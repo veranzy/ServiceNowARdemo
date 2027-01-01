@@ -30,6 +30,8 @@ shipped. Requirement questions still open for the client live in each module's
 
 ## Done
 
+- 2027-01-02 **BSU / CCI / AR-iii**: the officer picks between two GST codes in a dropdown; the AR form's code is a suggestion that can be changed (D41). GST of a collection gets its own GL row.
+- 2027-01-02 **BSU**: money coded without an allocation counts as matched (D42).
 - 2026-12-30 **BSU**: GL coding selected and confirmed on New allocation (D38 amended, BSU decision 40); Save writes tags Confirmed; Coding tab kept for review and later edits.
 - 2026-12-29 **UIX / BSU**: demo persistence with Reset demo; Why hover context from the decision log; allocations as `S.allocations`; smoke tests; workspace and main.js split into modules.
 - 2026-12-27 **BSU / CCI / AR-iii**: bank lines allocated to invoice lines and collection items (D39); invoice line amount due, header status from lines; collection items table (case of its own).

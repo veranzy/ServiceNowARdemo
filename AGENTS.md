@@ -65,7 +65,7 @@ Demo bar (not part of the ServiceNow product): persona switch, **Show IDs**, **W
 4. AR assigns the case, sets **State**, and uses **Generate invoice** (one draft per click). Issue requires an **Approval date**.
 5. Recurring: AR creates a **billing schedule** on the contract for later periods. A mock daily job drafts the next period 5 working days ahead.
 6. Each morning AR uploads the bank CSV (**BSU**). Credits become **BSU deposits** (`x_ar_bank_statement`). Debits are skipped.
-7. AR matches a deposit to issued invoice **lines** or Collections **collection items** (D39). Saving a match writes **GL tags** on the bank line (D38). AR confirms coding on the Coding tab or Coding review list.
+7. AR matches a deposit to issued invoice **lines** or Collections **collection items** (D39). On **New allocation** AR reviews and confirms the **GL coding** for the matched amount; Save writes **GL tags** Confirmed (D38, amended 2026-12-30). The Coding tab stays for review, later edits and the unmatched remainder.
 
 **No auto-matching, ever (D5).** Suggested matches only rank candidates.
 

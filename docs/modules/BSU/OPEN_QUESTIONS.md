@@ -15,3 +15,6 @@
 13. Real DBS, UOB and OCBC export layouts (sanitised: top lines, column row, sample rows, bottom lines) and file type (CSV or XLSX) per bank, to write the per-bank parse rules (decision 30). (Owner)
 14. Which date is the bank line's date: value date (decision 18) or transaction date (what the prototype reads, labelled *Value date*)? (Owner)
 15. Should later money movements that use a bank line (e.g. an AR-ii / AR-x refund of an overpayment) go through the same allocation table, with one more reference column per target, or get their own design? Decided later (decision 37). (Owner)
+16. After decision 40, what should happen to GL tags already saved as Proposed on existing matches (demo localStorage is reset by persist version 3; a live instance would need a one-off confirm or rebuild)? (Owner)
+17. *Match total* on the Deposit ID page (Future, decision 29) still saves without the New allocation coding step. Should that Future path open New allocation, or keep suggested codes Confirmed? (Owner)
+18. GST coding rows on New allocation use the same confirm checkbox as the net rows. Should a GST row be locked to the GST account, or stay editable like the other rows? (Owner)

@@ -270,6 +270,9 @@ td.wrap{min-width:180px}
 .rec-body.two{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
 .rec-main,.rec-side{display:flex;flex-direction:column;gap:16px;min-width:0}
 .rform{padding:6px 16px 14px}
+.rform .rel{margin-top:12px}
+.rform .rel td select{max-width:100%;min-width:8em}
+.glconf{display:flex;align-items:center;gap:8px;padding:10px 14px 14px}
 .fsec{border:0;margin:0;padding:10px 0 0;min-width:0}
 .fsec legend{font-size:12px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;padding:6px 0;color:var(--muted)}
 .fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}

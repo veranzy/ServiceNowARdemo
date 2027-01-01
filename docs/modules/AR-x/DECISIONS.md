@@ -10,3 +10,4 @@ it replaces, and the old row is struck through. Cross-module decisions go to `do
 | 3 | Excel → tasks | The form takes the AR10 Excel template and processes it; **each filled row becomes an AR10 task** that keeps payee and amount, matched from the Excel after processing (owner). The case is the submission. Task states as AR-ii (Open, Work in progress, Closed complete, Closed incomplete). Demo reads the real .xlsx (SheetJS, vendored), with *Use sample file* and *Download template*. | 2026-11-25 |
 | 4 | Expedited | *Expedited* Yes / No (default No); **Yes shows the urgent explanation, mandatory** (owner). | 2026-11-25 |
 | 5 | Acknowledgement | A checkbox, **optional**, placeholder wording *I confirm the information above is correct.* (owner). | 2026-11-25 |
+| 6 | GST (owner, 2027-01-01; D40) | Each **payee row** has a GST choice and rate (default No GST); Total Amount is with GST. The check against the Excel still compares the amount as typed. | 2027-01-01 |

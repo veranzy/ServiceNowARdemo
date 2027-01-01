@@ -59,7 +59,7 @@ Demo bar (not part of the ServiceNow product): persona switch, **Show IDs**, **W
 
 ### Core flow (billing)
 
-1. Project team submits **AR-i** (customer search / new customer, contract or No contract, bill-to, invoice details, optional billing line items with GST 9%).
+1. Project team submits **AR-i** (customer search / new customer, contract or No contract, bill-to, invoice details, optional billing line items; GST added, none or included, D40).
 2. Case `x_ar_request` (`ARQ…`) lands in the workspace as New.
 3. AR sets up customer / contract / documents **by hand**, then fills **Link Customer Reference** and **Link Contract Reference** (D31). Forms never write master data themselves (D22).
 4. AR assigns the case, sets **State**, and uses **Generate invoice** (one draft per click). Issue requires an **Approval date**.
@@ -73,7 +73,7 @@ Demo bar (not part of the ServiceNow product): persona switch, **Show IDs**, **W
 
 There is **no payments table**. Money received is only ever a **BSU deposit** (D7). In UI and docs say “BSU deposit”, never “payment”. Invoice **payment status** (Unpaid / Part paid / Paid) is a calculated roll-up of allocations; that label is intentional.
 
-Money is **integer cents** in memory. Parse with `cents()`, display with `fmt()`. Currency is SGD. GST rate is `GST_RATE` (9) in `js/schema.js`.
+Money is **integer cents** in memory. Parse with `cents()`, display with `fmt()`. Currency is SGD. GST is given in three ways at 7, 8 or 9% (D40): `gstCalc()` in `js/schema.js`, default rate `GST_RATE` (9).
 
 Billing hierarchy (D15): **customer › contract › billing lines › invoices**. A customer may have several **No contract** records (`contract_type = shell`). Bill-to lives on the contract (D16). Customer **name is not stored** on `x_ar_customer`; it is read from `core_company.name` (D26) via `withCompany()` in `js/ledger.js`.
 

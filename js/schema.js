@@ -104,8 +104,28 @@ export const CONTRACT_CATEGORIES = [["recurring", "Recurring"], ["ad_hoc", "Ad-h
 /** AR-i invoice timing for one-invoice requests (AR-i decision 38). */
 export const INVOICE_TIMING = [["per_cycle", "Per Billing Cycle"], ["expedited", "Expedited"]];
 export const BILLING_CYCLES = [["first", "1st of the month"], ["fifteenth", "15th of the month"], ["others", "Others"]];
-/** GST rate (%) for billing line items (AR-i decision 33). Build: a system property, e.g. x_ar.gst_rate. */
-export const GST_RATE = 9;
+/** GST (D40): the user says how GST is given and picks the rate. Build: default rate and choices from a system property / choice list, e.g. x_ar.gst_rate. */
+export const GST_RATE = 9;   // default rate (%)
+export const GST_RATES = [["7", "7%"], ["8", "8%"], ["9", "9%"]];
+export const GST_OPTIONS = [["before", "Before GST (GST will be added)"], ["none", "No GST"], ["inclusive", "Inclusive of GST (GST will be reversed)"]];
+/** GST in cents, rounded half up to the cent (D40). before: GST = amount × rate; inclusive: GST = amount × rate ÷ (100 + rate), net = amount − GST; none (or empty): no GST. */
+export function gstCalc(entered, option, rate = GST_RATE) {
+  const a = entered || 0, r = +rate || GST_RATE;
+  if (option === "before") { const gst = Math.round(a * r / 100); return { net: a, gst, total: a + gst }; }
+  if (option === "inclusive") { const gst = Math.round(a * r / (100 + r)); return { net: a - gst, gst, total: a }; }
+  return { net: a, gst: 0, total: a };
+}
+/** Short text of a GST choice, e.g. "Inclusive of GST, 8%". */
+export const gstText = x => x.gstOption === "before" || x.gstOption === "inclusive" ? `${x.gstOption === "before" ? "Before GST" : "Inclusive of GST"}, ${x.gstRate || GST_RATE}%` : "No GST";
+const GST_RATE_SHOWN = { key: "gstOption", in: ["before", "inclusive"] };
+/** The GST columns of an amount (D40): the two choices, then the calculated amounts. */
+const gstFields = (def, { net = true, total = true } = {}) => [
+  { key: "gstOption", name: "gst_option", label: "GST", type: "Choice", choices: GST_OPTIONS, noBlank: true, default: def, help: "D40: how the amount is given. Before GST: GST is added. No GST. Inclusive of GST: GST is worked out first, then subtracted" },
+  { key: "gstRate", name: "gst_rate", label: "GST rate", type: "Choice", choices: GST_RATES, noBlank: true, default: String(GST_RATE), showIf: GST_RATE_SHOWN, help: "D40: picked by the user; not used for No GST" },
+  ...(net ? [{ key: "net", name: "amount_excl_gst", label: "Amount (w/o GST)", type: "Currency", readonly: true, help: "Calculated (D40)" }] : []),
+  { key: "gst", name: "gst_amount", label: "GST amount", type: "Currency", readonly: true, help: "Calculated, rounded to the cent (D40)" },
+  ...(total ? [{ key: "total", name: "total_amount", label: "Total amount", type: "Currency", readonly: true, help: "Calculated: amount (w/o GST) + GST" }] : [])
+];
 /** System property x_ar.gst_account_code (BSU decision 38): default account code of a separate GST tag. */
 export const GST_ACCOUNT_CODE = "2310";
 export const PAYMENT_TERM_CHOICES = [["30", "30 days"], ["others", "Others"]];
@@ -218,7 +238,9 @@ export const TABLES = {
       { key: "title", name: "short_description", label: "Invoice description", type: "String", mandatory: true, wide: true, help: "What the invoice is for; becomes the case's short description and the billing line's description" },
       { key: "attnName", name: "attention_name", label: "Attention to name", type: "String", help: "Optional. Prefilled from the contract's bill-to person" },
       { key: "attnEmail", name: "attention_email", label: "Attention to email", type: "String", help: "Optional; must be a valid email. Prefilled from the contract's bill-to email" },
-      { key: "perPeriod", name: "amount_per_period", label: "Amount billed per period", type: "Currency", mandatory: true, help: "Before GST. Recurring contract: billed every period; ad-hoc or no contract: one invoice of this amount" },
+      { key: "perPeriod", name: "amount_per_period", label: "Amount billed per period", type: "Currency", mandatory: true, help: "Recurring contract: billed every period; ad-hoc or no contract: one invoice of this amount. Before or inclusive of GST, or no GST, as chosen in Amounts entered are … (D40)" },
+      { key: "gstOption", name: "gst_option", label: "Amounts entered are …", type: "Choice", choices: GST_OPTIONS, noBlank: true, help: "D40. AR-i: the amount billed (default Before GST). AR-ii: every amount in the Excel. AR-v Cash Bail: the bail amount (default No GST for both). Rows of AR-i, AR-iii, AR-iv, AR-v and AR-x have their own GST choice" },
+      { key: "gstRate", name: "gst_rate", label: "GST rate", type: "Choice", choices: GST_RATES, noBlank: true, default: String(GST_RATE), showIf: GST_RATE_SHOWN, help: "D40: 7%, 8% or 9%, picked by the user; not used for No GST" },
       { key: "invoiceTiming", name: "preferred_invoice_date_choice", label: "Preferred invoice date", type: "Choice", choices: INVOICE_TIMING, help: "One-invoice requests only (ad-hoc contract, no contract, or contract type not on file); hidden and cleared for a recurring contract. Optional (AR-i decision 38)" },
       { key: "expediteReason", name: "preferred_invoice_date_justification", label: "Provide Justification for expedited or Off billing cycle request", type: "String (1000)", wide: true, showIf: { key: "invoiceTiming", eq: "expedited" }, help: "Shown when Expedited; optional" },
       { key: "needItems", name: "billing_line_items_required", label: "Require billing line item?", type: "Choice", choices: YES_NO, help: "Yes shows the billing line items table (multi-row variable set)" },
@@ -381,7 +403,9 @@ export const TABLES = {
       { key: "desc", name: "description", label: "Description", type: "String", readonly: true, showIf: { key: "itemType", eq: "ar4" } },
       { key: "caseNumber", name: "case_number", label: "Case Number", type: "String", readonly: true, showIf: { key: "itemType", eq: "ar5" } },
       { key: "caseStatus", name: "case_status", label: "Case Status", type: "Choice", choices: AR5_STATUS.map(c => [c[0], c[1]]).filter((c, i, a) => a.findIndex(x => x[0] === c[0]) === i), showIf: { key: "itemType", eq: "ar5" } },
-      { key: "amount", name: "amount", label: "Amount", type: "Currency", readonly: true },
+      { key: "entered", name: "amount_entered", label: "Amount entered", type: "Currency", readonly: true, help: "As typed on the form (D40)" },
+      ...gstFields("none", { total: false }).map(f => ({ ...f, readonly: true })),
+      { key: "amount", name: "amount", label: "Amount", type: "Currency", readonly: true, help: "The amount to collect, with GST; bank lines are allocated to it (D40)" },
       { key: "accountCode", name: "account_code", label: "Account Code", type: "Reference", ref: "accountCodes" },
       { key: "accountCodeOther", name: "account_code_other", label: "Other account code", type: "String", showIf: { key: "itemType", eq: "ar4" } },
       { key: "costCentre", name: "cost_centre", label: "Cost Centre", type: "Reference", ref: "costCentres" },
@@ -403,6 +427,7 @@ export const TABLES = {
       { key: "amount", name: "amount_excl_gst", label: "Amount (w/o GST)", type: "Currency", readonly: true },
       { key: "accountCode", name: "account_code", label: "Account code", type: "Reference", ref: "accountCodes", help: "Active account codes. Copied from the billing line; AR may change it" },
       { key: "costCentre", name: "cost_centre", label: "Cost centre", type: "Reference", ref: "costCentres", help: "Active cost centres. Copied from the billing line; AR may change it" },
+      { key: "gstRate", name: "gst_rate", label: "GST rate", type: "Choice", choices: GST_RATES, readonly: true, help: "D40: from the billing line, the case or the billing schedule; empty when there is no GST" },
       { key: "gst", name: "gst_amount", label: "GST amount", type: "Currency", readonly: true },
       { key: "gstCoding", name: "gst_coding", label: "GST coding", type: "Choice", choices: [["separate", "Separate GST tag"], ["inline", "In the line's tag"]], default: "separate", help: "Owner, 2026-12-20: AR chooses per line. Separate GST tag: the GST part of a matched amount gets its own GL tag (GST account code and cost centre). In the line's tag: the GST stays in the line's tag, with the line's codes" },
       { key: "gstAccountCode", name: "gst_account_code", label: "GST account code", type: "Reference", ref: "accountCodes", help: "Used when GST coding = Separate GST tag. Default: system property x_ar.gst_account_code (GST output tax)" },
@@ -442,10 +467,10 @@ export const TABLES = {
       { key: "requestId", name: "ar_request", label: "AR request", type: "Reference", ref: "requests", readonly: true },
       { key: "contractId", name: "contract", label: "Contract", type: "Reference", ref: "contracts", readonly: true, help: "Existing contract at submit; otherwise set when AR saves Link Contract Reference on the case (D31)" },
       { key: "seq", name: "item_number", label: "Item number", type: "Integer", readonly: true, help: "System number 1, 2, 3… in row order within the AR request; set by the producer script, never typed (AR-i decision 37)" },
-      { key: "amount", name: "amount_excl_gst", label: "Amount (w/o GST)", type: "Currency", mandatory: true },
-      { key: "gst", name: "gst_amount", label: "GST amount", type: "Currency", readonly: true, help: "Calculated: amount × GST rate (9%), rounded to the cent; 0 when GST = No (AR-i decision 43)" },
-      { key: "total", name: "total_amount", label: "Total amount", type: "Currency", readonly: true, help: "Calculated: amount + GST" },
-      { key: "gstApplicable", name: "gst_applicable", label: "GST", type: "Choice", choices: YES_NO, default: "yes", help: "Yes / No, default Yes (AR-i decision 43). No: GST amount 0 and Total amount = Amount" },
+      { key: "entered", name: "amount_entered", label: "Amount", type: "Currency", mandatory: true, help: "As entered: before GST, inclusive of GST or without GST, per the GST choice (D40)" },
+      ...gstFields("before", { net: false, total: false }).slice(0, 2),
+      { key: "amount", name: "amount_excl_gst", label: "Amount (w/o GST)", type: "Currency", readonly: true, help: "Calculated (D40)" },
+      ...gstFields("before", { net: false }).slice(2),
       { key: "lpiRate", name: "late_payment_interest", label: "Late payment interest (%)", type: "Decimal", help: "Rate % (to be confirmed with the users)" },
       { key: "accountCode", name: "account_code", label: "Account code", type: "Reference", ref: "accountCodes", help: "Optional. Active account codes (owner, 2026-12-20: was free text). Copied to the invoice line (CCI decision 26)" },
       { key: "costCenter", name: "cost_center", label: "Cost center", type: "Reference", ref: "costCentres", help: "Optional. Active cost centres (owner, 2026-12-20: was free text). To be filled by GA (AR-i decision 42)", tooltip: "To be filled by GA" }
@@ -488,7 +513,8 @@ export const TABLES = {
       { key: "requestId", name: "ar_request", label: "AR request", type: "Reference", ref: "requests", readonly: true },
       { key: "seq", name: "row_number", label: "Row", type: "Integer", readonly: true },
       { key: "collectionType", name: "collection_type", label: "Collection Type", type: "Choice", choices: AR3_TYPES, mandatory: true },
-      { key: "amount", name: "transaction_amount", label: "Amount", type: "Currency", mandatory: true, help: "Positive, at most two decimals (AR-iii decisions 19, 20: replaces Number of Transactions; label Amount, #11). The rows' total is the case's Total Amount" },
+      { key: "amount", name: "transaction_amount", label: "Amount", type: "Currency", mandatory: true, help: "Positive, at most two decimals (AR-iii decisions 19, 20: replaces Number of Transactions; label Amount, #11). The rows' total with GST is the case's Total Amount" },
+      ...gstFields("none"),
       { key: "accountCode", name: "account_code", label: "Account Code", type: "Reference", ref: "accountCodes", help: "Optional for now (owner, 2026-12-20): active account codes. A bank line matched to the case takes this row's coding (BSU decision 38)" },
       { key: "costCentre", name: "cost_centre", label: "Cost Centre", type: "Reference", ref: "costCentres", help: "Optional for now (owner, 2026-12-20): active cost centres of the Requesting Department" }
     ]
@@ -513,6 +539,7 @@ export const TABLES = {
       { key: "collectionRef", name: "collection_reference", label: "Collection reference No. (e.g. Reciept No.)", type: "String", readonly: true, help: "From the Excel (template wording kept as given, #15)" },
       { key: "reason", name: "refund_reason", label: "Refund Reason", type: "String", readonly: true, help: "From the Excel (free text in the sample; dropdown list to be confirmed, AR-ii open question 1)" },
       { key: "amount", name: "amount", label: "Amount ($)", type: "Currency", readonly: true, help: "From the Excel" },
+      ...gstFields("none").slice(2).map(f => ({ ...f, help: `${f.help}. From the case's GST choice and rate` })),
       { key: "caseRef", name: "case_reference", label: "Case Reference No. (if applicable)", type: "String", readonly: true, help: "From the Excel" },
       { key: "payee", name: "payee_name", label: "Name of Payee", type: "String", readonly: true, help: "From the Excel" },
       { key: "nonSgd", name: "amount_not_sgd", label: "If amount for refund is not in SGD (if applicable)", type: "String", readonly: true, help: "From the Excel, free text (e.g. USD 31.20)" },
@@ -527,7 +554,8 @@ export const TABLES = {
       { key: "requestId", name: "ar_request", label: "AR request", type: "Reference", ref: "requests", readonly: true },
       { key: "seq", name: "row_number", label: "Row", type: "Integer", readonly: true },
       { key: "payee", name: "payee_name", label: "Name of Beneficiary /Vendor", type: "String", mandatory: true },
-      { key: "amount", name: "amount", label: "Amount (SGD)", type: "Currency", mandatory: true, help: "Positive, at most two decimals" }
+      { key: "amount", name: "amount", label: "Amount (SGD)", type: "Currency", mandatory: true, help: "Positive, at most two decimals. Compared with the Excel as typed" },
+      ...gstFields("none")
     ]
   },
   ar10Tasks: {
@@ -551,6 +579,7 @@ export const TABLES = {
       { key: "seq", name: "row_number", label: "Row", type: "Integer", readonly: true },
       { key: "caseNumber", name: "case_number", label: "Case Number", type: "String" },
       { key: "amount", name: "amount", label: "Amount", type: "Currency", help: "Positive, at most two decimals" },
+      ...gstFields("none"),
       { key: "caseStatus", name: "case_status", label: "Case Status", type: "Choice", choices: AR5_STATUS, choiceDependsOn: "colCategory", help: "Choices depend on the case's category: Seized Monies Case Pending / Case Closed; Restitution to be confirmed (AR-iii open question 12)" },
       { key: "accountCode", name: "account_code", label: "Account Code", type: "Reference", ref: "accountCodes", help: "Optional for now (owner, 2026-12-20): active account codes. A bank line matched to the case takes this row's coding (BSU decision 38)" },
       { key: "costCentre", name: "cost_centre", label: "Cost Centre", type: "Reference", ref: "costCentres", help: "Optional for now (owner, 2026-12-20): active cost centres of the Requesting Department" }
@@ -564,6 +593,7 @@ export const TABLES = {
       { key: "seq", name: "row_number", label: "Row", type: "Integer", readonly: true },
       { key: "desc", name: "description", label: "Description", type: "String", mandatory: true },
       { key: "amount", name: "amount", label: "Amount", type: "Currency", mandatory: true, help: "Positive, at most two decimals" },
+      ...gstFields("none"),
       { key: "costCentre", name: "cost_centre", label: "Cost Centre", type: "Reference", ref: "costCentres", mandatory: true, help: "Reference qualifier: active cost centres of the Requesting Department (the case's department; the separate Requesting Department Cost Centre field is removed, AR-iii decision 19)" },
       { key: "accountCode", name: "account_code", label: "Account Code", type: "Reference", ref: "accountCodes", mandatory: true, help: "Reference qualifier: active account codes. GST / recovery rule check to be approved (AR-iii open question 11). Plus the choice Others (AR-iii decision 20, #11 E11.6): stores no account code and needs Other account code" },
       { key: "accountCodeOther", name: "account_code_other", label: "Other account code", type: "String", inRow: false, help: "Free text, mandatory when Account Code = Others (AR-iii decision 20); shown in the Account Code cell" }
@@ -615,6 +645,7 @@ export const TABLES = {
       { key: "desc", name: "short_description", label: "What is billed", type: "String", mandatory: true, wide: true },
       { key: "frequency", name: "frequency", label: "Frequency", type: "Choice", choices: FREQUENCIES.map(f => [f[0], f[1]]), mandatory: true },
       { key: "amount", name: "amount", label: "Amount per period", type: "Currency", mandatory: true },
+      ...gstFields("before").slice(0, 2).map(f => ({ ...f, help: `${f.help}. Filled from the AR-i case; applies to every period, also the prorated ones. Each invoice is the amount with GST` })),
       { key: "firstDate", name: "first_billing_date", label: "First billing date", type: "Date", mandatory: true },
       { key: "lastDate", name: "last_billing_date", label: "Last billing date", type: "Date", mandatory: true },
       { key: "firstAmount", name: "first_period_amount", label: "First period amount (prorated)", type: "Currency", help: "Empty = amount per period" },
@@ -746,7 +777,7 @@ export const RECORD_PRODUCER = {
   variables: [...GENERAL_INFO, "customerId", "newCustomer", "newCustName", "newCustUen", "newCustAddress",
     "contractOption", "contractId", "newCtrType", "newCtrNumber", "newCtrRef", "newCtrPo", "newCtrTitle", "newCtrStart", "newCtrEnd", "newCtrValue", "newCtrCycle", "newCtrCycleOther",
     "newCtrInvDate", "newCtrTerms", "newCtrTermsOther", "newCtrProrate", "newCtrProFirst", "newCtrProLast",
-    "billToName", "billToEmail", "billToPhone", "billToAddress", "title", "attnName", "attnEmail", "perPeriod", "invoiceTiming", "expediteReason", "needItems", "poNumber",
+    "billToName", "billToEmail", "billToPhone", "billToAddress", "title", "attnName", "attnEmail", "perPeriod", "gstOption", "gstRate", "invoiceTiming", "expediteReason", "needItems", "poNumber",
     "pocName", "pocEmail", "agencyType", "vag", "subBu", "typeOfBilling", "giroOnContract", "docContract", "docAcra", "docBillingForm", "details"],
   lineSet: "items",
   script: "current.opened_by = gs.getUserID(); current.state = 'new'; current.assignment_group = <AR team group>; copies the billing line items multi-row variable set (PT-43) to x_ar_request_line, one billing line per row with the case's contract (CCI decision 23); no billing line when billing_line_items_required = No"
@@ -763,7 +794,7 @@ export const RECORD_PRODUCER_ARIX = {
 export const RECORD_PRODUCER_COL = {
   name: "Submission of Supporting Documents – Collections",
   table: "requests",
-  variables: [...GENERAL_INFO, "colType", "colDate", "colRef", "colCategory", "ar5Date", "ar5Receipt", "bailAmount", "bailorName", "ibCase",
+  variables: [...GENERAL_INFO, "colType", "colDate", "colRef", "colCategory", "ar5Date", "ar5Receipt", "bailAmount", "gstOption", "gstRate", "bailorName", "ibCase",
     "caseStatus", "ar5RefundTo", "accusedName", "ar5RefundS", "ar5Forfeit", "ar5CourtOrder", "ar5Invest", "ar5Refund", "colRemarks"],
   rowSets: ["colTx", "colAlloc", "ar5Lines"],
   script: "current.opened_by = gs.getUserID(); current.ar_form = 'COL'; current.collection_type = producer.collection_type; current.short_description = 'Collections – ' + collection_type; current.submission_origin = 'manual'; copies each row of the multi-row sets (AR3, AR4, AR5) to an x_ar_collection_item (AR-iii decision 27); amount = AR4 allocation total or the AR5 amount (AR3: open question); current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>. Catalogue: three items (AR-iii, AR-iv, AR-v) open this producer with collection_type preset (URL parameter / default value)."
@@ -772,7 +803,7 @@ export const RECORD_PRODUCER_COL = {
 export const RECORD_PRODUCER_AR2 = {
   name: "AR-ii Refund request",
   table: "requests",
-  variables: [...GENERAL_INFO, "urgentReason"],
+  variables: [...GENERAL_INFO, "urgentReason", "gstOption", "gstRate"],
   rowSets: ["refundReasons"],
   script: "current.opened_by = gs.getUserID(); current.ar_form = 'AR-ii'; current.short_description = 'Refund request – ' + rows + ' reason(s)'; current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>; copies the multi-row set to x_ar_refund_reason; processes the attached AR2 Excel (import set → transform) into one x_ar_refund_task per filled row (ar_request = the case, state = open, assignment_group = <AR team group>)"
 };

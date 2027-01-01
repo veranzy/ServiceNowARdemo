@@ -5,6 +5,7 @@ import { CONTRACT_CATEGORIES, DOC_TYPES, FREQUENCIES, GIRO_PURPOSES, GIRO_TYPES,
 import { allocate } from "./matching.js";
 import { makeInvoiceLines } from "./gltags.js";
 import { S } from "./state.js";
+import { gstCalc } from "./schema.js";
 import { addDays, cents, isoToday, today, uid } from "./util.js";
 
 export const userById = id => S.users.find(u => u.id === id);
@@ -69,7 +70,9 @@ export const needBillTo = d => d.contractOption === "new" || (d.contractOption =
 /** Contract-level proration amounts (first / last month), or null. */
 export const contractPro = k => k?.prorate === "yes" ? { firstAmount: k.prorateFirst || 0, lastAmount: k.prorateLast || 0 } : null;
 /** Proration that applies to an AR-i draft / request: the new contract's fields, or the existing contract's. */
-export const draftPro = d => d.contractOption === "new" ? (d.newCtrProrate === "yes" ? { firstAmount: d.newCtrProFirst || 0, lastAmount: d.newCtrProLast || 0 } : null)
+/** Contract proration amounts follow the request's GST choice, like the amount per period (D40): without GST here, as in the request value. */
+export const draftPro = d => { const p = draftProEntered(d); return p && { firstAmount: gstOfCase(d, p.firstAmount).net, lastAmount: gstOfCase(d, p.lastAmount).net }; };
+const draftProEntered = d => d.contractOption === "new" ? (d.newCtrProrate === "yes" ? { firstAmount: d.newCtrProFirst || 0, lastAmount: d.newCtrProLast || 0 } : null)
   : d.contractOption === "existing" && d.contractId ? contractPro(ctrById(d.contractId)) : null;
 /** Prefill an empty bill-to from the department's usual billing contact. */
 export function prefillBillTo(d) {
@@ -238,12 +241,12 @@ export function validateCOL(d) {
 }
 /** Collections: the Total Amount (amount; D29 matching). AR-iii: Transaction Amount total; AR-iv: allocation total;
  *  AR-v: Cash Bail the bail amount, Seized Monies / Restitution the case lines' total (AR-iii decision 19). */
-export function colValue(r, rows) {
-  // AR-iii decision 27: the rows are collection items (S.colItems); `rows` = the form's draft rows before submit
-  const sum = k => (rows || S.colItems.filter(x => x.requestId === r.id)).reduce((s, x) => s + (x.amount || 0), 0);
+export function colValue(r) {
+  // AR-iii decision 27: the rows are collection items (S.colItems)
+  const sum = () => S.colItems.filter(x => x.requestId === r.id).reduce((s, x) => s + (x.amount || 0), 0);   // with GST (D40)
   if (r.colType === "AR-iii") return sum("ar3");
   if (r.colType === "AR-iv") return sum("ar4");
-  if (r.colType === "AR-v") return r.colCategory === "cash_bail" ? r.bailAmount || 0 : sum("ar5");
+  if (r.colType === "AR-v") return r.colCategory === "cash_bail" ? gstOfCase(r, r.bailAmount).total : sum("ar5");
   return 0;
 }
 /** AR-ix decision 22 (E8.5): the existing contracts a requester may pick. The customer's contracts (not No contract) whose
@@ -349,7 +352,7 @@ export function validateARi(d) {
   // Invoice details (AR-i decisions 31–33): one billing event per request, recurring when the contract type is Recurring
   need("title", "Describe what the invoice is for.");
   if (d.attnEmail && !EMAIL_RE.test(d.attnEmail)) e.attnEmail = "Enter a valid email address.";
-  if (!(d.perPeriod > 0)) e.perPeriod = "Enter the amount billed per period (before GST).";
+  if (!(d.perPeriod > 0)) e.perPeriod = "Enter the amount billed per period.";
   const bm = billingMode(d);
   // AR-i decision 38: no date asked for a recurring contract (a new one still needs an end date); the
   // one-invoice Preferred invoice date choice and its justification are optional
@@ -357,7 +360,7 @@ export function validateARi(d) {
   if (d.needItems === "yes") {
     const items = d.items || [];
     if (!items.length) e.items = "Add at least one billing line item, or choose No.";
-    items.forEach((it, i) => { if (!(it.amount > 0)) e[`item:${i}:amount`] = "Enter the amount."; });
+    items.forEach((it, i) => { if (!(it.entered > 0)) e[`item:${i}:entered`] = "Enter the amount."; });
   }
   const onFile = d.newCustomer ? {} : docsOnFile(d.customerId, d.contractId, d.department);
   for (const [t, label] of DOC_TYPES) if (t !== "contract" && !onFile[t] && !d[DOC_KEY[t]]) e[DOC_KEY[t]] = `Attach the ${label.toLowerCase()} (not on file yet).`;
@@ -379,12 +382,17 @@ export const contractEnd = d => d.contractOption === "new" ? d.newCtrEnd || "" :
  *  date; a one-off line has no preferred date, so Create invoice defaults to today. */
 export function draftLine(d) {
   const rec = billingMode(d).recurring;
-  return { lineType: rec ? "recurring" : "one_off", desc: String(d.title || "").trim(), amount: d.perPeriod || 0, invoiceDate: "",
+  return { lineType: rec ? "recurring" : "one_off", desc: String(d.title || "").trim(), amount: gstOfCase(d, d.perPeriod).net, invoiceDate: "",
     frequency: rec ? "monthly" : "", startDate: rec ? contractStart(d) : "", endDate: rec ? contractEnd(d) : "", remarks: "" };
 }
-/** GST on an amount in cents (GST_RATE %), rounded to the cent. */
-export const gstOf = amt => Math.round((amt || 0) * GST_RATE / 100);
-export const itemCalc = it => { const g = it.gstApplicable === "no" ? 0 : gstOf(it.amount); return { ...it, gst: g, total: (it.amount || 0) + g }; };   // AR-i decision 43: GST Yes / No
+/** GST of an amount on a case or schedule, from its GST choice and rate (D40). */
+export const gstOfCase = (x, amt) => gstCalc(amt, x.gstOption, x.gstRate);
+/** AR-i billing line (D40): amount (w/o GST), GST and total from the amount entered. Rows default to Before GST. */
+export const itemCalc = it => { const g = gstCalc(it.entered, it.gstOption || "before", it.gstRate); return { ...it, amount: g.net, gst: g.gst, total: g.total }; };
+/** Row of a Collections or AR-x table (D40): `amount` as typed, then the calculated net, GST and total. Rows default to No GST. */
+export const rowCalc = x => ({ ...x, gstOption: x.gstOption || "none", gstRate: gstRateOf({ ...x, gstOption: x.gstOption || "none" }), ...gstCalc(x.amount, x.gstOption, x.gstRate) });
+/** The rate kept with a GST choice: none for No GST, else the one picked (default GST_RATE). */
+export const gstRateOf = x => x.gstOption === "before" || x.gstOption === "inclusive" ? x.gstRate || String(GST_RATE) : "";
 
 
 
@@ -475,13 +483,13 @@ export function nextBilling(sch) { const p = schedulePeriods(sch).find(x => !x.i
 
 /** CCI decision 23 (2026-11-27): UI action "Generate invoice" on an AR-i case, beside Save. Each click drafts one invoice for
  *  the case, in any state, once the case is linked (Link Customer Reference, Link Contract Reference). The invoice prints the
- *  case's billing lines; amount = their total (with GST), or the Invoice details amount (w/o GST) when there are no lines.
+ *  case's billing lines; amount = their total (with GST), or the Invoice details amount with its GST when there are no lines (D40).
  *  Invoice date today; AR reviews it, sets the Approval date and issues it. Replaces the 1st invoice on Closed complete (CCI decision 8). */
 export function generateInvoice(r) {
   if (!r.customerId || r.newCustomer || !r.contractId || !r.linkCustomer || !r.linkContract) return "Set Link Customer Reference and Link Contract Reference first: the invoice needs the customer and contract.";
-  const k = ctrById(r.contractId), c = custById(r.customerId), ls = reqLines(r), t = isoToday();
+  const k = ctrById(r.contractId), c = custById(r.customerId), ls = reqLines(r), t = isoToday(), g = gstOfCase(r, r.perPeriod);
   const inv = { id: uid("i"), number: nextNumber("invoices"), state: "draft", customerId: r.customerId, contractId: k?.id || null, requestId: r.id,
-    customer: c?.name || "", desc: r.title || "", amount: ls.length ? linesTotal(ls) : r.perPeriod || 0, date: t, approvalDate: "", due: addDays(t, termsDays(k)), currency: "SGD" };
+    customer: c?.name || "", desc: r.title || "", amount: ls.length ? linesTotal(ls) : g.total, gstPart: ls.length ? null : { gst: g.gst, rate: r.gstRate }, date: t, approvalDate: "", due: addDays(t, termsDays(k)), currency: "SGD" };
   S.invoices.push(inv); makeInvoiceLines(inv);   // CCI decisions 25, 26: the invoice's own lines, with their codes
   if (r.state === "new") r.state = "work_in_progress"; if (!r.assignedTo) r.assignedTo = me().id;
   journal(r, "work_note", `Generate invoice: draft invoice ${inv.number} (SGD ${(inv.amount / 100).toFixed(2)}${ls.length ? `, ${ls.length} billing line${ls.length === 1 ? "" : "s"}` : ", no billing lines"}).`);
@@ -516,9 +524,9 @@ export function runDailyInvoiceCheck() {
       if (S.invoices.some(i => i.scheduleId === sch.id && i.periodDate === date && i.state !== "cancelled")) return;
       const k = ctrById(sch.contractId), c = custById(sch.customerId || k?.customerId);
       const label = new Date(date + "T00:00:00").toLocaleDateString("en-SG", { month: "short", year: "numeric" });
-      const invDate = date > t ? date : t;
+      const invDate = date > t ? date : t, g = gstOfCase(sch, amounts[ix] ?? sch.amount);   // D40: the schedule's GST choice and rate
       const inv = { id: uid("i"), number: nextNumber("invoices"), state: "draft", customerId: c?.id || sch.customerId, contractId: sch.contractId, requestId: sch.requestId || null,
-        scheduleId: sch.id, periodDate: date, customer: c?.name || "", desc: `${sch.desc} – ${label}`, amount: amounts[ix] ?? sch.amount,
+        scheduleId: sch.id, periodDate: date, customer: c?.name || "", desc: `${sch.desc} – ${label}`, amount: g.total, gstPart: { gst: g.gst, rate: sch.gstRate },
         date: invDate, due: addDays(invDate, termsDays(k)), currency: "SGD" };
       S.invoices.push(inv); made.push(inv); makeInvoiceLines(inv);   // CCI decision 26
       const r = sch.requestId && reqById(sch.requestId);
@@ -542,6 +550,9 @@ export function createRequest(vals, o = {}) {
   const req = { id: uid("r"), number: o.number || nextNumber("requests"), state: "new", substate: "", requestedBy: by, assignmentGroup: "g_ar", assignedTo: null,
     opened: o.opened || isoToday(), updated: o.opened || isoToday(), activity: [], attachments: rest.attachments || [], ...rest,
     requesterEmail: o.requestedBy ? rest.requesterEmail || "" : me().email || "" };
+  // D40: the case's GST choice (AR-i amount billed, AR-ii Excel amounts, AR-v bail amount); other forms have none or one per row
+  const gstForm = isARi(req) ? "before" : req.form === "AR-ii" || (req.form === "COL" && req.colCategory === "cash_bail") ? "none" : "";
+  if (gstForm) { req.gstOption ||= gstForm; req.gstRate = gstRateOf(req); } else { req.gstOption = ""; req.gstRate = ""; }
   if (req.form === "AR-ix") {
     req.amount = 0;                                  // AR-ix amount is free text with no linkages (AR-ix decision 13)
     if (req.contractOption === "none") req.contractId = giroTarget(req)?.id || null;
@@ -557,7 +568,7 @@ export function createRequest(vals, o = {}) {
   if (req.form === "AR-ii") {                         // AR-ii decisions 6, 7: reason rows = summary; Excel rows = AR2 tasks
     req.amount = 0;
     put("refundReasons", refundReasons);
-    tasks("refundTasks", x => ({ collectionRef: x.collectionRef, reason: x.reason, amount: x.amount, caseRef: x.caseRef, payee: x.payee, nonSgd: x.nonSgd }));
+    tasks("refundTasks", x => ({ collectionRef: x.collectionRef, reason: x.reason, amount: x.amount, ...gstOfCase(req, x.amount), caseRef: x.caseRef, payee: x.payee, nonSgd: x.nonSgd }));
     req.title = `Refund request – ${refundReasons.length} reason${refundReasons.length === 1 ? "" : "s"}`;
     S.requests.push(req);
     journal(req, "system", `Submitted from AR-ii on the portal. ${xlRows.length ? `${xlFile || "Excel"} processed: ${xlRows.length} AR2 task${xlRows.length === 1 ? "" : "s"} created.` : "No Excel template attached: no AR2 tasks created."}`, req.requestedBy);
@@ -565,8 +576,8 @@ export function createRequest(vals, o = {}) {
   }
   if (req.form === "AR-x") {                          // AR-x decisions 2–4
     if (req.ar10Expedited !== "yes") req.urgentReason = "";
-    put("ar10Payees", ar10Payees);
-    req.amount = ar10Payees.reduce((n, x) => n + (x.amount || 0), 0);
+    put("ar10Payees", ar10Payees.map(rowCalc));
+    req.amount = ar10Payees.reduce((n, x) => n + rowCalc(x).total, 0);   // D40: with GST
     tasks("ar10Tasks", x => ({ payee: x.payee, amount: x.amount }));
     req.title = `AR10 refund – ${ar10Payees.length} payee${ar10Payees.length === 1 ? "" : "s"}`;
     S.requests.push(req);
@@ -590,7 +601,9 @@ export function createRequest(vals, o = {}) {
   if (req.form === "COL") {                           // Collections (D30): no billing lines; rows copied to their tables (#9)
     req.colOrigin = "manual";
     // AR-iii decision 27: every row becomes a collection item (a case of its own, parent = this case)
-    const put = (type, rs) => rs.forEach((x, i) => S.colItems.push({ id: uid("ci"), number: nextNumber("colItems"), requestId: req.id, itemType: type, seq: i + 1, state: "open", assignedTo: null, ...x }));
+    // D40: the item's amount is the amount to collect, with GST; the amount typed is kept as entered
+    const itemOf = x => { const { total, ...c } = rowCalc(x); return { ...c, entered: x.amount || 0, amount: total }; };
+    const put = (type, rs) => rs.forEach((x, i) => S.colItems.push({ id: uid("ci"), number: nextNumber("colItems"), requestId: req.id, itemType: type, seq: i + 1, state: "open", assignedTo: null, ...itemOf(x) }));
     if (req.colType === "AR-iii") put("ar3", colTx);
     if (req.colType === "AR-iv") put("ar4", colAlloc);
     if (req.colType === "AR-v" && ["seized", "restitution"].includes(req.colCategory)) put("ar5", ar5Lines);
@@ -610,7 +623,7 @@ export function createRequest(vals, o = {}) {
   // CCI decision 23: each PT-43 row is saved as a billing line (numbered 1, 2, 3… in row order, AR-i decision 37); none when 'Require billing line item?' = No
   const ctr = req.contractOption === "existing" ? req.contractId || null : null;
   if (req.needItems === "yes") items.forEach((it, i) => S.lines.push({ id: uid("l"), number: nextNumber("lines"), requestId: req.id, contractId: ctr,
-    ...itemCalc({ seq: i + 1, amount: it.amount || 0, lpiRate: it.lpiRate || 0, accountCode: it.accountCode || "", costCenter: it.costCenter || "", gstApplicable: it.gstApplicable || "yes" }) }));
+    ...itemCalc({ seq: i + 1, entered: it.entered || 0, lpiRate: it.lpiRate || 0, accountCode: it.accountCode || "", costCenter: it.costCenter || "", gstOption: it.gstOption || "before", gstRate: gstRateOf({ ...it, gstOption: it.gstOption || "before" }) }) }));
   const ctrText = req.contractOption === "existing" ? `under contract ${ctrById(req.contractId)?.number}` : req.contractOption === "new" ? `under new contract ${req.newCtrNumber}` : "with no contract";
   journal(req, "system", `Submitted from ${req.form || "AR-i"} on the portal${req.newCustomer ? " for a new customer" : ""} ${ctrText}, with ${linesLabel(req)}.`, req.requestedBy);
   return req;
@@ -712,9 +725,10 @@ export function saveRecord(table, id, raw) {
   if (table === "contracts" && S.contracts.some(k => k.id !== merged.id && k.number && k.number.toLowerCase() === String(merged.number || "").toLowerCase())) errors.number = `Contract ${merged.number} already exists.`;
   if (table === "contracts" && merged.contractType === "contract" && !String(merged.number || "").trim()) errors.number = "Enter the contract number.";
   // CCI decision 23: a billing line's GST and total are calculated as on the AR-i form; a new line gets the next item number
-  if (table === "lines") { const c = itemCalc(merged); Object.assign(vals, { gst: c.gst, total: c.total });
+  if (table === "lines") { merged.gstOption ||= "before"; const c = itemCalc(merged); Object.assign(vals, { gstOption: merged.gstOption, gstRate: gstRateOf(merged), amount: c.amount, gst: c.gst, total: c.total });
     if (!existing) { const rq = merged.requestId ?? raw.requestId, ct = merged.contractId ?? raw.contractId;
       vals.seq = S.lines.filter(l => rq ? l.requestId === rq : !l.requestId && l.contractId === ct).length + 1; } }
+  if (table === "schedules") { vals.gstOption = merged.gstOption ||= "before"; vals.gstRate = gstRateOf(merged); }   // D40
   if (table === "schedules" && merged.contractId) vals.customerId = ctrById(merged.contractId)?.customerId || merged.customerId;
   if (table === "contracts" && merged.giroStatus !== "active" && merged.giroCaseId) merged.giroCaseId = vals.giroCaseId = null;   // AR-ix decision 11
   if (table === "contracts" && merged.giroStatus === "active" && !merged.giroCaseId) errors.giroCaseId = "Choose the AR-ix case whose GIRO is active.";
@@ -760,7 +774,9 @@ export function saveRecord(table, id, raw) {
     if (table === "customers") S.invoices.forEach(i => { if (i.customerId === existing.id) i.customer = existing.name; });
     if (table === "invoices") { existing.customer = custById(existing.customerId)?.name || "";
       // CCI decision 26 (interim): a draft's single line made from the invoice amount follows a changed amount
-      const ls = S.invLines.filter(l => l.invoiceId === existing.id); if (ls.length === 1 && !ls[0].lineId && existing.state === "draft") Object.assign(ls[0], { amount: existing.amount - ls[0].gst, total: existing.amount, desc: existing.desc }); }
+      const ls = S.invLines.filter(l => l.invoiceId === existing.id); if (ls.length === 1 && !ls[0].lineId && existing.state === "draft") {
+        const g = existing.amount === ls[0].total ? ls[0].gst : ls[0].gst ? gstCalc(existing.amount, "inclusive", ls[0].gstRate).gst : 0;   // D40: GST follows a changed total
+        Object.assign(ls[0], { amount: existing.amount - g, gst: g, total: existing.amount, desc: existing.desc }); } }
     if (table === "requests") existing.updated = isoToday();
     return { rec: existing };
   }

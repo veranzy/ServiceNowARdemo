@@ -3,7 +3,7 @@
 // (manual only, D5): the allocation value is split over the target's source lines; AR edits and confirms them on the bank
 // line's Coding tab. The unmatched part of a line (the remainder) is coded on the line itself.
 import { acceptedAll, acceptedOf, makeAllocation, matchOf } from "./allocations.js";
-import { COLLECTION_FORMS, GST_ACCOUNT_CODE } from "./schema.js";
+import { COLLECTION_FORMS, GST_ACCOUNT_CODE, GST_RATE, gstCalc } from "./schema.js";
 import { S } from "./state.js";
 import { uid } from "./util.js";
 
@@ -21,25 +21,25 @@ export function splitPro(total, weights) {
   raw.map((r, i) => [r - Math.floor(r), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).forEach(([, i]) => { if (left > 0) { parts[i]++; left--; } });
   return parts;
 }
-/** GST part of a share of an invoice line: worked out first, kept at cents without rounding up (owner, 2026-12-20). */
-export const gstPart = (share, line) => (line.total > 0 && line.gst > 0 ? Math.floor(share * line.gst / line.total) : 0);
+/** GST part of a share of an invoice line: worked out first, rounded to the cent (D40, replaces the 2026-12-20 rule of not rounding up). */
+export const gstPart = (share, line) => (line.total > 0 && line.gst > 0 ? Math.round(share * line.gst / line.total) : 0);
 
 // ---------- invoice lines (CCI decisions 25, 26) ----------
 export const invLinesOf = inv => S.invLines.filter(l => l.invoiceId === inv.id).sort((a, b) => a.seq - b.seq);
 const newLine = (inv, seq, o) => ({ id: uid("il"), number: num("IVL", S.invLines), invoiceId: inv.id, seq, desc: o.desc || inv.desc || "", amount: o.amount || 0,
-  accountCode: o.accountCode || null, costCentre: o.costCentre || null, gst: o.gst || 0, gstCoding: o.gstCoding || "separate",
+  accountCode: o.accountCode || null, costCentre: o.costCentre || null, gst: o.gst || 0, gstRate: o.gst ? o.gstRate || String(GST_RATE) : "", gstCoding: o.gstCoding || "separate",
   gstAccountCode: o.gst ? gstAccountId() : null, gstCostCentre: o.gst ? o.costCentre || null : null, total: (o.amount || 0) + (o.gst || 0), lineId: o.lineId || null });
 /** Make an invoice's lines once (never twice): copies the AR-i case's billing lines when their total is the invoice amount;
- *  otherwise one line for the whole amount (interim, CCI open question 21). `gstInclusive` (demo data only): the one line's
- *  amount includes GST, reversed at cents without rounding up. Returns the invoice's lines. */
+ *  otherwise one line for the whole amount (interim, CCI open question 21), with the GST worked out from the case or schedule
+ *  (inv.gstPart, D40). `gstInclusive` (demo data only): the one line's amount includes GST at the default rate. Returns the invoice's lines. */
 export function makeInvoiceLines(inv, { gstInclusive = false, accountCode = null, costCentre = null } = {}) {
   if (S.invLines.some(l => l.invoiceId === inv.id)) return invLinesOf(inv);
   const bl = inv.requestId ? S.lines.filter(l => l.requestId === inv.requestId).sort((a, b) => (a.seq || 0) - (b.seq || 0)) : [];
   const blTotal = bl.reduce((s, l) => s + (l.total || 0), 0);
-  if (bl.length && blTotal === inv.amount) bl.forEach((l, i) => S.invLines.push(newLine(inv, i + 1, { desc: inv.desc, amount: l.amount, gst: l.gst || 0, accountCode: l.accountCode, costCentre: l.costCenter, lineId: l.id })));
+  if (bl.length && blTotal === inv.amount) bl.forEach((l, i) => S.invLines.push(newLine(inv, i + 1, { desc: inv.desc, amount: l.amount, gst: l.gst || 0, gstRate: l.gstRate, accountCode: l.accountCode, costCentre: l.costCenter, lineId: l.id })));
   else {
-    const gst = gstInclusive ? Math.floor(inv.amount * 9 / 109) : 0, b0 = bl[0];
-    S.invLines.push(newLine(inv, 1, { desc: inv.desc, amount: inv.amount - gst, gst, accountCode: b0?.accountCode || accountCode, costCentre: b0?.costCenter || costCentre, lineId: b0?.id || null }));
+    const gst = inv.gstPart ? inv.gstPart.gst : gstInclusive ? gstCalc(inv.amount, "inclusive").gst : 0, b0 = bl[0];
+    S.invLines.push(newLine(inv, 1, { desc: inv.desc, amount: inv.amount - gst, gst, gstRate: inv.gstPart?.rate, accountCode: b0?.accountCode || accountCode, costCentre: b0?.costCenter || costCentre, lineId: b0?.id || null }));
   }
   return invLinesOf(inv);
 }

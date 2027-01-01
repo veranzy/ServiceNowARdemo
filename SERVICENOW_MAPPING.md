@@ -217,7 +217,9 @@ Case raised by the project team through an AR form record producer (AR-i … AR-
 | `short_description` | Invoice description | String | Mandatory. What the invoice is for; becomes the case's short description and the billing line's description |
 | `attention_name` | Attention to name | String | Optional. Prefilled from the contract's bill-to person |
 | `attention_email` | Attention to email | String | Optional; must be a valid email. Prefilled from the contract's bill-to email |
-| `amount_per_period` | Amount billed per period | Currency | Mandatory. Before GST. Recurring contract: billed every period; ad-hoc or no contract: one invoice of this amount |
+| `amount_per_period` | Amount billed per period | Currency | Mandatory. Recurring contract: billed every period; ad-hoc or no contract: one invoice of this amount. Before or inclusive of GST, or no GST, as chosen in Amounts entered are … (D40) |
+| `gst_option` | Amounts entered are … | Choice | Choices: Before GST (GST will be added) (`before`), No GST (`none`), Inclusive of GST (GST will be reversed) (`inclusive`). D40. AR-i: the amount billed (default Before GST). AR-ii: every amount in the Excel. AR-v Cash Bail: the bail amount (default No GST for both). Rows of AR-i, AR-iii, AR-iv, AR-v and AR-x have their own GST choice |
+| `gst_rate` | GST rate | Choice | Choices: 7% (`7`), 8% (`8`), 9% (`9`). Shown when Amounts entered are … is Before GST (GST will be added), Inclusive of GST (GST will be reversed) (UI policy). D40: 7%, 8% or 9%, picked by the user; not used for No GST. Default: 9 |
 | `preferred_invoice_date_choice` | Preferred invoice date | Choice | Choices: Per Billing Cycle (`per_cycle`), Expedited (`expedited`). One-invoice requests only (ad-hoc contract, no contract, or contract type not on file); hidden and cleared for a recurring contract. Optional (AR-i decision 38) |
 | `preferred_invoice_date_justification` | Provide Justification for expedited or Off billing cycle request | String (1000) | Shown when Preferred invoice date = Expedited (UI policy). Shown when Expedited; optional |
 | `billing_line_items_required` | Require billing line item? | Choice | Choices: Yes (`yes`), No (`no`). Yes shows the billing line items table (multi-row variable set) |
@@ -264,10 +266,12 @@ One row of the AR-i form's Billing line items table (PT-43), saved by the produc
 | `ar_request` | AR request | Reference | → `x_ar_request`. Read-only on form |
 | `contract` | Contract | Reference | → `x_ar_contract`. Read-only on form. Existing contract at submit; otherwise set when AR saves Link Contract Reference on the case (D31) |
 | `item_number` | Item number | Integer | Read-only on form. System number 1, 2, 3… in row order within the AR request; set by the producer script, never typed (AR-i decision 37) |
-| `amount_excl_gst` | Amount (w/o GST) | Currency | Mandatory |
-| `gst_amount` | GST amount | Currency | Read-only on form. Calculated: amount × GST rate (9%), rounded to the cent; 0 when GST = No (AR-i decision 43) |
-| `total_amount` | Total amount | Currency | Read-only on form. Calculated: amount + GST |
-| `gst_applicable` | GST | Choice | Choices: Yes (`yes`), No (`no`). Yes / No, default Yes (AR-i decision 43). No: GST amount 0 and Total amount = Amount. Default: yes |
+| `amount_entered` | Amount | Currency | Mandatory. As entered: before GST, inclusive of GST or without GST, per the GST choice (D40) |
+| `gst_option` | GST | Choice | Choices: Before GST (GST will be added) (`before`), No GST (`none`), Inclusive of GST (GST will be reversed) (`inclusive`). D40: how the amount is given. Before GST: GST is added. No GST. Inclusive of GST: GST is worked out first, then subtracted. Default: before |
+| `gst_rate` | GST rate | Choice | Choices: 7% (`7`), 8% (`8`), 9% (`9`). Shown when GST is Before GST (GST will be added), Inclusive of GST (GST will be reversed) (UI policy). D40: picked by the user; not used for No GST. Default: 9 |
+| `amount_excl_gst` | Amount (w/o GST) | Currency | Read-only on form. Calculated (D40) |
+| `gst_amount` | GST amount | Currency | Read-only on form. Calculated, rounded to the cent (D40) |
+| `total_amount` | Total amount | Currency | Read-only on form. Calculated: amount (w/o GST) + GST |
 | `late_payment_interest` | Late payment interest (%) | Decimal | Rate % (to be confirmed with the users) |
 | `account_code` | Account code | Reference | → `x_ar_account_code`. Optional. Active account codes (owner, 2026-12-20: was free text). Copied to the invoice line (CCI decision 26) |
 | `cost_center` | Cost center | Reference | → `x_ar_cost_centre`. Optional. Active cost centres (owner, 2026-12-20: was free text). To be filled by GA (AR-i decision 42). Tooltip: "To be filled by GA" |
@@ -285,6 +289,8 @@ Recurring billing from the 2nd invoice onwards (CCI decision 8): AR creates the 
 | `short_description` | What is billed | String | Mandatory |
 | `frequency` | Frequency | Choice | Choices: Monthly (`monthly`), Quarterly (`quarterly`), Half-yearly (`half_yearly`), Annually (`annually`). Mandatory |
 | `amount` | Amount per period | Currency | Mandatory |
+| `gst_option` | GST | Choice | Choices: Before GST (GST will be added) (`before`), No GST (`none`), Inclusive of GST (GST will be reversed) (`inclusive`). D40: how the amount is given. Before GST: GST is added. No GST. Inclusive of GST: GST is worked out first, then subtracted. Filled from the AR-i case; applies to every period, also the prorated ones. Each invoice is the amount with GST. Default: before |
+| `gst_rate` | GST rate | Choice | Choices: 7% (`7`), 8% (`8`), 9% (`9`). Shown when GST is Before GST (GST will be added), Inclusive of GST (GST will be reversed) (UI policy). D40: picked by the user; not used for No GST. Filled from the AR-i case; applies to every period, also the prorated ones. Each invoice is the amount with GST. Default: 9 |
 | `first_billing_date` | First billing date | Date | Mandatory |
 | `last_billing_date` | Last billing date | Date | Mandatory |
 | `first_period_amount` | First period amount (prorated) | Currency | Empty = amount per period |
@@ -415,7 +421,12 @@ Collection items (AR-iii decision 27): one record per row of the Collections for
 | `description` | Description | String | Shown when Item type = AR-iv account code allocation (UI policy). Read-only on form |
 | `case_number` | Case Number | String | Shown when Item type = AR-v case line (UI policy). Read-only on form |
 | `case_status` | Case Status | Choice | Choices: Case Pending (`pending`), Case Closed (`case_closed`). Shown when Item type = AR-v case line (UI policy) |
-| `amount` | Amount | Currency | Read-only on form |
+| `amount_entered` | Amount entered | Currency | Read-only on form. As typed on the form (D40) |
+| `gst_option` | GST | Choice | Choices: Before GST (GST will be added) (`before`), No GST (`none`), Inclusive of GST (GST will be reversed) (`inclusive`). Read-only on form. D40: how the amount is given. Before GST: GST is added. No GST. Inclusive of GST: GST is worked out first, then subtracted. Default: none |
+| `gst_rate` | GST rate | Choice | Choices: 7% (`7`), 8% (`8`), 9% (`9`). Shown when GST is Before GST (GST will be added), Inclusive of GST (GST will be reversed) (UI policy). Read-only on form. D40: picked by the user; not used for No GST. Default: 9 |
+| `amount_excl_gst` | Amount (w/o GST) | Currency | Read-only on form. Calculated (D40) |
+| `gst_amount` | GST amount | Currency | Read-only on form. Calculated, rounded to the cent (D40) |
+| `amount` | Amount | Currency | Read-only on form. The amount to collect, with GST; bank lines are allocated to it (D40) |
 | `account_code` | Account Code | Reference | → `x_ar_account_code` |
 | `account_code_other` | Other account code | String | Shown when Item type = AR-iv account code allocation (UI policy) |
 | `cost_centre` | Cost Centre | Reference | → `x_ar_cost_centre` |
@@ -435,6 +446,7 @@ Lines of an invoice (CCI decisions 25, 26): copied from the AR-i case's billing 
 | `amount_excl_gst` | Amount (w/o GST) | Currency | Read-only on form |
 | `account_code` | Account code | Reference | → `x_ar_account_code`. Active account codes. Copied from the billing line; AR may change it |
 | `cost_centre` | Cost centre | Reference | → `x_ar_cost_centre`. Active cost centres. Copied from the billing line; AR may change it |
+| `gst_rate` | GST rate | Choice | Choices: 7% (`7`), 8% (`8`), 9% (`9`). Read-only on form. D40: from the billing line, the case or the billing schedule; empty when there is no GST |
 | `gst_amount` | GST amount | Currency | Read-only on form |
 | `gst_coding` | GST coding | Choice | Choices: Separate GST tag (`separate`), In the line's tag (`inline`). Owner, 2026-12-20: AR chooses per line. Separate GST tag: the GST part of a matched amount gets its own GL tag (GST account code and cost centre). In the line's tag: the GST stays in the line's tag, with the line's codes. Default: separate |
 | `gst_account_code` | GST account code | Reference | → `x_ar_account_code`. Used when GST coding = Separate GST tag. Default: system property x_ar.gst_account_code (GST output tax) |
@@ -469,7 +481,12 @@ Portal multi-row variable set definition only since AR-iii decision 27 (2026-12-
 | `ar_request` | AR request | Reference | → `x_ar_request`. Read-only on form |
 | `row_number` | Row | Integer | Read-only on form |
 | `collection_type` | Collection Type | Choice | Choices: Cashcard, Credit Card, NETS, NETS FlashPay, NETS Scan/QR. Mandatory |
-| `transaction_amount` | Amount | Currency | Mandatory. Positive, at most two decimals (AR-iii decisions 19, 20: replaces Number of Transactions; label Amount, #11). The rows' total is the case's Total Amount |
+| `transaction_amount` | Amount | Currency | Mandatory. Positive, at most two decimals (AR-iii decisions 19, 20: replaces Number of Transactions; label Amount, #11). The rows' total with GST is the case's Total Amount |
+| `gst_option` | GST | Choice | Choices: Before GST (GST will be added) (`before`), No GST (`none`), Inclusive of GST (GST will be reversed) (`inclusive`). D40: how the amount is given. Before GST: GST is added. No GST. Inclusive of GST: GST is worked out first, then subtracted. Default: none |
+| `gst_rate` | GST rate | Choice | Choices: 7% (`7`), 8% (`8`), 9% (`9`). Shown when GST is Before GST (GST will be added), Inclusive of GST (GST will be reversed) (UI policy). D40: picked by the user; not used for No GST. Default: 9 |
+| `amount_excl_gst` | Amount (w/o GST) | Currency | Read-only on form. Calculated (D40) |
+| `gst_amount` | GST amount | Currency | Read-only on form. Calculated, rounded to the cent (D40) |
+| `total_amount` | Total amount | Currency | Read-only on form. Calculated: amount (w/o GST) + GST |
 | `account_code` | Account Code | Reference | → `x_ar_account_code`. Optional for now (owner, 2026-12-20): active account codes. A bank line matched to the case takes this row's coding (BSU decision 38) |
 | `cost_centre` | Cost Centre | Reference | → `x_ar_cost_centre`. Optional for now (owner, 2026-12-20): active cost centres of the Requesting Department |
 
@@ -496,6 +513,9 @@ AR-ii (#15, AR-ii decision 6): one AR2 task per filled row of the AR2 Excel temp
 | `collection_reference` | Collection reference No. (e.g. Reciept No.) | String | Read-only on form. From the Excel (template wording kept as given, #15) |
 | `refund_reason` | Refund Reason | String | Read-only on form. From the Excel (free text in the sample; dropdown list to be confirmed, AR-ii open question 1) |
 | `amount` | Amount ($) | Currency | Read-only on form. From the Excel |
+| `amount_excl_gst` | Amount (w/o GST) | Currency | Read-only on form. Calculated (D40). From the case's GST choice and rate |
+| `gst_amount` | GST amount | Currency | Read-only on form. Calculated, rounded to the cent (D40). From the case's GST choice and rate |
+| `total_amount` | Total amount | Currency | Read-only on form. Calculated: amount (w/o GST) + GST. From the case's GST choice and rate |
 | `case_reference` | Case Reference No. (if applicable) | String | Read-only on form. From the Excel |
 | `payee_name` | Name of Payee | String | Read-only on form. From the Excel |
 | `amount_not_sgd` | If amount for refund is not in SGD (if applicable) | String | Read-only on form. From the Excel, free text (e.g. USD 31.20) |
@@ -511,7 +531,12 @@ AR-x (#14, AR-x decision 2): the form's multi-row variable set (payee and amount
 | `ar_request` | AR request | Reference | → `x_ar_request`. Read-only on form |
 | `row_number` | Row | Integer | Read-only on form |
 | `payee_name` | Name of Beneficiary /Vendor | String | Mandatory |
-| `amount` | Amount (SGD) | Currency | Mandatory. Positive, at most two decimals |
+| `amount` | Amount (SGD) | Currency | Mandatory. Positive, at most two decimals. Compared with the Excel as typed |
+| `gst_option` | GST | Choice | Choices: Before GST (GST will be added) (`before`), No GST (`none`), Inclusive of GST (GST will be reversed) (`inclusive`). D40: how the amount is given. Before GST: GST is added. No GST. Inclusive of GST: GST is worked out first, then subtracted. Default: none |
+| `gst_rate` | GST rate | Choice | Choices: 7% (`7`), 8% (`8`), 9% (`9`). Shown when GST is Before GST (GST will be added), Inclusive of GST (GST will be reversed) (UI policy). D40: picked by the user; not used for No GST. Default: 9 |
+| `amount_excl_gst` | Amount (w/o GST) | Currency | Read-only on form. Calculated (D40) |
+| `gst_amount` | GST amount | Currency | Read-only on form. Calculated, rounded to the cent (D40) |
+| `total_amount` | Total amount | Currency | Read-only on form. Calculated: amount (w/o GST) + GST |
 
 ### AR10 task — `x_ar_ar10_task` (extends `task`)
 
@@ -537,6 +562,11 @@ Portal multi-row variable set definition only since AR-iii decision 27 (2026-12-
 | `row_number` | Row | Integer | Read-only on form |
 | `case_number` | Case Number | String |  |
 | `amount` | Amount | Currency | Positive, at most two decimals |
+| `gst_option` | GST | Choice | Choices: Before GST (GST will be added) (`before`), No GST (`none`), Inclusive of GST (GST will be reversed) (`inclusive`). D40: how the amount is given. Before GST: GST is added. No GST. Inclusive of GST: GST is worked out first, then subtracted. Default: none |
+| `gst_rate` | GST rate | Choice | Choices: 7% (`7`), 8% (`8`), 9% (`9`). Shown when GST is Before GST (GST will be added), Inclusive of GST (GST will be reversed) (UI policy). D40: picked by the user; not used for No GST. Default: 9 |
+| `amount_excl_gst` | Amount (w/o GST) | Currency | Read-only on form. Calculated (D40) |
+| `gst_amount` | GST amount | Currency | Read-only on form. Calculated, rounded to the cent (D40) |
+| `total_amount` | Total amount | Currency | Read-only on form. Calculated: amount (w/o GST) + GST |
 | `case_status` | Case Status | Choice | Choices: Case Pending (`pending`), Case Closed (`case_closed`), Case Pending (`pending`), Case Closed (`case_closed`), Case Pending (`pending`), Case Closed (`case_closed`). Choices depend on the case's category: Seized Monies Case Pending / Case Closed; Restitution to be confirmed (AR-iii open question 12) |
 | `account_code` | Account Code | Reference | → `x_ar_account_code`. Optional for now (owner, 2026-12-20): active account codes. A bank line matched to the case takes this row's coding (BSU decision 38) |
 | `cost_centre` | Cost Centre | Reference | → `x_ar_cost_centre`. Optional for now (owner, 2026-12-20): active cost centres of the Requesting Department |
@@ -551,6 +581,11 @@ Portal multi-row variable set definition only since AR-iii decision 27 (2026-12-
 | `row_number` | Row | Integer | Read-only on form |
 | `description` | Description | String | Mandatory |
 | `amount` | Amount | Currency | Mandatory. Positive, at most two decimals |
+| `gst_option` | GST | Choice | Choices: Before GST (GST will be added) (`before`), No GST (`none`), Inclusive of GST (GST will be reversed) (`inclusive`). D40: how the amount is given. Before GST: GST is added. No GST. Inclusive of GST: GST is worked out first, then subtracted. Default: none |
+| `gst_rate` | GST rate | Choice | Choices: 7% (`7`), 8% (`8`), 9% (`9`). Shown when GST is Before GST (GST will be added), Inclusive of GST (GST will be reversed) (UI policy). D40: picked by the user; not used for No GST. Default: 9 |
+| `amount_excl_gst` | Amount (w/o GST) | Currency | Read-only on form. Calculated (D40) |
+| `gst_amount` | GST amount | Currency | Read-only on form. Calculated, rounded to the cent (D40) |
+| `total_amount` | Total amount | Currency | Read-only on form. Calculated: amount (w/o GST) + GST |
 | `cost_centre` | Cost Centre | Reference | → `x_ar_cost_centre`. Mandatory. Reference qualifier: active cost centres of the Requesting Department (the case's department; the separate Requesting Department Cost Centre field is removed, AR-iii decision 19) |
 | `account_code` | Account Code | Reference | → `x_ar_account_code`. Mandatory. Reference qualifier: active account codes. GST / recovery rule check to be approved (AR-iii open question 11). Plus the choice Others (AR-iii decision 20, #11 E11.6): stores no account code and needs Other account code |
 | `account_code_other` | Other account code | String | Free text, mandatory when Account Code = Others (AR-iii decision 20); shown in the Account Code cell |
@@ -594,7 +629,7 @@ Master data (CCI decision 11, #9 §8): account codes for AR4 allocations with th
 
 ## Portal (project team)
 
-- **Record producer "AR-i New AR request"** on `x_ar_request`. Variables: `requester_name`, `requester_email`, `department`, `department_sub_bu`, `cc_list`, `customer`, `new_customer`, `new_customer_name`, `new_customer_uen`, `new_customer_address`, `contract_option`, `contract`, `new_contract_type`, `new_contract_number`, `new_contract_ref`, `new_contract_po`, `new_contract_title`, `new_contract_start`, `new_contract_end`, `new_contract_value`, `new_contract_billing_cycle`, `new_contract_billing_cycle_other`, `new_contract_invoice_date`, `new_contract_payment_terms`, `new_contract_payment_terms_other`, `new_contract_proration`, `new_contract_proration_first`, `new_contract_proration_last`, `bill_to_name`, `bill_to_email`, `bill_to_phone`, `bill_to_address`, `short_description`, `attention_name`, `attention_email`, `amount_per_period`, `preferred_invoice_date_choice`, `preferred_invoice_date_justification`, `billing_line_items_required`, `po_number`, `customer_poc_name`, `customer_poc_email`, `agency_type`, `vag`, `sub_bu`, `type_of_billing`, `giro_on_contract`, `doc_contract_po`, `doc_acra`, `doc_billing_form`, `description`, plus attachments.
+- **Record producer "AR-i New AR request"** on `x_ar_request`. Variables: `requester_name`, `requester_email`, `department`, `department_sub_bu`, `cc_list`, `customer`, `new_customer`, `new_customer_name`, `new_customer_uen`, `new_customer_address`, `contract_option`, `contract`, `new_contract_type`, `new_contract_number`, `new_contract_ref`, `new_contract_po`, `new_contract_title`, `new_contract_start`, `new_contract_end`, `new_contract_value`, `new_contract_billing_cycle`, `new_contract_billing_cycle_other`, `new_contract_invoice_date`, `new_contract_payment_terms`, `new_contract_payment_terms_other`, `new_contract_proration`, `new_contract_proration_first`, `new_contract_proration_last`, `bill_to_name`, `bill_to_email`, `bill_to_phone`, `bill_to_address`, `short_description`, `attention_name`, `attention_email`, `amount_per_period`, `gst_option`, `gst_rate`, `preferred_invoice_date_choice`, `preferred_invoice_date_justification`, `billing_line_items_required`, `po_number`, `customer_poc_name`, `customer_poc_email`, `agency_type`, `vag`, `sub_bu`, `type_of_billing`, `giro_on_contract`, `doc_contract_po`, `doc_acra`, `doc_billing_form`, `description`, plus attachments.
   - Producer script: `current.opened_by = gs.getUserID(); current.state = 'new'; current.assignment_group = <AR team group>; copies the billing line items multi-row variable set (PT-43) to x_ar_request_line, one billing line per row with the case's contract (CCI decision 23); no billing line when billing_line_items_required = No`
   - Catalog client script on contract change: show contract value, invoiced to date, requested-not-invoiced and remaining (GlideAjax to a Script Include). Warn when the request exceeds the remaining value.
   - Contract reference qualifier: contracts of the selected customer.
@@ -603,9 +638,9 @@ Master data (CCI decision 11, #9 §8): account codes for AR4 allocations with th
   - Producer script: `current.opened_by = gs.getUserID(); current.ar_form = 'AR-ix'; current.short_description = 'GIRO ' + type + ' – ' + purpose; current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>; contract_option = none → current.contract = the customer's no-contract shell for the department, if it exists;`
   - Catalog client script on contract change: prefill applicant name / email / mobile from the contract's bill-to; show active GIRO on the contract.
   - UI policies: Other purpose when Purpose = Others; location and effective start/end for Rental; car plate and parking start/end for Carpark; amount and start date mandatory for Add GIRO.
-- **Record producer "Submission of Supporting Documents – Collections"** on `x_ar_request` (AR-iii module, D30). Variables: `requester_name`, `requester_email`, `department`, `department_sub_bu`, `cc_list`, `collection_type`, `collection_date`, `collection_reference`, `ar5_category`, `date_of_collection`, `g56_receipt_number`, `bail_amount`, `bailor_name`, `ib_case_number`, `case_status`, `ar5_refund_to`, `accused_name`, `ar5_refund`, `ar5_forfeit`, `ar5_court_order`, `ar5_to_be_invested`, `ar5_refund_required`, `remarks`.
+- **Record producer "Submission of Supporting Documents – Collections"** on `x_ar_request` (AR-iii module, D30). Variables: `requester_name`, `requester_email`, `department`, `department_sub_bu`, `cc_list`, `collection_type`, `collection_date`, `collection_reference`, `ar5_category`, `date_of_collection`, `g56_receipt_number`, `bail_amount`, `gst_option`, `gst_rate`, `bailor_name`, `ib_case_number`, `case_status`, `ar5_refund_to`, `accused_name`, `ar5_refund`, `ar5_forfeit`, `ar5_court_order`, `ar5_to_be_invested`, `ar5_refund_required`, `remarks`.
   - Producer script: `current.opened_by = gs.getUserID(); current.ar_form = 'COL'; current.collection_type = producer.collection_type; current.short_description = 'Collections – ' + collection_type; current.submission_origin = 'manual'; copies each row of the multi-row sets (AR3, AR4, AR5) to an x_ar_collection_item (AR-iii decision 27); amount = AR4 allocation total or the AR5 amount (AR3: open question); current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>. Catalogue: three items (AR-iii, AR-iv, AR-v) open this producer with collection_type preset (URL parameter / default value).`
-- **Record producer "AR-ii Refund request"** on `x_ar_request` (AR-ii module, #13). Variables: `requester_name`, `requester_email`, `department`, `department_sub_bu`, `cc_list`, `urgent_explanation`, the multi-row set *Reason for Refund* (1 to 5 rows: `refund_reason`, `cases_registered`; button *Add More*; summary on the case), plus attachments (Supporting documents with the AR2 Excel template, whose rows become the AR2 tasks).
+- **Record producer "AR-ii Refund request"** on `x_ar_request` (AR-ii module, #13). Variables: `requester_name`, `requester_email`, `department`, `department_sub_bu`, `cc_list`, `urgent_explanation`, `gst_option`, `gst_rate`, the multi-row set *Reason for Refund* (1 to 5 rows: `refund_reason`, `cases_registered`; button *Add More*; summary on the case), plus attachments (Supporting documents with the AR2 Excel template, whose rows become the AR2 tasks).
   - Producer script: `current.opened_by = gs.getUserID(); current.ar_form = 'AR-ii'; current.short_description = 'Refund request – ' + rows + ' reason(s)'; current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>; copies the multi-row set to x_ar_refund_reason; processes the attached AR2 Excel (import set → transform) into one x_ar_refund_task per filled row (ar_request = the case, state = open, assignment_group = <AR team group>)`
 - **Record producer "AR-x Refund (payment / journal)"** on `x_ar_request` (AR-x module, #14). Variables: `requester_name`, `requester_email`, `department`, `department_sub_bu`, `cc_list`, `expedited`, `urgent_explanation`, `remarks`, `acknowledgement`, the multi-row set *Payee and amount* (`payee_name`, `amount`), plus attachments (Supporting documents with the AR10 Excel template, whose rows become the AR10 tasks).
   - Producer script: `current.opened_by = gs.getUserID(); current.ar_form = 'AR-x'; current.short_description = 'AR10 refund – ' + rows + ' payee(s)'; current.state = 'new'; current.watch_list = cc_list emails; current.assignment_group = <AR team group>; urgent_explanation cleared when expedited = no; copies the multi-row set to x_ar_ar10_payee; processes the attached AR10 Excel (import set → transform) into one x_ar_ar10_task per filled row (payee, amount; ar_request = the case, state = open)`
@@ -673,7 +708,7 @@ Generated from `UI_ACTIONS` in `js/notes.js` (active actions only; retired IDs a
 | `UA-REQ-addline` | Add in the AR-i case's Billing lines tab (CCI decision 24): new x_ar_request_line with ar_request = the case and contract = the case's contract (empty until Link Contract Reference is set; the Link business rule then sets it). Item number = next in the case |
 | `UA-REQ-addschedule` | Add in the AR-i case's Billing schedule tab (CCI decision 24): new x_ar_billing_schedule with contract = the case's contract, source_request = the case, and the case's invoice description, amount per period, Monthly, first billing date on the next cycle day, last billing date = contract end. Without a contract: message Set Link Contract Reference first |
 | `UA-CON-addschedule` | Add in the contract's Billing schedule tab (CCI decision 24; was New billing schedule): same as the header action New billing schedule |
-| `UA-REQ-geninv` | Generate invoice (CCI decision 23): beside Save on every AR-i case, any state. Saves the form, then drafts one x_ar_invoice for the case (customer and contract from the Link section; error if either is empty): short_description = case short_description, amount = total of the case's billing lines with GST, or the Invoice details amount per period (w/o GST) when there are none, invoice_date today, due = invoice date + contract payment terms. Each click makes a new draft. AR reviews it, sets Approval date and issues it |
+| `UA-REQ-geninv` | Generate invoice (CCI decision 23): beside Save on every AR-i case, any state. Saves the form, then drafts one x_ar_invoice for the case (customer and contract from the Link section; error if either is empty): short_description = case short_description, amount = total of the case's billing lines with GST, or the Invoice details amount per period with its GST when there are none (D40), invoice_date today, due = invoice date + contract payment terms. Each click makes a new draft. AR reviews it, sets Approval date and issues it |
 | `UA-PT-newcust` | Portal: Add as new customer (sets new_customer = true, copies the search text into the name) |
 | `UA-PT-additem` | Portal: Add item (row in the Billing line items multi-row variable set); Remove deletes a row |
 | `UA-REQ-post` | Post work note / additional comment to the activity stream |

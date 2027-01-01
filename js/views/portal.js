@@ -1,8 +1,8 @@
 // Project team experience: Service Portal / Employee Center with the AR forms catalogue (AR-i … AR-xvi),
 // AR-i New AR request (record producer), My requests list and the ticket page (conversation with AR).
 import { ctrById, custById, rollup } from "../ledger.js";
-import { caseRecurring, giroPurposesFor, giroContracts, DOC_LABEL, GIRO_PURPOSE, LINE_TYPE, REQ_OPEN, activeGiroCase, billingMode, giroTarget, giroTypesFor, canViewReq, draftLine, draftPro, itemCalc, giroOnContractOf, ccEmails, contactFor, giroLabel, ctrLabel, docsOnFile, freqLabel, isShell, lineValue, linesLabel, linesSummary, me, needBillTo, periodDates, reqById, reqLines, shellFor, targetContract, validateARi, reconNeedsBankRecon } from "../records.js";
-import { COLLECTION_TILES, COLLECTIONS_FORM, COLLECTIONS_NAME, IMPREST_TILES, IMPREST_NAMES, GIRO_PURPOSES, AR_FORMS, CONTRACT_OPTIONS, DOC_TYPES, GIRO_TYPES, GST_RATE, NO_CUSTOMER_BILLING, ROLES, TABLES, WS_FORMS, fieldVisible } from "../schema.js";
+import { gstOfCase, rowCalc, caseRecurring, giroPurposesFor, giroContracts, DOC_LABEL, GIRO_PURPOSE, LINE_TYPE, REQ_OPEN, activeGiroCase, billingMode, giroTarget, giroTypesFor, canViewReq, draftLine, draftPro, itemCalc, giroOnContractOf, ccEmails, contactFor, giroLabel, ctrLabel, docsOnFile, freqLabel, isShell, lineValue, linesLabel, linesSummary, me, needBillTo, periodDates, reqById, reqLines, shellFor, targetContract, validateARi, reconNeedsBankRecon } from "../records.js";
+import { gstText, COLLECTION_TILES, COLLECTIONS_FORM, COLLECTIONS_NAME, IMPREST_TILES, IMPREST_NAMES, GIRO_PURPOSES, AR_FORMS, CONTRACT_OPTIONS, DOC_TYPES, GIRO_TYPES, NO_CUSTOMER_BILLING, ROLES, TABLES, WS_FORMS, fieldVisible } from "../schema.js";
 import { CODE } from "../notes.js";
 import { S } from "../state.js";
 import { esc, fmt, nameSim } from "../util.js";
@@ -178,17 +178,23 @@ function contractRo(k) {
     ${ro("prorate")}${ro("prorateFirst")}${ro("prorateLast")}${ro("typeOfBilling")}</div>`;
 }
 
+/** D40: what the GST choice makes of an amount, under the two GST dropdowns. */
+export function gstSum(d, amt) {
+  const g = gstOfCase(d, amt);
+  return `<p class="lsum" id="pfGstSum"${sn("PT-86")}>${!(amt > 0) ? "Enter the amount to see its GST." : g.gst || d.gstRate ? `Amount (w/o GST) SGD ${fmt(g.net)} + GST (${esc(d.gstRate)}%) SGD ${fmt(g.gst)} = total <b>SGD ${fmt(g.total)}</b>` : `No GST: total <b>SGD ${fmt(g.total)}</b>`}</p>`;
+}
+const gstNote = d => d.gstRate ? `with ${d.gstRate}% GST` : "no GST";
 /** AR-i Invoice details summary (AR-i decision 31): what AR will bill from the contract type and the amount per period. */
 export function invSum(d) {
   const bm = billingMode(d), l = draftLine(d), pro = draftPro(d);
   let txt;
   if (!d.contractOption) txt = "Choose the contract first: a recurring contract is billed every period, anything else as one invoice.";
-  else if (!bm.recurring) txt = `${bm.category ? "" : "The contract type isn't on file, so "}${bm.category ? "One invoice" : "this is billed as one invoice"}${d.perPeriod > 0 ? ` of SGD ${fmt(d.perPeriod)} (before GST)` : ""}${d.invoiceTiming === "expedited" ? ", <b>expedited</b>" : d.invoiceTiming === "per_cycle" ? ", raised per the billing cycle" : ""}.`;
+  else if (!bm.recurring) txt = `${bm.category ? "" : "The contract type isn't on file, so "}${bm.category ? "One invoice" : "this is billed as one invoice"}${d.perPeriod > 0 ? ` of SGD ${fmt(gstOfCase(d, d.perPeriod).total)} (${gstNote(d)})` : ""}${d.invoiceTiming === "expedited" ? ", <b>expedited</b>" : d.invoiceTiming === "per_cycle" ? ", raised per the billing cycle" : ""}.`;
   else {
     // AR-i decision 38: no invoice date on the form for a recurring contract; AR sets the schedule up in the workspace
     const pr = pro && (pro.firstAmount || pro.lastAmount);
     txt = !l.endDate ? "Recurring contract: the invoices run until the contract end date, which isn't set yet."
-      : `Recurring contract: monthly invoices${d.perPeriod > 0 ? ` of SGD ${fmt(d.perPeriod)} (before GST)` : ""} until the contract ends on ${esc(l.endDate)}${pr ? `, first and last month per the contract proration` : ""}. Submit once; AR sets up the billing schedule and raises each invoice.`;
+      : `Recurring contract: monthly invoices${d.perPeriod > 0 ? ` of SGD ${fmt(gstOfCase(d, d.perPeriod).total)} (${gstNote(d)})` : ""} until the contract ends on ${esc(l.endDate)}${pr ? `, first and last month per the contract proration` : ""}. Submit once; AR sets up the billing schedule and raises each invoice.`;
   }
   return `<p class="lsum" id="pfInvSum">${txt}</p>`;
 }
@@ -199,21 +205,22 @@ function itemsTable(d, e) {
   const inp = (i, k, it) => { const f = itemField(k), err = e[`item:${i}:${k}`], v = it[k];
     const ctl = f.type === "Currency" ? `<input type="number" step="0.01" min="0" inputmode="decimal" id="pi${i}-${k}" name="item:${i}:${k}" value="${v ? (v / 100).toFixed(2) : ""}"${err ? ` aria-invalid="true"` : ""} aria-label="${esc(f.label)}, item ${i + 1}">`
       : f.type === "Decimal" ? `<input type="number" step="0.01" min="0" id="pi${i}-${k}" name="item:${i}:${k}" value="${v ? esc(v) : ""}" aria-label="${esc(f.label)}, item ${i + 1}">`
-      : f.type === "Choice" ? `<select id="pi${i}-${k}" name="item:${i}:${k}" aria-label="${esc(f.label)}, item ${i + 1}">${f.choices.map(([v, l]) => `<option value="${v}"${(v || "") === (it[k] || "yes") ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`
+      : k === "gstRate" && it.gstOption === "none" ? `<span class="muted" id="pi${i}-${k}">—</span>`
+      : f.type === "Choice" ? `<select id="pi${i}-${k}" name="item:${i}:${k}" aria-label="${esc(f.label)}, item ${i + 1}">${f.choices.map(([v, l]) => `<option value="${v}"${v === (it[k] || f.default) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`
       // Owner 2026-12-20 (AR-i unlocked): Account code and Cost center pick from master data (active records)
       : f.type === "Reference" ? `<select id="pi${i}-${k}" name="item:${i}:${k}" aria-label="${esc(f.label)}, item ${i + 1}"><option value="">-- None --</option>${(f.ref === "accountCodes" ? S.accountCodes.filter(a => a.active).map(a => [a.id, `${a.code} · ${a.name}`]) : S.costCentres.filter(c => c.active).map(c => [c.id, `${c.code} · ${c.name}`])).map(([x, l]) => `<option value="${esc(x)}"${x === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`
       : `<input type="text" id="pi${i}-${k}" name="item:${i}:${k}" value="${esc(v || "")}"${err ? ` aria-invalid="true"` : ""} aria-label="${esc(f.label)}, item ${i + 1}">`;
     return `<td data-label="${esc(f.label)}"${sn(`RQL.${f.name}`)}>${ctl}${err ? `<span class="ferr">${esc(err)}</span>` : ""}</td>`; };
   return `<div class="ffield wide${e.items ? " has-err" : ""}"${sn("PT-43")}><span class="flabel"><i class="req" aria-hidden="true">*</i>Billing line items</span>
-    <div class="tablewrap"><table class="list mrvs" id="pfItems"><thead><tr><th>Item</th><th class="num">Amount (w/o GST)</th><th>GST</th><th class="num">GST amount (${GST_RATE}%)</th><th class="num">Total amount</th><th>Late payment interest (%)</th><th>Account code</th><th>Cost center <span class="ftip" tabindex="0" role="img" aria-label="To be filled by GA" data-tip="To be filled by GA">i</span></th><th><span class="sr">Remove</span></th></tr></thead>
-    <tbody>${items.map((it, i) => { const c = itemCalc(it); return `<tr><td class="mono" data-label="Item number" id="pfItemNo-${i}"${sn("RQL.item_number")}>${i + 1}</td>${inp(i, "amount", it)}${inp(i, "gstApplicable", it)}<td class="num mono" data-label="GST amount" id="pfItemGst-${i}"${sn("RQL.gst_amount")}>${fmt(c.gst)}</td><td class="num mono" data-label="Total amount" id="pfItemTot-${i}"${sn("RQL.total_amount")}>${fmt(c.total)}</td>${inp(i, "lpiRate", it)}${inp(i, "accountCode", it)}${inp(i, "costCenter", it)}<td><button type="button" class="linkish small" data-iremove="${i}" aria-label="Remove item ${i + 1}">Remove</button></td></tr>`; }).join("")}</tbody>
+    <div class="tablewrap"><table class="list mrvs" id="pfItems"><thead><tr><th>Item</th><th class="num">Amount</th><th>GST</th><th>GST rate</th><th class="num">Amount (w/o GST)</th><th class="num">GST amount</th><th class="num">Total amount</th><th>Late payment interest (%)</th><th>Account code</th><th>Cost center <span class="ftip" tabindex="0" role="img" aria-label="To be filled by GA" data-tip="To be filled by GA">i</span></th><th><span class="sr">Remove</span></th></tr></thead>
+    <tbody>${items.map((it, i) => { const c = itemCalc(it); return `<tr><td class="mono" data-label="Item number" id="pfItemNo-${i}"${sn("RQL.item_number")}>${i + 1}</td>${inp(i, "entered", it)}${inp(i, "gstOption", it)}${inp(i, "gstRate", it)}<td class="num mono" data-label="Amount (w/o GST)" id="pfItemNet-${i}"${sn("RQL.amount_excl_gst")}>${fmt(c.amount)}</td><td class="num mono" data-label="GST amount" id="pfItemGst-${i}"${sn("RQL.gst_amount")}>${fmt(c.gst)}</td><td class="num mono" data-label="Total amount" id="pfItemTot-${i}"${sn("RQL.total_amount")}>${fmt(c.total)}</td>${inp(i, "lpiRate", it)}${inp(i, "accountCode", it)}${inp(i, "costCenter", it)}<td><button type="button" class="linkish small" data-iremove="${i}" aria-label="Remove item ${i + 1}">Remove</button></td></tr>`; }).join("")}</tbody>
     ${itemTotals(d)}</table></div>
     ${e.items ? `<span class="ferr">${esc(e.items)}</span>` : ""}
-    <div class="row start"><button type="button" class="btn small" data-iadd${sn("UA-PT-additem")}>+ Add item</button><span class="fhelp">GST and total are calculated at ${GST_RATE}%. Late payment interest is a rate in % (to be confirmed).</span></div></div>`;
+    <div class="row start"><button type="button" class="btn small" data-iadd${sn("UA-PT-additem")}>+ Add item</button><span class="fhelp">GST and total are calculated from the GST choice and rate of each item. Late payment interest is a rate in % (to be confirmed).</span></div></div>`;
 }
 export function itemTotals(d) {
   const t = (d.items || []).reduce((a, it) => { const c = itemCalc(it); return { amount: a.amount + c.amount, gst: a.gst + c.gst, total: a.total + c.total }; }, { amount: 0, gst: 0, total: 0 });
-  return `<tfoot id="pfItemTotals"><tr><th scope="row">Total</th><td class="num mono" data-label="Amount (w/o GST)">${fmt(t.amount)}</td><td></td><td class="num mono" data-label="GST">${fmt(t.gst)}</td><td class="num mono" data-label="Total"><b>${fmt(t.total)}</b></td><td colspan="4"></td></tr></tfoot>`;
+  return `<tfoot id="pfItemTotals"><tr><th scope="row">Total</th><td></td><td></td><td></td><td class="num mono" data-label="Amount (w/o GST)">${fmt(t.amount)}</td><td class="num mono" data-label="GST">${fmt(t.gst)}</td><td class="num mono" data-label="Total"><b>${fmt(t.total)}</b></td><td colspan="4"></td></tr></tfoot>`;
 }
 
 /** AR-i GIRO subsection inside Contract (D22): existing DDA? read-only, from the contract's GIRO status (set only by an AR-ix). */
@@ -244,11 +251,11 @@ function formPage() {
   if (!p.draft || p.draft.form !== form || (col && p.draft.tile !== code)) {
     const gen = { form, requesterName: me().name, requesterEmail: me().email || "", ccList: "", department: me().department || "", newCustomer: false, custQ: "", attachments: [] };
     p.draft = code === "AR-ix" ? { ...gen, contractOption: "", giroPurpose: "", giroType: "" }
-      : col ? { ...gen, tile: code, colType: "" }
+      : col ? { ...gen, tile: code, colType: "", gstOption: "none", gstRate: "" }
       : imp ? { ...gen, impAccount: "", colRemarks: "", ar10Ack: false, attachments: [], ...(code === "AR-xiii" ? { recoupFrom: "", recoupTo: "", ar10Expedited: "no", urgentReason: "", docSupervisor: "" } : { reconMonth: "", impCashbook: "", impBankRecon: "", impBankStmt: "" }) }   // D36: two forms; Expedited defaults to No
-      : code === "AR-ii" ? { ...gen, refundReasons: [{ reason: "", casesCount: 1 }] }   // AR-ii decision 3: starts with one row
-      : code === "AR-x" ? { ...gen, ar10Payees: [{ payee: "", amount: 0 }], ar10Expedited: "no", ar10Ack: false }   // AR-x decision 4: Expedited defaults to No
-      : { ...gen, needItems: "no", items: [] };
+      : code === "AR-ii" ? { ...gen, refundReasons: [{ reason: "", casesCount: 1 }], gstOption: "none", gstRate: "" }   // AR-ii decision 3: starts with one row
+      : code === "AR-x" ? { ...gen, ar10Payees: [{ payee: "", amount: 0, gstOption: "none", gstRate: "" }], ar10Expedited: "no", ar10Ack: false }   // AR-x decision 4: Expedited defaults to No
+      : { ...gen, needItems: "no", items: [], gstOption: "before", gstRate: "9" };
     p.errors = {};
   }
   if (code === "AR-ix") return giroFormPage();
@@ -290,9 +297,11 @@ function formPage() {
         <fieldset class="psec"${sn("PT-37")}><legend>${n()}. Invoice details</legend>
           ${(() => { const bm = billingMode(d), k = targetContract(d); return d.contractOption ? `<p class="pt-hint">Billed under ${d.contractOption === "new" ? `new contract ${esc(d.newCtrNumber || "")}` : k ? esc(ctrLabel(k)) : d.contractOption === "none" ? "the no-contract shell" : "the chosen contract"}: ${bm.recurring ? "<b>recurring contract</b>, so the amount below is billed every month until the contract ends" : "<b>one invoice</b>"}.</p>` : ""; })()}
           <div class="fgrid">${f("title", { help: null })}${f("attnName", { help: d.attnPrefilled ? "Prefilled from the contract's bill-to person" : null })}${f("attnEmail", { help: null })}
-            ${f("perPeriod", { label: billingMode(d).recurring ? "Amount billed per period (SGD, before GST)" : "Amount billed (SGD, before GST)", help: null })}
+            ${f("perPeriod", { label: billingMode(d).recurring ? "Amount billed per period (SGD)" : "Amount billed (SGD)", help: null })}
+            ${gstPick(d, f)}
             ${billingMode(d).recurring ? "" : `${f("invoiceTiming", { help: null })}${d.invoiceTiming === "expedited" ? f("expediteReason", { help: null }) : ""}`}
             ${d.agencyType === "SB" && d.vag === "yes" ? f("poNumber", { help: null }) : ""}${f("needItems", { help: null })}</div>
+          ${gstSum(d, d.perPeriod)}
           ${invSum(d)}
           ${d.needItems === "yes" ? itemsTable(d, e) : ""}
         </fieldset>
@@ -313,6 +322,8 @@ function formPage() {
   </div>`;
 }
 
+/** The two GST dropdowns of a case amount (D40): how the amounts are given, then the rate (hidden for No GST). */
+const gstPick = (d, f) => f("gstOption", { mandatory: true, help: null }) + (d.gstRate ? f("gstRate", { mandatory: true, help: null }) : "");
 /** Collections form (AR-iii module, D30): one form for AR-iii, AR-iv and AR-v. Shell: General information, then the
  *  collection type (preselected from the tile). The rest of the form comes when the owner gives the fields. */
 function colFormPage() {
@@ -417,6 +428,9 @@ function refundFormPage() {
         </fieldset>
         <fieldset class="psec"${sn("PT-67")}><legend>3. Supporting documents</legend>
           ${xlUpload(d, "AR2 tasks")}
+          <div class="fgrid">${gstPick(d, f)}</div>
+          ${(() => { const t = (d.xlRows || []).map(x => gstOfCase(d, x.amount)).reduce((a, g) => ({ net: a.net + g.net, gst: a.gst + g.gst, total: a.total + g.total }), { net: 0, gst: 0, total: 0 });
+            return t.total ? `<p class="lsum"${sn("PT-86")}>Excel rows: amount (w/o GST) SGD ${fmt(t.net)}, GST SGD ${fmt(t.gst)}, total <b>SGD ${fmt(t.total)}</b></p>` : ""; })()}
           ${otherDocs(d)}
         </fieldset>
       </form>
@@ -456,7 +470,7 @@ function ar10FormPage() {
         <div id="pfAlert">${formAlert(Object.keys(e).length)}</div>
         ${generalInfo(d, e, f)}
         <fieldset class="psec"><legend>2. Payee and amount</legend>
-          ${colRows(d, e, "ar10Payees", { min: 1, max: 99, total: ["amount", "Total Amount", true], id: "PT-71", label: "" })}
+          ${colRows(d, e, "ar10Payees", { min: 1, max: 99, total: ["total", "Total Amount", true], id: "PT-71", label: "" })}
         </fieldset>
         <fieldset class="psec"${sn("PT-72")}><legend>3. Expedited</legend>
           <div class="fgrid">${f("ar10Expedited", { help: null })}</div>
@@ -486,15 +500,16 @@ function colDetails(d, e, f) {
   // AR-iii decision 19: AR-iv without Requesting Department Cost Centre; AR-v Cash Bail one bailor / accused set,
   // Seized Monies and Restitution case lines, then Forfeit to State / Court Order / Refund Required as Yes / No (decision 24; Yes: raise an AR10)
   const keys = { "AR-iii": ["colDate"], "AR-iv": ["colDate", "colRef"],
-    "AR-v": ["colCategory", "ar5Date", "ar5Receipt", "bailAmount", "bailAccountCode", "bailCostCentre", "bailorName", "ibCase", "caseStatus", "ar5RefundTo", "accusedName"] }[d.colType] || [];
+    "AR-v": ["colCategory", "ar5Date", "ar5Receipt", "bailAmount", "gstOption", "gstRate", "bailAccountCode", "bailCostCentre", "bailorName", "ibCase", "caseStatus", "ar5RefundTo", "accusedName"] }[d.colType] || [];
   const after = d.colType === "AR-v" ? ["ar5Forfeit", "ar5CourtOrder", "ar5RefundS", "ar5Invest", "ar5Refund"] : [];   // AR-iii decision 22 (#12): Forfeit to State, Court Order, Refund Required   // AR-iii decision 20: client order Refund, Forfeit to State, Court Order
   const lines = d.colType === "AR-v" && ["seized", "restitution"].includes(d.colCategory);
-  const must = { colDate: d.colType === "AR-iii", colCategory: true, ar5Forfeit: true, ar5CourtOrder: true, ar5RefundS: true, ar5Refund: true, ar5Invest: true };   // decision 25: invested too   // AR-iii decision 24: Yes / No, mandatory, no default
+  const must = { gstOption: true, gstRate: true, colDate: d.colType === "AR-iii", colCategory: true, ar5Forfeit: true, ar5CourtOrder: true, ar5RefundS: true, ar5Refund: true, ar5Invest: true };   // decision 25: invested too   // AR-iii decision 24: Yes / No, mandatory, no default
   return `<fieldset class="psec"${sn("PT-51")}><legend>3. Collection Details</legend>
-    <div class="fgrid">${keys.filter(show).map(k => f(k, { mandatory: !!must[k], help: null, ...(k === "colCategory" ? { placeholder: "-- Choose the category --" } : {}), ...(k === "caseStatus" ? { placeholder: "-- Choose the case status --" } : {}) })).join("")}</div>
-    ${d.colType === "AR-iii" ? colRows(d, e, "colTx", { max: 99, total: ["amount", "Total Amount", true], id: "PT-52" }) : ""}
-    ${d.colType === "AR-iv" ? colRows(d, e, "colAlloc", { max: 10, total: ["amount", "Allocation total", true], id: "PT-53" }) : ""}
-    ${lines ? colRows(d, e, "ar5Lines", { min: 0, max: 99, total: ["amount", "Total Amount", true], id: "PT-59" }) : ""}
+    <div class="fgrid">${keys.filter(show).filter(k => !["gstOption", "gstRate"].includes(k) || d.colCategory === "cash_bail").map(k => f(k, { mandatory: !!must[k], help: null, ...(k === "colCategory" ? { placeholder: "-- Choose the category --" } : {}), ...(k === "caseStatus" ? { placeholder: "-- Choose the case status --" } : {}) })).join("")}</div>
+    ${d.colType === "AR-v" && d.colCategory === "cash_bail" ? gstSum(d, d.bailAmount) : ""}
+    ${d.colType === "AR-iii" ? colRows(d, e, "colTx", { max: 99, total: ["total", "Total Amount", true], id: "PT-52" }) : ""}
+    ${d.colType === "AR-iv" ? colRows(d, e, "colAlloc", { max: 10, total: ["total", "Allocation total", true], id: "PT-53" }) : ""}
+    ${lines ? colRows(d, e, "ar5Lines", { min: 0, max: 99, total: ["total", "Total Amount", true], id: "PT-59" }) : ""}
     ${after.filter(show).length ? `<div class="fgrid">${after.filter(show).map(k => f(k, { mandatory: !!must[k], help: null, ...(must[k] ? { placeholder: "-- None --" } : {}) })).join("")}</div>` : ""}
     ${(show("ar5Refund") && d.ar5Refund === "yes") || (show("ar5RefundS") && d.ar5RefundS === "yes") ? `<p class="callout small"${sn("PT-60")}>Please raise a <a href="#/portal/form/AR-x">AR10</a></p>` : ""}
   </fieldset>`;
@@ -508,7 +523,9 @@ export function colRows(d, e, k, o) {
     if (opts && fl.ref === "accountCodes" && t.fields.some(x => x.key === "accountCodeOther")) opts.push(["other", "Others"]);   // AR-iii decision 20 (#11 E11.6): AR4 only
     const other = fl.ref === "accountCodes" && v === "other" ? (() => { const of = t.fields.find(x => x.key === "accountCodeOther"), on = `crow:${k}:${i}:accountCodeOther`, oe = e[on];
       return `<input type="text" id="cr-${k}-${i}-accountCodeOther" name="${on}" value="${esc(r.accountCodeOther || "")}" placeholder="${esc(of.label)}" aria-label="${esc(of.label)}, row ${i + 1}"${oe ? ` aria-invalid="true"` : ""}${sn(`${CODE[k]}.${of.name}`)}>${oe ? `<span class="ferr">${esc(oe)}</span>` : ""}`; })() : "";
-    const ctl = opts ? `<select id="cr-${k}-${i}-${fl.key}" name="${nm}" ${aria}><option value="">-- Choose --</option>${opts.map(([x, l]) => `<option value="${esc(x)}"${x === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`
+    if (fl.readonly) return `<td class="num mono" data-label="${esc(fl.label)}" id="cr-${k}-${i}-${fl.key}"${sn(`${CODE[k]}.${fl.name}`)}>${fmt(rowCalc(r)[fl.key])}</td>`;   // D40: calculated
+    if (fl.key === "gstRate" && !r.gstRate) return `<td data-label="${esc(fl.label)}"><span class="muted">—</span></td>`;
+    const ctl = opts ? `<select id="cr-${k}-${i}-${fl.key}" name="${nm}" ${aria}>${fl.default ? "" : `<option value="">-- Choose --</option>`}${opts.map(([x, l]) => `<option value="${esc(x)}"${x === (v || fl.default) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`
       : fl.type === "Currency" ? `<input type="number" step="0.01" min="0" inputmode="decimal" id="cr-${k}-${i}-${fl.key}" name="${nm}" value="${v ? (v / 100).toFixed(2) : ""}" ${aria}>`
       : fl.type === "Integer" ? `<input type="number" step="1" min="1" id="cr-${k}-${i}-${fl.key}" name="${nm}" value="${v || ""}" ${aria}>`
       : `<input type="text" id="cr-${k}-${i}-${fl.key}" name="${nm}" value="${esc(v || "")}" ${aria}>`;
@@ -523,9 +540,9 @@ export function colRows(d, e, k, o) {
     ${e[k] ? `<span class="ferr">${esc(e[k])}</span>` : ""}
     <div class="row start">${rows.length < o.max ? `<button type="button" class="btn small" data-cradd="${k}"${sn({ colTx: "UA-PT-addcol", colAlloc: "UA-PT-addalloc", ar5Lines: "UA-PT-addcase", refundReasons: "UA-PT-addrefund", ar10Payees: "UA-PT-addpayee" }[k])}>${o.add ? esc(o.add) : "+ Add row"}</button>` : ""}<span class="fhelp">${o.min ?? 1} to ${o.max} rows.</span></div></div>`;
 }
-export function colTotal(d, k, [key, label, money] = k === "colAlloc" ? ["amount", "Allocation total", true] : ["amount", "Total Amount", true]) {
+export function colTotal(d, k, [key, label, money] = k === "colAlloc" ? ["total", "Allocation total", true] : ["total", "Total Amount", true]) {
   const cols = rowCols(k), at = cols.findIndex(c => c.key === key);
-  const n = (d[k] || []).reduce((s, r) => s + (+r[key] || 0), 0);
+  const n = (d[k] || []).reduce((s, r) => s + (key === "total" ? rowCalc(r).total : +r[key] || 0), 0);   // D40: with GST
   return `<tfoot id="pfTot-${k}"${sn({ colTx: "PT-56", colAlloc: "PT-57", ar5Lines: "PT-61", ar10Payees: "PT-71" }[k])}><tr><th scope="row" colspan="${at + 1}">${esc(label)}</th><td class="num mono"><b>${money ? fmt(n) : n}</b></td><td colspan="${cols.length - at}"></td></tr></tfoot>`;
 }
 
@@ -710,7 +727,7 @@ function taskTicketRows(k, id, title, ts, main, sub) {
     <div class="tkst"><span class="chip ${x.state === "closed_complete" ? "c-ok" : x.state === "closed_incomplete" ? "c-bad" : "c-neutral"}">${esc(lab(x.state))}</span></div></li>`).join("")}</ul>` : `<p class="small muted">No Excel rows were processed, so there are no tasks.</p>`}</div>`;
 }
 const tasksOf = (k, r) => S[k].filter(x => x.requestId === r.id).sort((a, b) => a.seq - b.seq);
-const refundTicketRows = r => taskTicketRows("refundTasks", "PT-68", "AR2 tasks", tasksOf("refundTasks", r), x => x.payee || x.collectionRef || "—", x => `SGD ${fmt(x.amount)}${x.reason ? ` · ${x.reason}` : ""}`);
+const refundTicketRows = r => taskTicketRows("refundTasks", "PT-68", "AR2 tasks", tasksOf("refundTasks", r), x => x.payee || x.collectionRef || "—", x => `SGD ${fmt(x.total ?? x.amount)}${x.reason ? ` · ${x.reason}` : ""}`);
 const ar10TicketRows = r => taskTicketRows("ar10Tasks", "PT-73", "AR10 tasks", tasksOf("ar10Tasks", r), x => x.payee || "Journal", x => `SGD ${fmt(x.amount)}`);
 
 function ticketPage() {
@@ -731,7 +748,7 @@ function ticketPage() {
           const invs = S.invoices.filter(i => i.requestId === r.id && i.state !== "cancelled").sort((a, b) => String(a.date).localeCompare(String(b.date))), schs = S.schedules.filter(x => x.requestId === r.id);
           const rows = [...invs.map(inv => `<li><div><b>Invoice ${esc(inv.number)}</b><span class="desc">SGD ${fmt(inv.amount)}${inv.periodDate ? ` · period ${esc(inv.periodDate)}` : ""}</span></div>
             <div class="tkst">${inv.state === "issued" ? `<span class="chip c-ok">Invoiced</span><span class="desc">issued ${esc(inv.date)} · due ${esc(inv.due)}</span>` : `<span class="chip c-accent">Being invoiced</span>`}</div></li>`),
-            ...schs.map(sch => `<li><div><b>Billing schedule ${esc(sch.number)}</b><span class="desc">${esc(freqLabel(sch.frequency).toLowerCase())} SGD ${fmt(sch.amount)} · ${esc(sch.firstDate)} to ${esc(sch.lastDate)}</span></div>
+            ...schs.map(sch => `<li><div><b>Billing schedule ${esc(sch.number)}</b><span class="desc">${esc(freqLabel(sch.frequency).toLowerCase())} SGD ${fmt(gstOfCase(sch, sch.amount).total)} · ${esc(sch.firstDate)} to ${esc(sch.lastDate)}</span></div>
             <div class="tkst"><span class="chip c-ok">Scheduled</span><span class="desc">AR raises each invoice</span></div></li>`)];
           return rows.length ? rows.join("") : `<li><div><b>${esc(linesLabel(r))}</b><span class="desc">${lines.length} billing line${lines.length === 1 ? "" : "s"}</span></div><div class="tkst"><span class="chip c-neutral">With AR</span></div></li>`; })()}</ul></div>`}
         ${r.state === "closed_incomplete" || r.state === "cancelled" ? `<div class="pt-alert err" role="status"><b>This request is ${r.state === "cancelled" ? "cancelled" : "closed incomplete"}.</b> See the comments below. Submit a new AR form if needed.</div>` : ""}
@@ -743,12 +760,12 @@ function ticketPage() {
         <h2>Details</h2>
         <dl class="kvlist">${kv("Form", esc(r.form || "AR-i"))}${kv("Requester", esc(r.requesterName || ""))}${ccEmails(r.ccList).length ? kv("CC", esc(ccEmails(r.ccList).join(", "))) : ""}${["COL", "AR-ii", "AR-x", "AR-xiii", "AR-xiv", ...WS_FORMS].includes(r.form) ? "" : kv("Customer", esc(reqCustName(r)))}${r.pocName || r.pocEmail ? kv("Customer POC", esc([r.pocName, r.pocEmail].filter(Boolean).join(" · "))) : ""}${kv("Department", esc([r.department || "—", reqField("deptSubBu").choices.find(c => c[0] === r.deptSubBu)?.[1]].filter(Boolean).join(" · ")))}${["COL", "AR-ii", "AR-x", "AR-xiii", "AR-xiv", ...WS_FORMS].includes(r.form) ? "" : kv("Contract", esc(r.contractId ? ctrLabel(ctrById(r.contractId)) : giro ? `${r.contractOption === "none" ? "No contract required" : r.newCtrRef || "—"} (to be linked)` : ctrSummary(r)))}
           ${giro ? `${kv("GIRO", esc(giroLabel(r)))}${["giroReference", "applicantName", "applicantEmail", "applicantMobile", "giroStart", "giroEnd", "giroAmount", "giroRemarks"].filter(x => r[x]).map(x => kv(reqField(x).label, esc(r[x]))).join("")}`
-          : r.form === "AR-ii" ? (r.urgentReason ? kv(reqField("urgentReason").label, esc(r.urgentReason)) : "")
+          : r.form === "AR-ii" ? kv("GST", esc(gstText(r))) + (r.urgentReason ? kv(reqField("urgentReason").label, esc(r.urgentReason)) : "")
           : r.form === "AR-x" ? kv("Expedited", r.ar10Expedited === "yes" ? "Yes" : "No") + (r.urgentReason ? kv(reqField("urgentReason").label, esc(r.urgentReason)) : "") + (r.colRemarks ? kv("Remarks", esc(r.colRemarks)) : "")
           : WS_FORMS.includes(r.form) ? ["reconAcctType", "reconAccount", "bankReconAccount", "reconPeriod", "reconDate", "reconDesc", ...TABLES.requests.fields.filter(f => f.wsUpload).map(f => f.key)].filter(x => r[x]).map(x => { const fl = reqField(x); return kv(fl.label, fl.ref === "reconAccounts" ? esc(S.reconAccounts.find(a => a.id === r[x])?.name || "—") : fl.type === "Month" ? esc(`${r[x].slice(5, 7)}/${r[x].slice(0, 4)}`) : esc(fl.choices?.find(c => c[0] === r[x])?.[1] || r[x])); }).join("")   // D35: no Internal review fields on the portal
           : r.form === "AR-xiii" || r.form === "AR-xiv" ? ["impAccount", "recoupFrom", "recoupTo", "reconMonth", "colRemarks", "impCashbook", "impBankRecon", "impBankStmt", "ar10Expedited", "urgentReason", "docSupervisor"].filter(x => r[x]).map(x => { const fl = reqField(x); return kv(fl.label, fl.type === "Month" ? esc(`${r[x].slice(5, 7)}/${r[x].slice(0, 4)}`) : esc(fl.choices?.find(c => c[0] === r[x])?.[1] || r[x])); }).join("")
           : r.form === "COL" ? kv(reqField("colType").label, esc(reqField("colType").choices.find(c => c[0] === r.colType)?.[1] || r.colType || "—")) + (r.colRemarks ? kv("Remarks", esc(r.colRemarks)) : "")
-          : `${kv("Billing", esc(linesLabel(r)))}${r.attnName || r.attnEmail ? kv("Attention to", esc([r.attnName, r.attnEmail].filter(Boolean).join(" · "))) : ""}${r.perPeriod ? kv("Amount per period", `<span class="mono">SGD ${fmt(r.perPeriod)}</span> before GST`) : ""}${r.invoiceTiming ? kv("Preferred invoice date", `${esc(reqField("invoiceTiming").choices.find(c => c[0] === r.invoiceTiming)?.[1] || r.invoiceTiming)}${r.expediteReason ? `<br><span class="small">${esc(r.expediteReason)}</span>` : ""}`) : ""}${reqLines(r).length ? kv("Billing line items", reqLines(r).sort((a, b) => a.seq - b.seq).map(it => `Item ${esc(it.seq)}: SGD ${fmt(it.total)} incl. GST`).join("<br>")) : ""}${r.giroOnContract ? kv("GIRO on contract", r.giroOnContract === "yes" ? "Yes" : "No") : ""}${finText(r) ? kv("Finance coding", esc(finText(r))) : ""}${kv("Request value", `<span class="mono">SGD ${fmt(r.amount)}</span>`)}`}
+          : `${kv("Billing", esc(linesLabel(r)))}${r.attnName || r.attnEmail ? kv("Attention to", esc([r.attnName, r.attnEmail].filter(Boolean).join(" · "))) : ""}${r.perPeriod ? kv("Amount per period", `<span class="mono">SGD ${fmt(r.perPeriod)}</span> · ${esc(gstText(r))}<br><span class="small">Total SGD ${fmt(gstOfCase(r, r.perPeriod).total)}</span>`) : ""}${r.invoiceTiming ? kv("Preferred invoice date", `${esc(reqField("invoiceTiming").choices.find(c => c[0] === r.invoiceTiming)?.[1] || r.invoiceTiming)}${r.expediteReason ? `<br><span class="small">${esc(r.expediteReason)}</span>` : ""}`) : ""}${reqLines(r).length ? kv("Billing line items", reqLines(r).sort((a, b) => a.seq - b.seq).map(it => `Item ${esc(it.seq)}: SGD ${fmt(it.total)} (${esc(gstText(it))})`).join("<br>")) : ""}${r.giroOnContract ? kv("GIRO on contract", r.giroOnContract === "yes" ? "Yes" : "No") : ""}${finText(r) ? kv("Finance coding", esc(finText(r))) : ""}${kv("Request value", `<span class="mono">SGD ${fmt(r.amount)}</span>`)}`}
 ${r.poNumber ? kv("Customer PO", esc(r.poNumber)) : ""}${kv("Submitted", esc(r.opened))}</dl>
         ${r.details ? `<p class="small">${esc(r.details)}</p>` : ""}
         ${(() => { const docs = [["docContract", "Contract / PO"], ["docAcra", "ACRA"], ["docBillingForm", "Billing form"]].filter(([k]) => r[k]).map(([k, l]) => `${l}: ${r[k]}`).concat(r.attachments || []);

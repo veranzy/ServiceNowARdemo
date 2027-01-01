@@ -651,6 +651,8 @@ button.ws-tab[aria-selected="true"],.ws-tab.rec.on{background:transparent;color:
 /* AR-i billing line items (multi-row variable set) */
 .mrvs td { vertical-align: top; }
 .mrvs input { width: 100%; min-width: 96px; }
+.mrvs select[id$="-gstOption"] { min-width: 170px; }
+.mrvs select[id$="-gstRate"] { min-width: 72px; }
 .mrvs td .ferr { display: block; }
 .mrvs th .desc { display: block; text-transform: none; letter-spacing: 0; font-family: inherit; font-weight: 400; color: var(--muted); }
 .mrvs tfoot th, .mrvs tfoot td { border-top: 1px solid var(--line); }

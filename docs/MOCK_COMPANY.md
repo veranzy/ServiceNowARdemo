@@ -14,7 +14,7 @@ Everything here is **fictional**. Any resemblance to a real organisation is unin
 | **Name** | **Corpex Group Pte Ltd** ("Corpex", "the Group"). Placeholder name; the owner may change it. |
 | **Where** | Singapore head office; customers in Singapore and Malaysia. |
 | **What it does** | Multi-disciplinary engineering, infrastructure and services group: projects, rentals (retail units, carparks), managed services and advisory. |
-| **Currency and tax** | SGD; GST 9% (a system property in the app, D25). |
+| **Currency and tax** | SGD; GST 7%, 8% or 9%, picked by the user (default 9%, D40). |
 | **Email domain** | `@corp.example` for staff (e.g. `priya.nair@corp.example`). Customers use `@<customer>.example`. |
 | **AR Team** | The **AR Team** (Accounts Receivable, in Finance) works every AR case. Always call it "AR Team"; don't use other names for it (e.g. FSSC). |
 | **System** | A ServiceNow scoped app `x_ar` (this prototype): **portal** for project teams, **workspace** for the AR team. The app is the system of record for invoices (D2). Other systems are named generically: "the ERP", "the bank portal", "the document store". |

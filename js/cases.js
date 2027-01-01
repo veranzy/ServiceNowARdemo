@@ -4,7 +4,7 @@
 // Each row goes through the same record-producer logic as a portal submission (createRequest), so a CSV case and a
 // portal case open on the same reusable Record page.
 import { parseCSV } from "./io.js";
-import { createRequest, autoCreateRecon, reconReminders, itemCalc, caseRecurring, generateInvoice, termsDays, draftDate, journal, nextCycleDate, nextNumber, periodAmounts, periodDates, runDailyInvoiceCheck } from "./records.js";
+import { createRequest, autoCreateRecon, reconReminders, gstOfCase, itemCalc, caseRecurring, generateInvoice, termsDays, draftDate, journal, nextCycleDate, nextNumber, periodAmounts, periodDates, runDailyInvoiceCheck } from "./records.js";
 import { allocate } from "./matching.js";
 import { depositId } from "./bsu.js";
 import { TEMPLATES, sampleRows } from "./excel.js";
@@ -20,9 +20,9 @@ const GIRO_SET_BY_AR = [["HL-2026-01", "ARQ0001007"]];
  *  it); AR then created the billing schedule on the contract from the 2nd invoice (last cycle day, drafted by the daily job and
  *  issued); the 3rd invoice is drafted by the daily job once its date is 5 working days away. */
 const CLOSED_RECURRING = ["ARQ0001009"];
-/** CCI decision 23 (demo): PT-43 rows for two CSV cases (the CSV holds no multi-row data). [case, amount w/o GST, GST, account code, cost center] */
-// Billing line codes are master data references since 2026-12-20 (owner, AR-i unlocked): [amount, GST, account code, cost centre department]
-const DEMO_LINES = { ARQ0001001: [[12000, "yes", "4500", "Engineering"], [6000, "yes", "4300", "Engineering"]], ARQ0001009: [[4500, "yes", "4200", "Facilities"], [300, "no", "4300", ""]] };
+/** CCI decision 23 (demo): PT-43 rows for two CSV cases (the CSV holds no multi-row data). [amount entered, GST option, account code, cost center]; rate 9% (D40) */
+// Billing line codes are master data references since 2026-12-20 (owner, AR-i unlocked): [amount, GST option, account code, cost centre department]
+const DEMO_LINES = { ARQ0001001: [[12000, "before", "4500", "Engineering"], [6000, "before", "4300", "Engineering"]], ARQ0001009: [[4500, "before", "4200", "Facilities"], [300, "none", "4300", ""]] };
 
 const ymd = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const addMonths = (iso, n) => { const d = new Date(iso + "T00:00:00"), day = d.getDate(); d.setMonth(d.getMonth() + n); if (d.getDate() !== day) d.setDate(0); return ymd(d); };
@@ -38,8 +38,9 @@ function scheduleHistory() {
       if (draftDate(date) > t || S.invoices.some(i => i.scheduleId === sch.id && i.periodDate === date && i.state !== "cancelled")) return;
       const k = S.contracts.find(x => x.id === sch.contractId), c = S.customers.find(x => x.id === (sch.customerId || k?.customerId));
       const label = new Date(date + "T00:00:00").toLocaleDateString("en-SG", { month: "short", year: "numeric" });
+      const g = gstOfCase(sch, amounts[ix] ?? sch.amount);   // D40
       S.invoices.push({ id: uid("i"), number: nextNumber("invoices"), state: "issued", customerId: c?.id, contractId: sch.contractId, requestId: sch.requestId || null,
-        scheduleId: sch.id, periodDate: date, customer: c?.name || "", desc: `${sch.desc} – ${label}`, amount: amounts[ix] ?? sch.amount, date, approvalDate: draftDate(date), due: addDays(date, termsDays(k)), currency: "SGD" });
+        scheduleId: sch.id, periodDate: date, customer: c?.name || "", desc: `${sch.desc} – ${label}`, amount: g.total, gstPart: { gst: g.gst, rate: sch.gstRate }, date, approvalDate: draftDate(date), due: addDays(date, termsDays(k)), currency: "SGD" });
     });
   }
 }
@@ -246,8 +247,8 @@ export function addCases(text) {
   for (const [num, rows] of Object.entries(DEMO_LINES)) {
     const r = S.requests.find(x => x.number === num); if (!r) continue;
     r.needItems = "yes";
-    rows.forEach(([amt, gstApplicable, code, dept], i) => S.lines.push({ id: uid("l"), number: nextNumber("lines"), requestId: r.id, contractId: r.contractId || null,
-      ...itemCalc({ seq: i + 1, amount: cents(amt), lpiRate: 0, accountCode: S.accountCodes.find(a => a.code === code)?.id || null, costCenter: dept ? S.costCentres.find(c => c.active && c.department === dept)?.id || null : null, gstApplicable }) }));
+    rows.forEach(([amt, gstOption, code, dept], i) => S.lines.push({ id: uid("l"), number: nextNumber("lines"), requestId: r.id, contractId: r.contractId || null,
+      ...itemCalc({ seq: i + 1, entered: cents(amt), lpiRate: 0, accountCode: S.accountCodes.find(a => a.code === code)?.id || null, costCenter: dept ? S.costCentres.find(c => c.active && c.department === dept)?.id || null : null, gstOption, gstRate: gstOption === "none" ? "" : "9" }) }));
   }
   collectionCases();   // AR-iii decision 23 (replaces the decision 21 set)
   refundCases();       // AR-ii (#13)
@@ -265,7 +266,7 @@ export function addCases(text) {
     if (res?.opened) Object.assign(res.opened, { state: "issued", date: first, periodDate: first, approvalDate: addDays(first, -3), due: addDays(first, 30) });
     r.state = "closed_complete"; journal(r, "system", "State changed to Closed complete.", r.assignedTo);
     const sch = { id: uid("s"), number: nextNumber("schedules"), customerId: r.customerId, contractId: r.contractId, department: r.department, desc: r.title, frequency: "monthly",
-      amount: r.perPeriod || 0, firstDate: second, lastDate: k?.end || "", firstAmount: 0, lastAmount: 0, requestId: r.id };
+      amount: r.perPeriod || 0, gstOption: r.gstOption, gstRate: r.gstRate, firstDate: second, lastDate: k?.end || "", firstAmount: 0, lastAmount: 0, requestId: r.id };
     S.schedules.push(sch);
     journal(r, "work_note", `Billing schedule ${sch.number} set up on the contract for the 2nd invoice onwards.`, r.assignedTo);
     r.opened = addDays(first, -10); r.activity.forEach(e => { e.at = at; }); r.updated = first;

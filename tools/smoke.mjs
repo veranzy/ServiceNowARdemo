@@ -43,6 +43,49 @@ test("parseCSV reads quoted commas", () => {
   assert.deepEqual(rows, [["a", "b"], ["x,y", "2"]]);
 });
 
+// D40: GST given in three ways, rounded half up to the cent
+const { gstCalc } = await import("../js/schema.js");
+const { createRequest, generateInvoice, itemCalc } = await import("../js/records.js");
+const { gstPart, invLinesOf } = await import("../js/gltags.js");
+
+test("GST: added, none and included, at 7, 8 and 9%", () => {
+  assert.deepEqual(gstCalc(100000, "before", "9"), { net: 100000, gst: 9000, total: 109000 });
+  assert.deepEqual(gstCalc(100000, "before", "7"), { net: 100000, gst: 7000, total: 107000 });
+  assert.deepEqual(gstCalc(100000, "none", "9"), { net: 100000, gst: 0, total: 100000 });
+  assert.deepEqual(gstCalc(100000, "inclusive", "9"), { net: 91743, gst: 8257, total: 100000 });
+  assert.deepEqual(gstCalc(100000, "inclusive", "8"), { net: 92593, gst: 7407, total: 100000 });
+  assert.deepEqual(gstCalc(100000, "inclusive", "7"), { net: 93458, gst: 6542, total: 100000 });
+  assert.equal(gstCalc(50, "before", "9").gst, 5);   // 4.5 cents rounds up
+  assert.equal(itemCalc({ entered: 100000, gstOption: "inclusive", gstRate: "8" }).amount, 92593);
+  assert.equal(gstPart(50000, { total: 100000, gst: 8257 }), 4129);
+});
+
+const gstFixture = () => { S.users = [{ id: "u1", name: "A", email: "" }]; S.requests = []; S.lines = []; S.invoices = []; S.invLines = []; S.schedules = []; S.colItems = []; S.refundTasks = []; S.refundReasons = []; S.ar10Payees = []; S.ar10Tasks = []; S.accountCodes = []; S.costCentres = []; S.uploads = []; };
+
+test("GST: an AR-i without line items is invoiced with its GST", () => {
+  for (const [gstOption, gstRate, net, gst, total] of [["before", "9", 100000, 9000, 109000], ["none", "", 100000, 0, 100000], ["inclusive", "9", 91743, 8257, 100000]]) {
+    gstFixture(); S.contracts = [{ id: "k1", number: "K1", customerId: "c1", contractType: "contract", category: "ad_hoc", terms: 30 }]; S.customers = [{ id: "c1", name: "Acme" }];
+    const r = createRequest({ form: "AR-i", title: "Work", perPeriod: 100000, gstOption, gstRate, customerId: "c1", contractOption: "existing", contractId: "k1", needItems: "no" }, { requestedBy: "u1" });
+    Object.assign(r, { linkCustomer: "c1", linkContract: "k1", assignedTo: "u1" });
+    assert.equal(r.amount, net);
+    const inv = generateInvoice(r).opened, l = invLinesOf(inv)[0];
+    assert.deepEqual([inv.amount, l.amount, l.gst, l.total], [total, net, gst, total]);
+  }
+});
+
+test("GST: Collections, AR-ii and AR-x amounts carry their GST choice", () => {
+  gstFixture();
+  const col = createRequest({ form: "COL", colType: "AR-iii", colTx: [{ collectionType: "NETS", amount: 100000, gstOption: "before", gstRate: "8" }, { collectionType: "NETS", amount: 5000 }] }, { requestedBy: "u1" });
+  assert.equal(col.amount, 113000);
+  assert.deepEqual(S.colItems.map(x => [x.entered, x.net, x.gst, x.amount]), [[100000, 100000, 8000, 108000], [5000, 5000, 0, 5000]]);
+  const bail = createRequest({ form: "COL", colType: "AR-v", colCategory: "cash_bail", bailAmount: 100000, gstOption: "inclusive", gstRate: "9" }, { requestedBy: "u1" });
+  assert.equal(bail.amount, 100000);
+  createRequest({ form: "AR-ii", gstOption: "inclusive", gstRate: "9", refundReasons: [], xlRows: [{ amount: 100000 }] }, { requestedBy: "u1" });
+  assert.deepEqual([S.refundTasks[0].net, S.refundTasks[0].gst, S.refundTasks[0].total], [91743, 8257, 100000]);
+  const x = createRequest({ form: "AR-x", ar10Payees: [{ payee: "P", amount: 100000, gstOption: "before", gstRate: "7" }] }, { requestedBy: "u1" });
+  assert.equal(x.amount, 107000);
+});
+
 const acct = (bank, extra = {}) => ({ id: "b1", bank, number: "072-104521-6", ...extra });
 
 test("BSU parse: Marina Bank credits become deposits, debits skipped", () => {

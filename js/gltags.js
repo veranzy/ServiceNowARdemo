@@ -1,7 +1,7 @@
-// GL tagging at bank line level (BSU decision 38) and invoice lines (CCI decisions 25, 26). No DOM here.
-// A GL tag says which account code and cost centre a part of a bank line goes to. Tags are made when AR saves a match
-// (manual only, D5): the allocation value is split over the target's source lines; AR edits and confirms them on the bank
-// line's Coding tab. The unmatched part of a line (the remainder) is coded on the line itself.
+// GL tagging at bank line level (BSU decision 38, amended 2026-12-30) and invoice lines (CCI decisions 25, 26). No DOM here.
+// A GL tag says which account code and cost centre a part of a bank line goes to. On New allocation AR sees the split of
+// the matched amount, may change the suggested codes, and confirms them; Save writes the tags Confirmed. The Coding tab
+// stays for review, later edits, the unmatched remainder, Add row and Rebuild. The unmatched part is coded on the line.
 import { acceptedAll, acceptedOf, makeAllocation, matchOf } from "./allocations.js";
 import { COLLECTION_FORMS, GST_ACCOUNT_CODE, GST_RATE, gstCalc } from "./schema.js";
 import { S } from "./state.js";
@@ -72,10 +72,25 @@ export function planTags(a) {
     label: `${its[i].number} (${r.number} row ${its[i].seq})${its[i].accountCode === "other" ? ` (Others: ${its[i].accountCodeOther || "—"})` : ""}` }));
   return out;
 }
-/** Business rule on x_ar_allocation (after insert, state Applied): make the allocation's GL tags, state Proposed. */
-export function tagAllocation(pid, a) {
+const coded = x => !!(x.accountCode && x.costCentre);
+/** Overlay AR's chosen codes onto the planned split. Amounts and sources stay as planned. */
+export function codingRows(a, chosen) {
+  const planned = planTags(a);
+  if (!chosen || chosen.length !== planned.length) return planned;
+  return planned.map((t, i) => ({ ...t, accountCode: chosen[i].accountCode || null, costCentre: chosen[i].costCentre || null }));
+}
+/** New allocation cannot be saved until every coding row has both codes and AR has confirmed. */
+export function codingBlock(rows, confirmed) {
+  if (!rows.length) return "Choose the invoice line or collection item to see the GL coding.";
+  if (rows.some(r => !coded(r))) return "Every GL coding row needs an account code and a cost centre.";
+  if (!confirmed) return "Confirm the GL coding before saving.";
+  return null;
+}
+/** Business rule on x_ar_allocation (after insert, state Applied): make the allocation's GL tags.
+ *  New allocation (decision 40): Confirmed, with the codes AR chose. Rebuild remakes them Proposed from the source lines. */
+export function tagAllocation(pid, a, { rows, state = "confirmed" } = {}) {
   if (!a.aid) a.aid = uid("a");
-  for (const t of planTags(a)) S.glTags.push({ ...t, id: uid("gt"), number: num("GLT", S.glTags), depositId: pid, allocId: a.aid, state: "proposed", edited: false });
+  for (const t of (rows || planTags(a))) S.glTags.push({ ...t, id: uid("gt"), number: num("GLT", S.glTags), depositId: pid, allocId: a.aid, state, edited: false });
 }
 /** Remove match (one allocation or all of a line, BSU decisions 35, 37): its tags become Removed; records kept. */
 export function untagAllocation(pid, aid) { for (const t of S.glTags) if (t.depositId === pid && t.allocId === aid && t.state !== "removed") t.state = "removed"; }
@@ -83,7 +98,7 @@ export function untagAll(pid) { for (const t of S.glTags) if (t.depositId === pi
 /** Rebuild from matches: the line's match tags are set to Removed and made again from today's source lines. AR's own rows stay. */
 export function rebuildTags(pid) {
   untagAll(pid); const m = matchOf(pid);
-  if (m && m.status === "accepted") for (const a of m.allocations) tagAllocation(pid, a);
+  if (m && m.status === "accepted") for (const a of m.allocations) tagAllocation(pid, a, { state: "proposed" });
 }
 
 export const liveTags = pid => S.glTags.filter(t => t.depositId === pid && t.state !== "removed");
@@ -93,7 +108,6 @@ export function remCodingOf(p) {
   const own = S.remCoding[p.id], pm = pmOf(p);
   return own || { accountCode: pm?.accountCode || null, costCentre: pm?.costCentre || null, state: "proposed", fromMode: !!(pm?.accountCode || pm?.costCentre) };
 }
-const coded = x => !!(x.accountCode && x.costCentre);
 /** Coding state of a bank line (stored fields coding_state / uncoded_amount in the build). */
 export function codingOf(p) {
   const tags = liveTags(p.id), rem = p.amount - tags.reduce((s, t) => s + t.amount, 0), rc = remCodingOf(p);
@@ -152,8 +166,8 @@ export function initCoding() {
   const byDep = {};
   for (const a of acceptedAll()) (byDep[a.depositId] ||= []).push(a);
   for (const [pid, rows] of Object.entries(byDep)) {
-    for (const a of rows) tagAllocation(pid, a);
-    // Demo: older settled lines (INV-099xx) were coded and confirmed already; recent work is still Proposed
+    for (const a of rows) tagAllocation(pid, a, { state: "confirmed" });
+    // Demo: older settled lines (INV-099xx) also have the remainder confirmed; recent matches keep remainder Proposed
     if (rows.every(a => /^INV-099/.test(S.invoices.find(i => i.id === a.invoiceId)?.number || ""))) confirmCoding(pid);
   }
 }

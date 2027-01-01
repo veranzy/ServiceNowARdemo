@@ -1,9 +1,10 @@
 // Record lifecycle: AR request cases, invoices, journal entries, numbering, generic save.
 // Each function mirrors a ServiceNow UI action or business rule (named in the comments).
-import { companyById, ctrById, custById, invoiceUse, withCompany } from "./ledger.js";
+import { companyById, ctrById, custById, invoiceUse, vaseDue, withCompany } from "./ledger.js";
 import { CONTRACT_CATEGORIES, DOC_TYPES, FREQUENCIES, GIRO_PURPOSES, GIRO_TYPES, GST_RATE, TABLES, clearHidden, NO_CUSTOMER_BILLING, IMPREST_ACCOUNTS, IMPREST_NAMES, RECON_SPS_DEPTS, WS_FORMS, RECON_REMINDER_DAYS } from "./schema.js";
-import { allocate } from "./matching.js";
-import { makeInvoiceLines } from "./gltags.js";
+import { matchOf } from "./allocations.js";
+import { allocate, remainingToApply } from "./matching.js";
+import { codingBlock, codingRows, makeInvoiceLines } from "./gltags.js";
 import { S } from "./state.js";
 import { gstCalc } from "./schema.js";
 import { addDays, cents, isoToday, today, uid } from "./util.js";
@@ -700,7 +701,16 @@ export function saveRecord(table, id, raw) {
     else if (raw.invoiceId && !raw.invLineId) errors.invLineId = "Choose the invoice line.";
     else if (raw.requestId && !cb && !raw.colItemId) errors.colItemId = "Choose the collection item.";
     const amt = raw.amount === undefined || raw.amount === "" ? null : typeof raw.amount === "number" ? raw.amount : cents(raw.amount);
-    if (!Object.keys(errors).length) { const e = allocate(raw.depositId, tid, amt, raw.reason); if (e) errors.amount = e; }
+    if (!Object.keys(errors).length) {
+      const p = S.deposits.find(x => x.id === raw.depositId);
+      const vase = raw.invLineId ? S.invLines.find(x => x.id === raw.invLineId) : raw.colItemId ? S.colItems.find(x => x.id === raw.colItemId) : null;
+      const left = p ? remainingToApply(p, matchOf(p.id)) : 0, room = vase ? vaseDue(vase) : left;
+      const planAmt = amt > 0 ? amt : Math.min(left, room);
+      const rows = codingRows({ invoiceId: raw.invoiceId, invLineId: raw.invLineId, requestId: raw.requestId, colItemId: raw.colItemId, amount: planAmt }, raw.glRows);
+      const block = codingBlock(rows, !!raw.glCodingConfirmed);
+      if (block) errors.glCoding = block;
+      else { const e = allocate(raw.depositId, tid, amt, raw.reason, { rows }); if (e) errors.amount = e; }
+    }
     return Object.keys(errors).length ? { errors } : { rec: { id: raw.depositId }, alloc: true };
   }
   const def = TABLES[table], vals = {};

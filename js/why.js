@@ -32,8 +32,10 @@ export const WHY = {
   "UA-REQ-newalloc": { ref: "D29", text: "A deposit can pay an open Collections case as well as an invoice. AR still makes the match by hand." },
   "ALC.invoice_line": { ref: "D39", text: "A match puts part of one deposit onto one invoice line. The amount cannot be more than what is left on the deposit or still due on that line." },
   "ALC.collection_item": { ref: "D39", text: "A match puts part of one deposit onto one collection item. Cash Bail is still matched to the case as a whole until its own lines are defined." },
-  "RL-DEP-GLT": { ref: "D38", text: "When a match is saved, the bank line gets GL coding for the matched amount. AR checks and confirms that coding on this tab." },
-  "UA-GLT-confirm": { ref: "D38", text: "Confirm coding accepts rows that already have both an account code and a cost centre." },
+  "ALC-GLPREV": { ref: "D38", text: "When AR matches a deposit, the matched amount is split into GL coding rows. Account code and cost centre are suggested from the invoice line or collection item. AR can change them before saving." },
+  "ALC-GLCONF": { ref: "D38", text: "AR confirms the GL coding on this match before it can be saved. The codes saved are the ones AR accepted." },
+  "RL-DEP-GLT": { ref: "D38", text: "The bank line keeps its GL coding here for review. AR can still change a code, code the unmatched part, add a row, or rebuild from the matches. A change needs confirming again." },
+  "UA-GLT-confirm": { ref: "D38", text: "Confirm coding accepts rows that already have both an account code and a cost centre. Use it after a later edit, or for the unmatched part of the line." },
   "REQ-GIRO": { ref: "D21", text: "GIRO lives on the contract. AR turns it on or off from the AR-ix case, then closes the case. A contract can have only one active GIRO." },
   "CON.giro_status": { ref: "D22", text: "The request form only shows GIRO status. AR changes GIRO on the contract after the AR-ix case is processed." },
   "PT-81": { ref: "D35", text: "AR-xi and AR-xvi are not raised on the portal. AR opens the case in the workspace and names the requester, who can then follow it in My requests." }

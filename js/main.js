@@ -166,6 +166,9 @@ document.addEventListener("change", e => {
   if (el.id === "whyToggle") { S.ui.why = el.checked; return render(); }
   if (el.dataset.glt) { const [id, k] = el.dataset.glt.split(":"); editTag(id, k, k === "amount" ? cents(el.value) : el.value); return render(); }   // BSU decision 38
   if (el.dataset.glrem) { const [pid, k] = el.dataset.glrem.split(":"); editRemainder(pid, k, el.value); return render(); }
+  if (el.dataset.glalc) { const tab = activeTab(); if (!tab) return; const [i, k] = el.dataset.glalc.split(":"); const rows = (tab.vals?.glRows || []).map(r => ({ ...r }));
+    if (rows[+i]) { rows[+i][k] = el.value || null; (tab.vals ||= {}).glRows = rows; tab.vals.glCodingConfirmed = false; } return render(); }
+  if (el.dataset.glalcok !== undefined) { const tab = activeTab(); if (tab) (tab.vals ||= {}).glCodingConfirmed = el.checked; return render(); }
   if (el.dataset.linkctr) { const tab = W().tabs.find(x => x.key === el.dataset.linkctr); if (tab) tab.linkCtr = el.value || null; return; }
   if (el.id === "bsuAcct") { Object.assign(S.bsu, { acctId: el.value, text: "", fileName: "", parsed: null, error: "" }); return render(); }
   if (el.id === "bsuDate") { S.bsu.date = el.value; S.bsu.reasonErr = ""; parseCurrent(); return render(); }
@@ -200,8 +203,9 @@ document.addEventListener("change", e => {
     if (el.type === "file") render();   // D35: show the attached file name
     if (el.name === "reconAcctType") { tab.vals.reconAccount = ""; render(); }   // D37: the account follows the account type
     if (el.name === "requestedFor") { const u = S.users.find(x => x.id === tab.vals.requestedFor); if (u?.department) Object.assign(tab.vals, { department: u.department, deptSubBu: "" }); render(); }   // D35: department defaults from the requester
-    if (tab.table === "allocations") {   // BSU decision 38: refresh the GL tag preview; decision 39: a new invoice / case clears its line / item
-      if (el.name === "invoiceId") tab.vals.invLineId = null; if (el.name === "requestId") tab.vals.colItemId = null; render(); }
+    if (tab.table === "allocations") {   // BSU decision 40: refresh GL coding; decision 39: a new invoice / case clears its line / item
+      if (el.name === "invoiceId") tab.vals.invLineId = null; if (el.name === "requestId") tab.vals.colItemId = null;
+      delete tab.vals.glRows; tab.vals.glCodingConfirmed = false; render(); }
     if (el.name === "linkCustomer") { const cur = tab.vals.linkContract ?? recById(tab.table, tab.id)?.linkContract; if (cur && S.contracts.find(k => k.id === cur)?.customerId !== tab.vals.linkCustomer) tab.vals.linkContract = null; render(); }
     // CCI decision 23: billing schedule "From AR request" fills the empty schedule fields from the case; AR can change them
     if (tab.table === "schedules" && el.name === "requestId" && tab.vals.requestId) {

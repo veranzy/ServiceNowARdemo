@@ -1,13 +1,13 @@
 // Matching in the standard workspace (BSU decision 21): manual only (D5, no auto-match). Allocations are added from
 // a deposit, an invoice or a Collections case (Suggested matches tabs and New allocation); ranking is a suggestion only.
-import { acceptedOf, makeAllocation, matchOf, removeAccepted } from "./allocations.js";
+import { acceptedOf, makeAllocation, matchOf, removeAccepted, withoutAlloc } from "./allocations.js";
 import { allocKey, custById, invById, invoiceState, lineUse, payerSim, vaseDue } from "./ledger.js";
 import { REQ_OPEN } from "./records.js";
 import { COLLECTION_FORMS } from "./schema.js";
 import { S } from "./state.js";
 import { digitRuns } from "./util.js";
 import { render } from "./views/app.js";
-import { directCoded, tagAllocation, untagAll, untagAllocation } from "./gltags.js";
+import { currentRows, directCoded, retagAllocation, tagAllocation, untagAll, untagAllocation } from "./gltags.js";
 
 // Only issued invoices can be matched to BSU deposits (drafts and cancelled invoices are excluded).
 const issued = () => S.invoices.filter(i => i.state === "issued");
@@ -104,6 +104,25 @@ export function allocate(pid, targetId, amount, note, coding) {
   const saved = made.map(na => makeAllocation(pid, na, meta));
   refreshException(pid);
   for (const na of saved) tagAllocation(pid, na, coding && saved.length === 1 ? { rows: coding.rows, state: "confirmed" } : { state: "confirmed" });   // BSU decision 40: tags saved Confirmed
+  return null;
+}
+
+/** Amend allocation (D43): the same record gets a new value, invoice line or collection item, with its GL tags; the audit history
+ *  keeps the old values. The bank line stays. Limits are as for a new allocation, with this one's own money counted as free. Returns an error text or null. */
+export function amendAllocation(id, { targetId, amount, rows, reason }) {
+  const a = S.allocations.find(x => x.id === id), p = a && S.deposits.find(x => x.id === a.depositId);
+  if (!p || a.status !== "accepted") return "This allocation is no longer applied, so it can't be amended.";
+  const { left, v } = withoutAlloc(id, () => ({ left: remainingToApply(p, matchOf(p.id)), v: vasesOf(targetId).filter(x => x.ok)[0] }));
+  if (!v) return "Choose an invoice line of an issued invoice, or a collection item.";
+  const amt = amount == null || amount === "" ? Math.min(left, v.open) : amount;
+  if (!(amt > 0)) return "Enter an amount above zero.";
+  if (amt > left) return `Only ${(left / 100).toFixed(2)} is left on ${p.number}.`;
+  if (amt > v.open) return `Only ${(v.open / 100).toFixed(2)} is open on ${v.label}.`;
+  const why = (reason || "").trim(); if (!why) return "Enter a reason for the amendment.";
+  const was = currentRows(a), same = (a.invLineId || a.colItemId || a.requestId) === targetId && a.amount === amt;
+  if (same && rows.length === was.length && rows.every((r, i) => r.accountCode === was[i].accountCode && r.costCentre === was[i].costCentre)) return "Nothing was changed.";
+  Object.assign(a, { invoiceId: null, invLineId: null, requestId: null, colItemId: null, ...v.a, amount: amt, amendReason: why });
+  retagAllocation(a, rows, why); refreshException(p.id);
   return null;
 }
 

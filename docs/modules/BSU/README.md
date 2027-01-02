@@ -164,11 +164,13 @@ All GL tagging is done on the bank line. Diagrams: [`docs/diagrams/proposals/bsu
      The GST row lists only the account codes marked *GST code* in master data; the officer picks (decision 41).
    - **Collections case:** AR3 rows, AR4 rows (*Others* gives no code), AR5 case lines, or the Cash Bail case's codes (AR-iii decision 26). GST on them gets its own GST row (decision 41). No rows: one tag without codes.
    - Example: S$ 2,180 pays 40% of a S$ 5,450 invoice (line 1 3,000 + GST 270; line 2 2,000 + GST 180) → line 1 net 1,200 and GST 108, line 2 net 800 and GST 72.
-2. **Remainder (decision 42):** once AR confirms its coding, this money counts as matched although no invoice or case is paid. The unallocated part of a line is coded on the bank line (remainder account code, cost centre, state), defaulting to the payment mode's
-   account code and cost centre (open question 11 answered).
-3. **Coding tab** on the bank line (`RL-DEP-GLT`): source, account code, cost centre, amount, state per tag, then the unmatched part. Used for review and later edits. Changing a code sets the
-   row back to Proposed and flags it edited. *Add row* (`UA-GLT-add`) adds a tag taking part of the remainder; *Rebuild from matches* (`UA-GLT-rebuild`)
-   remakes the match tags from today's source lines as Proposed (rows AR added stay); *Confirm coding* (`UA-GLT-confirm`) confirms every tag with both codes and the coded remainder.
+2. **Money with no allocation (decisions 42, 43):** it is coded in GL tags with an empty allocation: rows AR adds, and the unallocated part, which starts Proposed with the
+   payment mode's codes (open question 11 answered). Once AR confirms its coding, this money counts as matched although no invoice or case is paid. The confirmation is for that amount only.
+3. **Coding tab** on the bank line (`RL-DEP-GLT`): source, account code, cost centre, amount, state per tag, then the unallocated part. A Proposed tag is edited in place. A Confirmed tag changes
+   through **Amend** (`UA-GLT-amend`): same record, reason mandatory, stays Confirmed. *Add row* (`UA-GLT-add`) adds a tag taking part of the unallocated money;
+   *Rebuild from matches* (`UA-GLT-rebuild`) updates the match tags from today's source lines and keeps codes the officer chose; *Confirm coding* (`UA-GLT-confirm`) confirms every tag
+   with both codes and the coded unallocated part. **Amend an allocation** with *Amend* on any Allocations tab (`UA-ALC-amend`, decision 43). Each tag and allocation number opens the record
+   with its **Record history** (sys_audit).
 4. **Coding state** (stored on the bank line): *Needs coding* (nothing confirmed), *Part coded*, *Coded* (confirmed tags and remainder add up to the amount,
    each with both codes); *Uncoded amount*.
 5. **Coding review** (List menu → *Bank statements*; filters Coding review, Needs coding, Part coded, Coded): columns Value date, Deposit ID, Bank account,
@@ -182,9 +184,10 @@ All GL tagging is done on the bank line. Diagrams: [`docs/diagrams/proposals/bsu
 
 | Item | Build |
 |---|---|
-| `x_ar_gl_tag` | Bank line (mandatory), allocation, source type, one source reference (invoice line, AR3 row, AR4 row, AR5 case line), account code, cost centre, amount, state Proposed / Confirmed / Removed, edited. |
-| Business rule | After insert of `x_ar_allocation`: Script Include `x_ar.GLTagger` inserts the tags Confirmed with the codes AR confirmed on New allocation (decision 40); state → Removed sets the allocation's tags to Removed; recalculates the bank line's `coding_state` and `uncoded_amount`. Rebuild remakes match tags Proposed. |
-| Bank line fields | `coding_state`, `uncoded_amount`, `remainder_account_code`, `remainder_cost_centre`, `remainder_state`. |
+| `x_ar_gl_tag` | Bank line (mandatory), allocation, source type, one source reference (invoice line, AR3 row, AR4 row, AR5 case line), account code, cost centre, amount, suggested account code and cost centre, state Proposed / Confirmed / Removed, edited, reason for amendment. Allocation is empty for money coded without a match. |
+| Audit | Dictionary Audit on for `x_ar_allocation` and `x_ar_gl_tag` (decision 43): Record history shows every old and new value. |
+| Business rule | After insert of `x_ar_allocation`: Script Include `x_ar.GLTagger` inserts the tags Confirmed with the codes AR confirmed on New allocation (decision 40); state → Removed sets the allocation's tags to Removed; recalculates the bank line's `coding_state` and `uncoded_amount`. Amend updates the same allocation and tags in one transaction. Before insert / update: Applied allocations plus confirmed tags with no allocation can't exceed the bank line. |
+| Bank line fields | `coding_state`, `uncoded_amount`. The unallocated part is a GL tag (decision 43). |
 | Workspace | *New allocation* form (or Workspace modal) with an embedded editable list of coding rows and a mandatory confirm; related list *Coding* with inline edit and the three UI actions; list *Coding review* with the declarative action *Set coding*. The coding rows are a draft list on the form until Save (multi-row set or equivalent); they are not yet `x_ar_gl_tag` records. |
 
 ## Bank CSV layouts (mock)

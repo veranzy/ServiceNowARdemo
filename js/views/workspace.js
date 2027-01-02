@@ -29,7 +29,7 @@ function mainLabel() {
 }
 
 function tabLabel(t) {
-  if (t.id.startsWith("new")) return t.table === "requests" && t.vals?.form ? `New ${t.vals.form} case` : `New ${TABLES[t.table].label.toLowerCase()}`;
+  if (t.id.startsWith("new")) return t.table === "requests" && t.vals?.form ? `New ${t.vals.form} case` : t.vals?.amendOf ? `Amend ${S.allocations.find(a => a.id === t.vals.amendOf)?.number || "allocation"}` : `New ${TABLES[t.table].label.toLowerCase()}`;
   return displayOf(t.table, recById(t.table, t.id)) || TABLES[t.table].label;
 }
 

@@ -95,9 +95,9 @@ Billing hierarchy (D15): **customer › contract › billing lines › invoices*
 | `paymentModes` | `x_ar_payment_mode` | Transaction code → Deposit ID prefix/suffix |
 | `uploads` | `sc_req_item` | One BSU upload RITM per account per statement day |
 | `deposits` | `x_ar_bank_statement` | One credit line. Deposit ID is **not unique** |
-| `allocations` | `x_ar_allocation` | Applied rows match a bank line to an invoice line or collection item. Remove sets state Removed and keeps the record |
+| `allocations` | `x_ar_allocation` | Applied rows match a bank line to an invoice line or collection item. Amend updates the same record (D43, old values in the audit history). Remove sets state Removed and keeps the record |
 | `colItems` | `x_ar_collection_item` | Collections rows as matchable items. AR-v Cash Bail is still matched at case level |
-| `glTags` | `x_ar_gl_tag` | Bank-line GL coding created when a match is saved |
+| `glTags` | `x_ar_gl_tag` | All GL coding of a bank line: made when a match is saved, or with no allocation for unallocated money (D43) |
 | `refundReasons` / `refundTasks` | `x_ar_refund_reason` / `x_ar_refund_task` | AR-ii summary rows vs AR2 tasks from the Excel |
 | `ar10Payees` / `ar10Tasks` | `x_ar_ar10_payee` / `x_ar_ar10_task` | AR-x |
 | `colTx`, `colAlloc`, `ar5Lines` | portal multi-row sets | Collections form rows; stored as collection items after submit |

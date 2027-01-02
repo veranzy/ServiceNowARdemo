@@ -58,7 +58,7 @@ js/records.js           lifecycle: createRequest, requestAction (assign), issueI
                         draftDate, runDailyInvoiceCheck (the daily job)
 js/ledger.js            ledger reads: invoiceUse (applied/reserved), rollup, lookups
 js/gltags.js            GL tagging at bank line level (D38, BSU decisions 38 and 40): invoice lines (makeInvoiceLines), planTags / codingRows on New allocation,
-                        tagAllocation Confirmed on Save, net + GST split per line, remainder coding, coding state, Confirm coding, Set coding; initCoding for the demo data
+                        tagAllocation Confirmed on Save, net + GST split per line, Amend (D43), money with no allocation as tags, coding state, Confirm coding, Set coding; initCoding for the demo data
 js/allocations.js       in-memory x_ar_allocation rows (`S.allocations`); matchOf() per-deposit view
 js/matching.js          manual matching; vasesOf / allocate pour a bank line into invoice lines or collection items (D39); (BSU decision 21): allocate, act (remove), candidateList / depositCandidates ranking (signals)
 js/bsu.js               BSU: parse bank CSV by template, Deposit IDs, saveUpload, sample CSV per bank

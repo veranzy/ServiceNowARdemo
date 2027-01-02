@@ -239,6 +239,21 @@ test("amending an allocation updates the same record and its GL tags", () => {
   assert.deepEqual([tag.accountCode, tag.amount, tag.state, tag.invLineId], ["ac2", 5000, "confirmed", "l2"]);
 });
 
+test("amending a Collections match: another value, then from a collection item to Cash Bail", () => {
+  fixture(); S.paymentModes = []; const r = { form: "COL", state: "new", customerId: null };
+  S.requests = [{ ...r, id: "r1", number: "ARQ1", amount: 10900 }, { ...r, id: "r2", number: "ARQ2", amount: 9000, colCategory: "cash_bail", bailAmount: 9000, gstOption: "none", bailAccountCode: "ac2", bailCostCentre: "cc2" }];
+  S.colItems = [{ id: "ci1", number: "CLI1", requestId: "r1", seq: 1, itemType: "ar4", amount: 10900, net: 10000, gst: 900, accountCode: "ac1", costCentre: "cc1" }];
+  S.accountCodes.push({ id: "g1", code: "2310", active: true, gstCode: true });
+  assert.equal(allocate("p1", "ci1", 10000), null); const a = S.allocations[0];
+  const save = o => saveRecord("allocations", "new1", { amendOf: a.id, depositId: "p1", amendReason: "Fix", glCodingConfirmed: true, ...o });
+  assert.equal(save({ requestId: "r1", colItemId: "ci1", amount: 5450, glRows: currentRows(a) }).errors, undefined);
+  assert.deepEqual(S.glTags.map(t => [t.amount, t.state]), [[5000, "confirmed"], [450, "confirmed"]]);
+  assert.equal(save({ requestId: "r2", amount: 9000 }).errors, undefined);
+  assert.deepEqual([a.requestId, a.colItemId, a.amount], ["r2", null, 9000]);
+  assert.deepEqual(S.glTags.filter(t => t.state === "confirmed").map(t => [t.sourceType, t.accountCode, t.amount]), [["cash_bail", "ac2", 9000]]);
+  assert.equal(save({ requestId: "r2", amount: 8000, glRows: currentRows(a) }).errors, undefined); assert.equal(a.amount, 8000);
+});
+
 test("amending a confirmed GL code keeps the record, the match and the suggestion; Rebuild keeps the officer's code", () => {
   fixture(); S.paymentModes = []; assert.equal(allocate("p1", "l1", 8000), null); const t = S.glTags[0];
   assert.match(amendTag(t.id, { accountCode: "ac2", costCentre: "cc1", reason: " " }), /reason/);

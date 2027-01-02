@@ -47,7 +47,7 @@ test("parseCSV reads quoted commas", () => {
 // D40: GST given in three ways, rounded half up to the cent
 const { gstCalc } = await import("../js/schema.js");
 const { createRequest, generateInvoice, itemCalc } = await import("../js/records.js");
-const { codingOf, confirmCoding, directCoded, editRemainder, gstCodes, gstPart, invLinesOf, planTags } = await import("../js/gltags.js");
+const { addManualTag, codingOf, confirmCoding, directCoded, editRemainder, gstCodes, gstPart, invLinesOf, planTags } = await import("../js/gltags.js");
 
 test("GST: added, none and included, at 7, 8 and 9%", () => {
   assert.deepEqual(gstCalc(100000, "before", "9"), { net: 100000, gst: 9000, total: 109000 });
@@ -209,6 +209,16 @@ test("money coded without an allocation counts as matched, and only while the co
   assert.equal(removeAllocation("p1", 0).amount, 8000); assert.equal(left(), 10000);           // the confirmation was for 20.00 only
   confirmCoding("p1"); assert.equal(left(), 0);
   editRemainder("p1", "accountCode", ""); assert.equal(left(), 10000);
+});
+
+test("a confirmed row AR added is taken: it can't be allocated as well, and too much coding can't be confirmed", () => {
+  fixture(); S.remCoding = {}; S.paymentModes = []; const p = S.deposits[0], m = () => matchOf("p1");
+  const add = () => { addManualTag("p1"); Object.assign(S.glTags.at(-1), { amount: 10000, accountCode: "ac2", costCentre: "cc2" }); };
+  add(); confirmCoding("p1"); assert.equal(remainingToApply(p, m()), 0);
+  assert.match(allocate("p1", "l1", 8000), /fully matched/); assert.equal(codingOf(p).coded, 10000);
+  fixture(); add();   // not confirmed: the allocation goes first, then the added row is too much
+  assert.equal(allocate("p1", "l1", 8000), null);
+  assert.equal(confirmCoding("p1").over, 8000); assert.equal(directCoded(p), 0); assert.equal(remainingToApply(S.deposits[0], m()), 2000);
 });
 
 if (failed) { console.log(`\n${failed} smoke test(s) failed.`); process.exit(1); }

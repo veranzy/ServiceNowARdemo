@@ -65,7 +65,7 @@ Demo bar (not part of the ServiceNow product): persona switch, **Show IDs**, **W
 4. AR assigns the case, sets **State**, and uses **Generate invoice** (one draft per click). Issue requires an **Approval date**.
 5. Recurring: AR creates a **billing schedule** on the contract for later periods. A mock daily job drafts the next period 5 working days ahead.
 6. Each morning AR uploads the bank CSV (**BSU**). Credits become **BSU deposits** (`x_ar_bank_statement`). Debits are skipped.
-7. AR matches a deposit to issued invoice **lines** or Collections **collection items** (D39). On **New allocation** AR reviews and confirms the **GL coding** for the matched amount; Save writes **GL tags** Confirmed (D38, amended 2026-12-30). The Coding tab stays for review, later edits and the unmatched remainder.
+7. AR matches a deposit to issued invoice **lines** or Collections **collection items** (D39). On **New allocation** AR reviews and confirms the **GL coding** for the matched amount; Save writes **GL tags** Confirmed (D38, amended 2026-12-30). The Coding tab stays for review, later edits and the unallocated remainder, which counts as matched once its coding is confirmed (D42). The AR form's code is a suggestion, and the officer picks the GST code from a dropdown (D41).
 
 **No auto-matching, ever (D5).** Suggested matches only rank candidates.
 

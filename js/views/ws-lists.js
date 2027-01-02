@@ -199,7 +199,7 @@ export const LISTS = {
   },
   accountCodes: {
     filters: { all: ["Account codes", () => true], active: ["Active", x => x.active !== false], inactive: ["Inactive", x => x.active === false] },
-    cols: [["Code", a => refLink("accountCodes", a.id, a.code), "", "code"], ["Description", a => esc(a.name), "wrap", "name"], ["GST / recovery treatment", a => esc(TABLES.accountCodes.fields.find(f => f.key === "treatment").choices.find(c => c[0] === a.treatment)?.[1] || "—"), "", "treatment"], ["Active", a => a.active ? "Yes" : "No", "", "active"]],
+    cols: [["Code", a => refLink("accountCodes", a.id, a.code), "", "code"], ["Description", a => esc(a.name), "wrap", "name"], ["GST / recovery treatment", a => esc(TABLES.accountCodes.fields.find(f => f.key === "treatment").choices.find(c => c[0] === a.treatment)?.[1] || "—"), "", "treatment"], ["GST code", a => a.gstCode ? "Yes" : "No", "", "gstCode"], ["Active", a => a.active ? "Yes" : "No", "", "active"]],
     sort: (a, b) => a.code.localeCompare(b.code), text: a => [a.code, a.name].join(" "), newable: true
   },
   documents: {

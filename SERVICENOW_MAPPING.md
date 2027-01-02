@@ -369,13 +369,14 @@ The only record of money received (D7): one row per deposit (credit) loaded by B
 | `bank_transaction_ref` | Bank transaction ref | String | Read-only on form |
 | `transaction_id` | Transaction ID | String | Read-only on form. From the bank's transaction-code column (BSU decisions 18–19); matched to a payment mode of the bank account |
 | `payment_mode` | Payment mode | Reference | → `x_ar_payment_mode`. Read-only on form. Payment mode equal to the statement line's transaction code (BSU decision 19); empty when none matched (fallback Deposit ID) |
-| `match_state` | Match state | Choice | Calculated: Stored field (BSU decision 37): Unmatched / Part matched / Matched, from Applied allocations; set by the business rule on x_ar_allocation |
-| `unmatched_amount` | Unmatched amount | Currency | Calculated: Stored field (BSU decision 37): amount − Applied allocations; set by the business rule on x_ar_allocation |
+| `match_state` | Match state | Choice | Calculated: Stored field (BSU decisions 37 and 42): Unmatched / Part matched / Matched, from Applied allocations plus money coded without an allocation; set by the business rules on x_ar_allocation and x_ar_gl_tag |
+| `unmatched_amount` | Unmatched amount | Currency | Calculated: Stored field (BSU decisions 37 and 42): amount − Applied allocations − money coded without an allocation (confirmed added tags and the confirmed remainder, both codes set); set by the business rules on x_ar_allocation and x_ar_gl_tag |
 | `coding_state` | Coding state | Choice | Calculated: Stored field (BSU decision 38): Needs coding / Part coded / Coded. Coded = confirmed GL tags (plus the confirmed remainder coding) add up to the amount and each has an account code and a cost centre; set by the business rule on x_ar_gl_tag |
 | `uncoded_amount` | Uncoded amount | Currency | Calculated: Stored field (BSU decision 38): amount − confirmed, fully coded GL tags and remainder |
 | `remainder_account_code` | Remainder account code | Reference | Calculated: BSU decision 38: coding of the unmatched part of the line (default: the payment mode's account code); AR edits it on the Coding tab |
 | `remainder_cost_centre` | Remainder cost centre | Reference | Calculated: BSU decision 38: as above, default from the payment mode's cost centre |
-| `remainder_state` | Remainder coding state | Choice | Calculated: BSU decision 38: Proposed / Confirmed, as on a GL tag |
+| `remainder_confirmed_amount` | Remainder amount confirmed | Currency | Calculated: BSU decision 42: the amount the remainder coding was confirmed for; when the remainder is no longer this amount, its state goes back to Proposed |
+| `remainder_state` | Remainder coding state | Choice | Calculated: BSU decision 38: Proposed / Confirmed, as on a GL tag. Back to Proposed when the remainder amount changes (decision 42) |
 
 ### Allocation — `x_ar_allocation`
 
@@ -449,7 +450,7 @@ Lines of an invoice (CCI decisions 25, 26): copied from the AR-i case's billing 
 | `gst_rate` | GST rate | Choice | Choices: 7% (`7`), 8% (`8`), 9% (`9`). Read-only on form. D40: from the billing line, the case or the billing schedule; empty when there is no GST |
 | `gst_amount` | GST amount | Currency | Read-only on form |
 | `gst_coding` | GST coding | Choice | Choices: Separate GST tag (`separate`), In the line's tag (`inline`). Owner, 2026-12-20: AR chooses per line. Separate GST tag: the GST part of a matched amount gets its own GL tag (GST account code and cost centre). In the line's tag: the GST stays in the line's tag, with the line's codes. Default: separate |
-| `gst_account_code` | GST account code | Reference | → `x_ar_account_code`. Used when GST coding = Separate GST tag. Default: system property x_ar.gst_account_code (GST output tax) |
+| `gst_account_code` | GST account code | Reference | → `x_ar_account_code`. Used when GST coding = Separate GST tag. Reference qualifier: active account codes marked GST code (D41); the officer decides. Suggested first: system property x_ar.gst_account_code |
 | `gst_cost_centre` | GST cost centre | Reference | → `x_ar_cost_centre`. Used when GST coding = Separate GST tag. Default: the line's cost centre |
 | `total_amount` | Total amount | Currency | Read-only on form |
 | `billing_line` | Billing line | Reference | → `x_ar_request_line`. Read-only on form |
@@ -457,13 +458,13 @@ Lines of an invoice (CCI decisions 25, 26): copied from the AR-i case's billing 
 
 ### GL tag — `x_ar_gl_tag`
 
-GL tags of a bank line (BSU decisions 38 and 40). On New allocation the matched amount is split over the target's source lines (largest remainder, so the tags add up to the cent); an invoice line's share splits into net and GST (GST worked out first, rounded normally to the cent, D40; net = share − GST), the GST as its own row or in the line's row per the line's GST coding. Account code and cost centre are suggested from the source line; AR may change them and must confirm before Save. Save writes the tags Confirmed with those codes. Source lines: invoice lines; AR3 rows; AR4 rows; AR5 case lines or the Cash Bail case. Remove match sets the allocation's tags to Removed (records kept). The Coding tab stays for review, later edits (an edit returns the tag to Proposed), Add row, Rebuild and Confirm coding; the unmatched part is coded on the bank line (remainder fields).
+GL tags of a bank line (BSU decisions 38 and 40). On New allocation the matched amount is split over the target's source lines (largest remainder, so the tags add up to the cent); an invoice line's share splits into net and GST (GST worked out first, rounded normally to the cent, D40; net = share − GST), the GST as its own row or in the line's row per the line's GST coding. A collection item or Cash Bail with GST splits the same way, the GST always as its own row. A GST row offers only the account codes marked GST code; the officer picks (D41). Account code and cost centre are suggested from the source line; AR may change them and must confirm before Save. Save writes the tags Confirmed with those codes. Source lines: invoice lines; AR3 rows; AR4 rows; AR5 case lines or the Cash Bail case. Remove match sets the allocation's tags to Removed (records kept). The Coding tab stays for review, later edits (an edit returns the tag to Proposed), Add row, Rebuild and Confirm coding; the unmatched part is coded on the bank line (remainder fields).
 
 | Column | Label | Type | Notes |
 |---|---|---|---|
 | `bank_statement` | Bank line | Reference | → `x_ar_bank_statement`. Mandatory. Read-only on form |
 | `allocation` | Allocation | Reference | → `x_ar_allocation`. Read-only on form. Empty for a tag AR added by hand |
-| `source_type` | Source | Choice | Choices: Invoice line (`invoice_line`), GST of an invoice line (`gst`), AR3 row (`ar3`), AR4 row (`ar4`), AR5 case line (`ar5`), Cash Bail case (`cash_bail`), No coding on the source (`none`), Added by AR (`manual`). Read-only on form |
+| `source_type` | Source | Choice | Choices: Invoice line (`invoice_line`), GST of the source line (`gst`), AR3 row (`ar3`), AR4 row (`ar4`), AR5 case line (`ar5`), Cash Bail case (`cash_bail`), No coding on the source (`none`), Added by AR (`manual`). Read-only on form |
 | `invoice_line` | Invoice line | Reference | → `x_ar_invoice_line`. Read-only on form |
 | `collection_item` | Collection item | Reference | → `x_ar_collection_item`. Read-only on form. AR-iii decision 27: replaces the AR3 row, AR4 row and AR5 case line references |
 | `account_code` | Account code | Reference | → `x_ar_account_code` |
@@ -625,6 +626,7 @@ Master data (CCI decision 11, #9 §8): account codes for AR4 allocations with th
 | `code` | Code | String | Mandatory |
 | `description` | Description | String | Mandatory |
 | `gst_treatment` | GST / recovery treatment | Choice | Choices: GST applicable (`gst`), No GST (`no_gst`), Recovery (`recovery`) |
+| `gst_code` | GST code | True/False | D41: offered as the account code of a GST amount. AR keeps the list; the officer picks one when coding |
 | `active` | Active | True/False | Inactive records are not offered in forms (CCI decision 12). Default: true |
 
 ## Portal (project team)

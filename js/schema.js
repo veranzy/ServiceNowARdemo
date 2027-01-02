@@ -126,7 +126,7 @@ const gstFields = (def, { net = true, total = true } = {}) => [
   { key: "gst", name: "gst_amount", label: "GST amount", type: "Currency", readonly: true, help: "Calculated, rounded to the cent (D40)" },
   ...(total ? [{ key: "total", name: "total_amount", label: "Total amount", type: "Currency", readonly: true, help: "Calculated: amount (w/o GST) + GST" }] : [])
 ];
-/** System property x_ar.gst_account_code (BSU decision 38): default account code of a separate GST tag. */
+/** System property x_ar.gst_account_code (BSU decision 38): the GST code suggested first. The officer picks between the GST codes in master data (D41). */
 export const GST_ACCOUNT_CODE = "2310";
 export const PAYMENT_TERM_CHOICES = [["30", "30 days"], ["others", "Others"]];
 
@@ -320,13 +320,14 @@ export const TABLES = {
       { key: "paymentModeId", name: "payment_mode", label: "Payment mode", type: "Reference", ref: "paymentModes", readonly: true, help: "Payment mode equal to the statement line's transaction code (BSU decision 19); empty when none matched (fallback Deposit ID)" }
     ],
     calculated: [
-      { name: "match_state", label: "Match state", type: "Choice", how: "Stored field (BSU decision 37): Unmatched / Part matched / Matched, from Applied allocations; set by the business rule on x_ar_allocation" },
-      { name: "unmatched_amount", label: "Unmatched amount", type: "Currency", how: "Stored field (BSU decision 37): amount − Applied allocations; set by the business rule on x_ar_allocation" },
+      { name: "match_state", label: "Match state", type: "Choice", how: "Stored field (BSU decisions 37 and 42): Unmatched / Part matched / Matched, from Applied allocations plus money coded without an allocation; set by the business rules on x_ar_allocation and x_ar_gl_tag" },
+      { name: "unmatched_amount", label: "Unmatched amount", type: "Currency", how: "Stored field (BSU decisions 37 and 42): amount − Applied allocations − money coded without an allocation (confirmed added tags and the confirmed remainder, both codes set); set by the business rules on x_ar_allocation and x_ar_gl_tag" },
       { name: "coding_state", label: "Coding state", type: "Choice", how: "Stored field (BSU decision 38): Needs coding / Part coded / Coded. Coded = confirmed GL tags (plus the confirmed remainder coding) add up to the amount and each has an account code and a cost centre; set by the business rule on x_ar_gl_tag" },
       { name: "uncoded_amount", label: "Uncoded amount", type: "Currency", how: "Stored field (BSU decision 38): amount − confirmed, fully coded GL tags and remainder" },
       { name: "remainder_account_code", label: "Remainder account code", type: "Reference", how: "BSU decision 38: coding of the unmatched part of the line (default: the payment mode's account code); AR edits it on the Coding tab" },
       { name: "remainder_cost_centre", label: "Remainder cost centre", type: "Reference", how: "BSU decision 38: as above, default from the payment mode's cost centre" },
-      { name: "remainder_state", label: "Remainder coding state", type: "Choice", how: "BSU decision 38: Proposed / Confirmed, as on a GL tag" }
+      { name: "remainder_confirmed_amount", label: "Remainder amount confirmed", type: "Currency", how: "BSU decision 42: the amount the remainder coding was confirmed for; when the remainder is no longer this amount, its state goes back to Proposed" },
+      { name: "remainder_state", label: "Remainder coding state", type: "Choice", how: "BSU decision 38: Proposed / Confirmed, as on a GL tag. Back to Proposed when the remainder amount changes (decision 42)" }
     ]
   },
   uploads: {
@@ -430,7 +431,7 @@ export const TABLES = {
       { key: "gstRate", name: "gst_rate", label: "GST rate", type: "Choice", choices: GST_RATES, readonly: true, help: "D40: from the billing line, the case or the billing schedule; empty when there is no GST" },
       { key: "gst", name: "gst_amount", label: "GST amount", type: "Currency", readonly: true },
       { key: "gstCoding", name: "gst_coding", label: "GST coding", type: "Choice", choices: [["separate", "Separate GST tag"], ["inline", "In the line's tag"]], default: "separate", help: "Owner, 2026-12-20: AR chooses per line. Separate GST tag: the GST part of a matched amount gets its own GL tag (GST account code and cost centre). In the line's tag: the GST stays in the line's tag, with the line's codes" },
-      { key: "gstAccountCode", name: "gst_account_code", label: "GST account code", type: "Reference", ref: "accountCodes", help: "Used when GST coding = Separate GST tag. Default: system property x_ar.gst_account_code (GST output tax)" },
+      { key: "gstAccountCode", name: "gst_account_code", label: "GST account code", type: "Reference", ref: "accountCodes", help: "Used when GST coding = Separate GST tag. Reference qualifier: active account codes marked GST code (D41); the officer decides. Suggested first: system property x_ar.gst_account_code" },
       { key: "gstCostCentre", name: "gst_cost_centre", label: "GST cost centre", type: "Reference", ref: "costCentres", help: "Used when GST coding = Separate GST tag. Default: the line's cost centre" },
       { key: "total", name: "total_amount", label: "Total amount", type: "Currency", readonly: true },
       { key: "lineId", name: "billing_line", label: "Billing line", type: "Reference", ref: "lines", readonly: true }
@@ -442,11 +443,11 @@ export const TABLES = {
   // BSU decision 38 (owner, 2026-12-20), amended 2026-12-30 (decision 40): GL coding is chosen on New allocation.
   glTags: {
     table: `${SCOPE}_gl_tag`, label: "GL tag", plural: "GL tags", display: "number",
-    note: "GL tags of a bank line (BSU decisions 38 and 40). On New allocation the matched amount is split over the target's source lines (largest remainder, so the tags add up to the cent); an invoice line's share splits into net and GST (GST worked out first, rounded normally to the cent, D40; net = share − GST), the GST as its own row or in the line's row per the line's GST coding. Account code and cost centre are suggested from the source line; AR may change them and must confirm before Save. Save writes the tags Confirmed with those codes. Source lines: invoice lines; AR3 rows; AR4 rows; AR5 case lines or the Cash Bail case. Remove match sets the allocation's tags to Removed (records kept). The Coding tab stays for review, later edits (an edit returns the tag to Proposed), Add row, Rebuild and Confirm coding; the unmatched part is coded on the bank line (remainder fields).",
+    note: "GL tags of a bank line (BSU decisions 38 and 40). On New allocation the matched amount is split over the target's source lines (largest remainder, so the tags add up to the cent); an invoice line's share splits into net and GST (GST worked out first, rounded normally to the cent, D40; net = share − GST), the GST as its own row or in the line's row per the line's GST coding. A collection item or Cash Bail with GST splits the same way, the GST always as its own row. A GST row offers only the account codes marked GST code; the officer picks (D41). Account code and cost centre are suggested from the source line; AR may change them and must confirm before Save. Save writes the tags Confirmed with those codes. Source lines: invoice lines; AR3 rows; AR4 rows; AR5 case lines or the Cash Bail case. Remove match sets the allocation's tags to Removed (records kept). The Coding tab stays for review, later edits (an edit returns the tag to Proposed), Add row, Rebuild and Confirm coding; the unmatched part is coded on the bank line (remainder fields).",
     fields: [
       { key: "depositId", name: "bank_statement", label: "Bank line", type: "Reference", ref: "deposits", mandatory: true, readonly: true },
       { key: "allocId", name: "allocation", label: "Allocation", type: "Reference", ref: "allocations", readonly: true, help: "Empty for a tag AR added by hand" },
-      { key: "sourceType", name: "source_type", label: "Source", type: "Choice", choices: [["invoice_line", "Invoice line"], ["gst", "GST of an invoice line"], ["ar3", "AR3 row"], ["ar4", "AR4 row"], ["ar5", "AR5 case line"], ["cash_bail", "Cash Bail case"], ["none", "No coding on the source"], ["manual", "Added by AR"]], readonly: true },
+      { key: "sourceType", name: "source_type", label: "Source", type: "Choice", choices: [["invoice_line", "Invoice line"], ["gst", "GST of the source line"], ["ar3", "AR3 row"], ["ar4", "AR4 row"], ["ar5", "AR5 case line"], ["cash_bail", "Cash Bail case"], ["none", "No coding on the source"], ["manual", "Added by AR"]], readonly: true },
       { key: "invLineId", name: "invoice_line", label: "Invoice line", type: "Reference", ref: "invLines", readonly: true },
       { key: "colItemId", name: "collection_item", label: "Collection item", type: "Reference", ref: "colItems", readonly: true, help: "AR-iii decision 27: replaces the AR3 row, AR4 row and AR5 case line references" },
       { key: "accountCode", name: "account_code", label: "Account code", type: "Reference", ref: "accountCodes" },
@@ -630,6 +631,7 @@ export const TABLES = {
       { key: "code", name: "code", label: "Code", type: "String", mandatory: true },
       { key: "name", name: "description", label: "Description", type: "String", mandatory: true, wide: true },
       { key: "treatment", name: "gst_treatment", label: "GST / recovery treatment", type: "Choice", choices: [["gst", "GST applicable"], ["no_gst", "No GST"], ["recovery", "Recovery"]] },
+      { key: "gstCode", name: "gst_code", label: "GST code", type: "True/False", default: false, help: "D41: offered as the account code of a GST amount. AR keeps the list; the officer picks one when coding" },
       { key: "active", name: "active", label: "Active", type: "True/False", default: true, help: "Inactive records are not offered in forms (CCI decision 12)" }
     ]
   },

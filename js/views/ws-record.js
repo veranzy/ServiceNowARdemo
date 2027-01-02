@@ -10,7 +10,7 @@ import { BANKS, gstText } from "../schema.js";
 import { acctType, bsuPage } from "./bsu.js";
 import { acceptedAll, acceptedOf, matchOf } from "../allocations.js";
 import { allocate, candidateList, depositCandidates, targetById } from "../matching.js";
-import { codingOf, codingRows, invLinesOf, planTags } from "../gltags.js";
+import { codingOf, codingRows, gstCodes, invLinesOf, planTags } from "../gltags.js";
 import { reqCustName, custName, ctrNo, daysLabel, fieldHtml, icon, initials, invChip, invMoney, meterRow, depositChip, depositMoney, refLink, relatedTable, reqChip, sn } from "./common.js";
 
 import { LISTS, CODING_FILTERS, acCode, ccCode, vaseLink, allocRows, itemChip, codingChip, depositGroups, filterOf, REQ_FORM_LISTS, agingOf, giroChip, giroCaseChip, ctrTypeChip, ctrStatusChip, issuedOf, mine } from "./ws-lists.js";
@@ -162,7 +162,7 @@ const LAYOUT = {
     ["GIRO", ["giroStatus", "giroCaseId"]]],   // CCI decision 22: Documents (bulk upload) section removed
   costCentres: [["Cost centre", ["code", "name", "department", "active"]]],
   reconAccounts: [["Recon account", ["name", "number", "accountType", "forms", "department", "assignmentGroup", "officer", "active"]]],
-  accountCodes: [["Account code", ["code", "name", "treatment", "active"]]],
+  accountCodes: [["Account code", ["code", "name", "treatment", "gstCode", "active"]]],
   contacts: [["Billing contact", ["customerId", "requestor", "department", "name", "email", "phone", "address", "requestId", "active"]]],
   documents: [["Customer document", ["number", "customerId", "requestor", "docType", "fileName", "contractId", "department", "requestId", "received"]]],
   schedules: [["Billing schedule", ["number", "contractId", "customerId", "department", "desc", "frequency", "amount", "gstOption", "gstRate", "firstDate", "lastDate", "firstAmount", "lastAmount", "requestId"]]],
@@ -264,7 +264,7 @@ function ribbon(table, rec, tab) {
       w("Due", esc(rec.due || "—"), rec.state === "issued" && m.open > 0 ? `<span class="${m.late ? "bad" : ""}">${esc(daysLabel(rec.due))}</span>` : "")];
   } else if (table === "deposits") { const m = depositMoney(rec);
     const c = codingOf(rec);   // BSU decision 38
-    ws = [w("Amount", `SGD ${fmt(rec.amount)}`), w("Matched", `SGD ${fmt(m.applied)}`, "", bar(m.applied, rec.amount, "var(--ok)")), w("Unmatched", `<span class="${m.unapplied ? "bad" : ""}">SGD ${fmt(m.unapplied)}</span>`),
+    ws = [w("Amount", `SGD ${fmt(rec.amount)}`), w("Matched", `SGD ${fmt(m.matched)}`, m.direct ? `SGD ${fmt(m.direct)} by GL coding only` : "", bar(m.matched, rec.amount, "var(--ok)")), w("Unmatched", `<span class="${m.unapplied ? "bad" : ""}">SGD ${fmt(m.unapplied)}</span>`),
       w("Coded", `SGD ${fmt(c.coded)}`, c.state, bar(c.coded, rec.amount, "var(--ok)"))];
   } else if (table === "customers") { const r = rollup(issuedOf(rec.id));
     ws = [w("Open AR", `SGD ${fmt(r.open)}`), w("Overdue", `<span class="${r.overdue ? "bad" : ""}">SGD ${fmt(r.overdue)}</span>`), w("Contracts", String(S.contracts.filter(k => k.customerId === rec.id && !isShell(k)).length), `${S.contracts.filter(k => k.customerId === rec.id && isShell(k)).length} no-contract shell(s)`),
@@ -555,7 +555,7 @@ function related(table, rec) {
 }
 
 // ---------- BSU decision 38: GL tagging at bank line level ----------
-const opts = (ref, v) => `<option value="">-- None --</option>${(ref === "accountCodes" ? S.accountCodes.filter(a => a.active || a.id === v).map(a => [a.id, `${a.code} · ${a.name}`]) : S.costCentres.filter(c => c.active || c.id === v).map(c => [c.id, `${c.code} · ${c.name}`])).map(([k, l]) => `<option value="${esc(k)}"${k === v ? " selected" : ""}>${esc(l)}</option>`).join("")}`;
+const opts = (ref, v) => `<option value="">-- None --</option>${(ref === "gstCodes" ? gstCodes(v).map(a => [a.id, `${a.code} · ${a.name}`]) : ref === "accountCodes" ? S.accountCodes.filter(a => a.active || a.id === v).map(a => [a.id, `${a.code} · ${a.name}`]) : S.costCentres.filter(c => c.active || c.id === v).map(c => [c.id, `${c.code} · ${c.name}`])).map(([k, l]) => `<option value="${esc(k)}"${k === v ? " selected" : ""}>${esc(l)}</option>`).join("")}`;
 const tagState = st => `<span class="chip ${st === "confirmed" ? "c-ok" : "c-warn"}">${st === "confirmed" ? "Confirmed" : "Proposed"}</span>`;
 const SRC = Object.fromEntries(TABLES.glTags.fields.find(f => f.key === "sourceType").choices);
 /** Coding tab on the bank line: its GL tags (from the matches), the unmatched part, Add row, Rebuild from matches, Confirm coding. */
@@ -563,11 +563,11 @@ function codingTab(p) {
   const c = codingOf(p), id = p.id, rows = c.tags;
   const sel = (attr, ref, v, lab) => `<select data-${attr} aria-label="${esc(lab)}">${opts(ref, v)}</select>`;
   const body = rows.map(t => `<tr><td>${esc(t.label || SRC[t.sourceType])}<span class="desc">${esc(SRC[t.sourceType])}${t.edited && t.sourceType !== "manual" ? " · edited" : ""}</span></td>
-      <td>${sel(`glt="${t.id}:accountCode"`, "accountCodes", t.accountCode, "Account code")}</td><td>${sel(`glt="${t.id}:costCentre"`, "costCentres", t.costCentre, "Cost centre")}</td>
+      <td>${sel(`glt="${t.id}:accountCode"`, t.sourceType === "gst" ? "gstCodes" : "accountCodes", t.accountCode, "Account code")}</td><td>${sel(`glt="${t.id}:costCentre"`, "costCentres", t.costCentre, "Cost centre")}</td>
       <td class="num">${t.sourceType === "manual" ? `<input type="number" step="0.01" min="0" inputmode="decimal" data-glt="${t.id}:amount" value="${t.amount ? (t.amount / 100).toFixed(2) : ""}" aria-label="Amount" style="width:7.5em">` : `<span class="mono">${fmt(t.amount)}</span>`}</td>
       <td>${tagState(t.state)}</td><td>${t.sourceType === "manual" ? `<button type="button" class="linkish small" data-gldel="${t.id}">Remove</button>` : ""}</td></tr>`).join("");
-  const rem = c.rem > 0 ? `<tr><td>Unmatched part<span class="desc">${c.rc.fromMode ? "Payment mode default" : S.remCoding[id] ? "Coded by AR" : "No payment mode default"}</span></td>
-      <td>${sel(`glrem="${id}:accountCode"`, "accountCodes", c.rc.accountCode, "Account code, unmatched part")}</td><td>${sel(`glrem="${id}:costCentre"`, "costCentres", c.rc.costCentre, "Cost centre, unmatched part")}</td>
+  const rem = c.rem > 0 ? `<tr><td>${c.rc.state === "confirmed" ? "Coded without an allocation" : "Unallocated part"}<span class="desc">${c.rc.state === "confirmed" ? "Counts as matched" : c.rc.fromMode ? "Payment mode default" : S.remCoding[id] ? "Coded by AR" : "No payment mode default"}</span></td>
+      <td>${sel(`glrem="${id}:accountCode"`, "accountCodes", c.rc.accountCode, "Account code, unallocated part")}</td><td>${sel(`glrem="${id}:costCentre"`, "costCentres", c.rc.costCentre, "Cost centre, unallocated part")}</td>
       <td class="num"><span class="mono">${fmt(c.rem)}</span></td><td>${tagState(c.rc.state)}</td><td></td></tr>` : "";
   const over = c.rem < 0 ? `<p class="notice err small">The GL tags add up to SGD ${fmt(-c.rem)} more than the bank line. Lower an added row.</p>` : "";
   const html = `<section class="rel"${sn("RL-DEP-GLT")}><header><h3>Coding <span class="count">${rows.length}</span></h3>
@@ -575,7 +575,7 @@ function codingTab(p) {
     <p class="small"${sn("GLT-METER")}>Coded <b>SGD ${fmt(c.coded)}</b> of SGD ${fmt(p.amount)} ${codingChip(p)}</p>${meterRow("", c.coded, p.amount, "var(--ok)")}${over}
     <div class="tablewrap"><table><thead><tr><th>Source</th><th>Account code</th><th>Cost centre</th><th class="num">Amount</th><th>State</th><th></th></tr></thead>
     <tbody>${body}${rem}${!body && !rem ? `<tr><td colspan="6" class="empty small">Nothing to code.</td></tr>` : ""}</tbody></table></div>
-    <p class="muted small">GL tags are made when a match is saved, with the codes AR confirmed on New allocation. The unmatched part is coded here. Changing a code sets the row back to Proposed. Rebuild remakes the match rows from today's source lines.</p></section>`;
+    <p class="muted small">GL tags are made when a match is saved, with the codes AR confirmed on New allocation. Money with no allocation is coded here: choose both codes and use Confirm coding, and it counts as matched. Changing a code sets the row back to Proposed, and money with no allocation is then unmatched again. Rebuild remakes the match rows from today's source lines.</p></section>`;
   return sec("RL-DEP-GLT", "Coding", rows.length, html);
 }
 /** BSU decision 40: GL coding on the New allocation form. Same split as before; AR edits the suggested codes and confirms. */
@@ -586,14 +586,14 @@ function glPreview(v, tab) {
   if (!vase && !(v.requestId && recById("requests", v.requestId)?.colCategory === "cash_bail")) return `<section class="rel"${sn("ALC-GLPREV")}><header><h3>GL coding</h3></header><p class="muted small">Choose the ${v.invoiceId ? "invoice line" : "collection item"} to see the GL coding for this match.</p></section>`;
   const amt = typeof v.amount === "number" && v.amount > 0 ? v.amount : Math.min(depositMoney(p).unapplied, vase ? vaseDue(vase) : invoiceState(t).open);
   const planned = { invoiceId: v.invoiceId, invLineId: v.invLineId, requestId: v.requestId, colItemId: v.colItemId, amount: amt };
-  const tags = codingRows(planned, tab?.vals?.glRows);
+  const tags = codingRows(planned, tab?.vals?.glRows), sug = planTags(planned);
   if (tab) (tab.vals ||= {}).glRows = tags.map(x => ({ ...x }));
   const sel = (i, k, ref, val, lab) => `<select id="glalc-${i}-${k}" data-glalc="${i}:${k}" aria-label="${esc(lab)}">${opts(ref, val)}</select>`;
   return `<section class="rel"${sn("ALC-GLPREV")}><header><h3>GL coding <span class="count">${tags.length}</span></h3></header>
     <div class="tablewrap"><table><thead><tr><th>Source</th><th>Account code</th><th>Cost centre</th><th class="num">Amount</th></tr></thead><tbody>
-    ${tags.map((x, i) => `<tr><td>${esc(x.label)}<span class="desc">${esc(SRC[x.sourceType])}</span></td><td>${sel(i, "accountCode", "accountCodes", x.accountCode, "Account code")}</td><td>${sel(i, "costCentre", "costCentres", x.costCentre, "Cost centre")}</td><td class="num mono">${fmt(x.amount)}</td></tr>`).join("") || `<tr><td colspan="4" class="empty small">No coding rows.</td></tr>`}
+    ${tags.map((x, i) => `<tr><td>${esc(x.label)}<span class="desc">${esc(SRC[x.sourceType])}${sug[i].accountCode && sug[i].accountCode !== x.accountCode ? ` · changed, suggested ${esc(acCode(sug[i].accountCode))}` : ""}</span></td><td>${sel(i, "accountCode", x.sourceType === "gst" ? "gstCodes" : "accountCodes", x.accountCode, "Account code")}</td><td>${sel(i, "costCentre", "costCentres", x.costCentre, "Cost centre")}</td><td class="num mono">${fmt(x.amount)}</td></tr>`).join("") || `<tr><td colspan="4" class="empty small">No coding rows.</td></tr>`}
     </tbody><tfoot><tr><th colspan="3">Total</th><td class="num mono">${fmt(tags.reduce((s, x) => s + x.amount, 0))}</td></tr></tfoot></table></div>
-    <p class="muted small">Split of the matched amount. Account code and cost centre are suggested from the invoice line or collection item. GST follows each invoice line's GST coding. Change a code if needed, then confirm.</p>
+    <p class="muted small">Split of the matched amount. The main account code and cost centre come from the AR form as a suggestion; you can change them. GST follows each invoice line's GST coding. On a GST row, choose the GST code that applies. Change a code if needed, then confirm.</p>
     <label class="fcheck glconf"${sn("ALC-GLCONF")}><input type="checkbox" id="glCodingConfirmed" data-glalcok${tab?.vals?.glCodingConfirmed ? " checked" : ""}> <span>I confirm this GL coding</span></label></section>`;
 }
 

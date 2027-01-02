@@ -7,7 +7,7 @@ import { COLLECTION_FORMS } from "./schema.js";
 import { S } from "./state.js";
 import { digitRuns } from "./util.js";
 import { render } from "./views/app.js";
-import { tagAllocation, untagAll, untagAllocation } from "./gltags.js";
+import { directCoded, tagAllocation, untagAll, untagAllocation } from "./gltags.js";
 
 // Only issued invoices can be matched to BSU deposits (drafts and cancelled invoices are excluded).
 const issued = () => S.invoices.filter(i => i.state === "issued");
@@ -43,7 +43,7 @@ export function removeAllocation(pid, idx) {
   return gone;
 }
 
-export function remainingToApply(p, m) { return p.amount - (m && m.status === "accepted" ? m.allocations.reduce((s, a) => s + a.amount, 0) : 0); }
+export function remainingToApply(p, m) { return p.amount - (m && m.status === "accepted" ? m.allocations.reduce((s, a) => s + a.amount, 0) : 0) - (p.id === "g" ? 0 : directCoded(p)); }   // D42: money coded without a match is taken ("g": the Deposit ID page's stand-in line, already net)
 
 export function signals(p, i, open, toApply) {
   const refD = new Set(digitRuns(p.reference));

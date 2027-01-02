@@ -9,6 +9,8 @@ import { uid } from "./util.js";
 
 const acByCode = code => S.accountCodes.find(a => a.code === code)?.id || null;
 export const gstAccountId = () => acByCode(GST_ACCOUNT_CODE);
+/** Account codes AR keeps as GST codes (master data, D41): the choices for a GST row. `cur` stays offered when it is no longer one. */
+export const gstCodes = cur => S.accountCodes.filter(a => (a.active && a.gstCode) || a.id === cur);
 const num = (prefix, list) => prefix + String(list.reduce((m, r) => Math.max(m, +(String(r.number || "").replace(/\D/g, "")) || 0), 1000) + 1).padStart(7, "0");
 
 /** Split `total` cents over `weights` in proportion, largest remainder first, so the parts add up to `total` exactly. */
@@ -64,11 +66,15 @@ export function planTags(a) {
     return out;
   }
   const r = caseOf(a.requestId); if (!r) return out;
+  // D41: the main code comes from the form's row; its GST gets a row of its own, coded to the GST code the officer picks
+  const addWithGst = (type, share, line, o) => { const g = gstPart(share, line);
+    add(type, share - g, o);
+    add("gst", g, { ...o, accountCode: gstAccountId(), label: `${o.label} GST` }); };
   // AR-iii decision 27 / BSU decision 39: the allocation fills one collection item; its tag takes that item's codes
   const its = S.colItems.filter(x => x.requestId === r.id && (!a.colItemId || x.id === a.colItemId)).sort((p, q) => p.seq - q.seq);
-  if (r.colCategory === "cash_bail") add("cash_bail", amount, { accountCode: r.bailAccountCode, costCentre: r.bailCostCentre, label: `${r.number} Cash Bail` });
+  if (r.colCategory === "cash_bail") addWithGst("cash_bail", amount, gstCalc(r.bailAmount, r.gstOption || "none", r.gstRate), { accountCode: r.bailAccountCode, costCentre: r.bailCostCentre, label: `${r.number} Cash Bail` });
   else if (!its.length) add("none", amount, { label: `${r.number} (no coding on the case)` });
-  else splitPro(amount, its.map(x => x.amount)).forEach((share, i) => add(its[i].itemType, share, { accountCode: its[i].accountCode === "other" ? null : its[i].accountCode, costCentre: its[i].costCentre, colItemId: its[i].id,
+  else splitPro(amount, its.map(x => x.amount)).forEach((share, i) => addWithGst(its[i].itemType, share, { total: its[i].amount, gst: its[i].gst || 0 }, { accountCode: its[i].accountCode === "other" ? null : its[i].accountCode, costCentre: its[i].costCentre, colItemId: its[i].id,
     label: `${its[i].number} (${r.number} row ${its[i].seq})${its[i].accountCode === "other" ? ` (Others: ${its[i].accountCodeOther || "—"})` : ""}` }));
   return out;
 }
@@ -103,10 +109,16 @@ export function rebuildTags(pid) {
 
 export const liveTags = pid => S.glTags.filter(t => t.depositId === pid && t.state !== "removed");
 const pmOf = p => S.paymentModes.find(m => m.id === p.paymentModeId);
-/** The coding of a line's unmatched part: what AR set, else the payment mode's default (BSU open question 11 answered). */
+const remOf = p => p.amount - liveTags(p.id).reduce((s, t) => s + t.amount, 0);
+/** Money coded without an allocation (D42): confirmed rows AR added and the confirmed remainder, each with both codes. It counts as matched. */
+export function directCoded(p) {
+  const rem = remOf(p), rc = remCodingOf(p);
+  return Math.max(0, liveTags(p.id).filter(t => !t.allocId && t.state === "confirmed" && coded(t)).reduce((s, t) => s + t.amount, 0) + (rem > 0 && rc.state === "confirmed" && coded(rc) ? rem : 0));
+}
+/** The coding of a line's rest (no allocation, no added row). A confirmation holds for the amount it was given for: if that changes, e.g. a match is removed, AR confirms again (D42). What AR set, else the payment mode's default (BSU open question 11 answered). */
 export function remCodingOf(p) {
   const own = S.remCoding[p.id], pm = pmOf(p);
-  return own || { accountCode: pm?.accountCode || null, costCentre: pm?.costCentre || null, state: "proposed", fromMode: !!(pm?.accountCode || pm?.costCentre) };
+  return (own && own.state === "confirmed" && own.amount !== remOf(p) ? { ...own, state: "proposed" } : own) || { accountCode: pm?.accountCode || null, costCentre: pm?.costCentre || null, state: "proposed", fromMode: !!(pm?.accountCode || pm?.costCentre) };
 }
 /** Coding state of a bank line (stored fields coding_state / uncoded_amount in the build). */
 export function codingOf(p) {
@@ -118,12 +130,12 @@ export function codingOf(p) {
 /** UI action Confirm coding: every tag with both codes (and the remainder, if coded) becomes Confirmed. Returns what is still missing. */
 export function confirmCoding(pid) {
   const p = S.deposits.find(x => x.id === pid); if (!p) return { missing: 0 };
+  const over = -codingOf(p).rem; if (over > 0) return { missing: 0, over };   // nothing is confirmed while the rows add up to more than the line (D42)
   let missing = 0;
   for (const t of liveTags(pid)) { if (coded(t)) t.state = "confirmed"; else missing++; }
   const c = codingOf(p);
-  if (c.rem > 0) { if (coded(c.rc)) S.remCoding[pid] = { ...c.rc, state: "confirmed", fromMode: false }; else missing++; }
-  if (c.rem < 0) missing++;
-  return { missing, over: c.rem < 0 ? -c.rem : 0 };
+  if (c.rem > 0) { if (coded(c.rc)) S.remCoding[pid] = { ...c.rc, amount: c.rem, state: "confirmed", fromMode: false }; else missing++; }
+  return { missing, over: 0 };
 }
 /** AR edits a tag (account code, cost centre, or the amount of a row AR added): back to Proposed, flagged as edited. */
 export function editTag(id, field, value) {

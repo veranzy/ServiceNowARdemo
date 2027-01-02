@@ -161,9 +161,10 @@ All GL tagging is done on the bank line. Diagrams: [`docs/diagrams/proposals/bsu
    - **Invoice:** its invoice lines (CCI decision 26). A line with GST splits its share into net and GST: GST = share × line GST ÷ line total, rounded
      to the cent (D40); net = share − GST. The GST is a **separate tag** (the line's GST account code and cost centre; defaults: system property
      `x_ar.gst_account_code` = 2310 GST output tax, and the line's cost centre) or stays **in the line's tag**, per the line's *GST coding*.
-   - **Collections case:** AR3 rows, AR4 rows (*Others* gives no code), AR5 case lines, or the Cash Bail case's codes (AR-iii decision 26). No rows: one tag without codes.
+     The GST row lists only the account codes marked *GST code* in master data; the officer picks (decision 41).
+   - **Collections case:** AR3 rows, AR4 rows (*Others* gives no code), AR5 case lines, or the Cash Bail case's codes (AR-iii decision 26). GST on them gets its own GST row (decision 41). No rows: one tag without codes.
    - Example: S$ 2,180 pays 40% of a S$ 5,450 invoice (line 1 3,000 + GST 270; line 2 2,000 + GST 180) → line 1 net 1,200 and GST 108, line 2 net 800 and GST 72.
-2. **Remainder:** the unmatched part of a line is coded on the bank line (remainder account code, cost centre, state), defaulting to the payment mode's
+2. **Remainder (decision 42):** once AR confirms its coding, this money counts as matched although no invoice or case is paid. The unallocated part of a line is coded on the bank line (remainder account code, cost centre, state), defaulting to the payment mode's
    account code and cost centre (open question 11 answered).
 3. **Coding tab** on the bank line (`RL-DEP-GLT`): source, account code, cost centre, amount, state per tag, then the unmatched part. Used for review and later edits. Changing a code sets the
    row back to Proposed and flags it edited. *Add row* (`UA-GLT-add`) adds a tag taking part of the remainder; *Rebuild from matches* (`UA-GLT-rebuild`)

@@ -467,9 +467,10 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `ALC.request` | x_ar_allocation.request · Reference → x_ar_request · Set instead of Invoice when the deposit is matched to a Collections case (reference qualifier: ar_form = COL, the Collections form for AR-iii, AR-iv, AR-v; D29, D30) |
 | `ALC.collection_item` | x_ar_allocation.collection_item · Reference → x_ar_collection_item · BSU decision 39: the vase this allocation fills (AR-iii decision 27). Empty only for AR-v Cash Bail, which is still matched at case level until its table is defined |
 | `ALC.amount` | x_ar_allocation.amount · Currency |
-| `ALC.state` | x_ar_allocation.state · Choice |
+| `ALC.state` | x_ar_allocation.state · Choice · read-only |
 | `ALC.exception` | x_ar_allocation.exception · Choice |
 | `ALC.reason` | x_ar_allocation.reason · String (1000) |
+| `ALC.amend_reason` | x_ar_allocation.amend_reason · String (1000) · BSU decision 43: mandatory on Amend (UI policy on the amend form, checked again on Save); holds the latest reason. The audit history keeps every earlier reason and value |
 | `CAL.ar_request` | x_ar_collection_allocation.ar_request · Reference → x_ar_request · read-only |
 | `CAL.row_number` | x_ar_collection_allocation.row_number · Integer · read-only |
 | `CAL.description` | x_ar_collection_allocation.description · String · mandatory |
@@ -936,7 +937,7 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | ID | ServiceNow |
 |---|---|
 | `GLT.bank_statement` | x_ar_gl_tag.bank_statement · Reference → x_ar_bank_statement · mandatory · read-only |
-| `GLT.allocation` | x_ar_gl_tag.allocation · Reference → x_ar_allocation · read-only · Empty for a tag AR added by hand |
+| `GLT.allocation` | x_ar_gl_tag.allocation · Reference → x_ar_allocation · read-only · Empty for money coded without an allocation: a row AR added, or the unallocated part of the bank line (BSU decision 43) |
 | `GLT.source_type` | x_ar_gl_tag.source_type · Choice · read-only |
 | `GLT.invoice_line` | x_ar_gl_tag.invoice_line · Reference → x_ar_invoice_line · read-only |
 | `GLT.collection_item` | x_ar_gl_tag.collection_item · Reference → x_ar_collection_item · read-only · AR-iii decision 27: replaces the AR3 row, AR4 row and AR5 case line references |
@@ -944,7 +945,10 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `GLT.cost_centre` | x_ar_gl_tag.cost_centre · Reference → x_ar_cost_centre |
 | `GLT.amount` | x_ar_gl_tag.amount · Currency |
 | `GLT.state` | x_ar_gl_tag.state · Choice · read-only |
+| `GLT.suggested_account_code` | x_ar_gl_tag.suggested_account_code · Reference → x_ar_account_code · read-only · BSU decision 43: the code from the AR form's row, the GST code suggested first, or the payment mode; kept beside the code the officer chose |
+| `GLT.suggested_cost_centre` | x_ar_gl_tag.suggested_cost_centre · Reference → x_ar_cost_centre · read-only · BSU decision 43: as above |
 | `GLT.edited` | x_ar_gl_tag.edited · True/False · read-only |
+| `GLT.amend_reason` | x_ar_gl_tag.amend_reason · String (1000) · BSU decision 43: mandatory on Amend (UI policy on the amend form, checked again on Save); holds the latest reason. The audit history keeps every earlier reason and value |
 
 ## Collection item
 
@@ -986,7 +990,7 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `CLI.amount_due` | Stored column Amount due (BSU decision 39): amount − Applied allocations to the collection item |
 | `CLI.item_label` | Calculated column Item: the item's Collection Type (AR-iii), Description (AR-iv) or Case Number (AR-v) |
 | `DEP.coding_state` | Stored column Coding (BSU decision 38): Needs coding / Part coded / Coded, kept by the business rule on x_ar_gl_tag |
-| `DEP.uncoded_amount` | Stored column Uncoded (BSU decision 38): amount − confirmed, fully coded GL tags and remainder |
+| `DEP.uncoded_amount` | Stored column Uncoded (BSU decision 38): amount − confirmed, fully coded GL tags |
 | `DEP.gl_tag_count` | Calculated column GL tags (BSU decision 38): number of the line's GL tags that are not Removed |
 | `BSU.lines_coded` | Calculated column Lines coded (BSU decision 38): xx/yy, lines with coding state Coded / lines with this Deposit ID |
 | `INV.amount_due` | Calculated: amount − matched BSU deposits |
@@ -1054,7 +1058,7 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `RL-BSU-DEP` | Related list: x_ar_bank_statement where bsu = this statement upload |
 | `RL-BNK-BSU` | Related list: sc_req_item where bank_account = this bank account |
 | `RL-BNK-DEP` | Related list: x_ar_bank_statement where bank_account = this bank account |
-| `RL-DEP-GLT` | Related list: x_ar_gl_tag where bank_statement (tab Coding: GL tags, BSU decisions 38 and 40: review, later edits, remainder, Add row, Rebuild, Confirm coding) = this bsu deposit |
+| `RL-DEP-GLT` | Related list: x_ar_gl_tag where bank_statement (tab Coding: GL tags, BSU decisions 38 and 40: and 43: review, Amend, unallocated money, Add row, Rebuild, Confirm coding) = this bsu deposit |
 | `RL-REQ-CLI` | Related list: x_ar_collection_item where ar_request (tab Collection items, AR-iii decision 27) = this ar request |
 | `RL-IVL-ALC` | Related list: x_ar_allocation where invoice_line (tab Allocations: what fills the line, BSU decision 39) = this invoice line |
 | `RL-CLI-ALC` | Related list: x_ar_allocation where collection_item (tab Allocations, BSU decision 39) = this collection item |
@@ -1070,10 +1074,14 @@ Generated from `js/notes.js` and `js/schema.js` by `node tools/notes.mjs`.
 | `UA-CLI-newalloc` | UI action: New allocation on the collection item's Allocations tab (BSU decision 39): opens New allocation with the case and the item filled in |
 | `UA-CLI-save` | UI action: Save (update) on the collection item (AR-iii decision 27): State, Assigned to, Account Code, Other account code, Cost Centre |
 | `UA-IVL-save` | UI action: Save (update) on the invoice line (CCI decision 26): Description, Account code, Cost centre, GST coding, GST account code, GST cost centre. Existing GL tags keep their codes until AR rebuilds them on the bank line |
-| `UA-GLT-add` | UI action: Add row on the bank line's Coding tab (BSU decision 38): inserts an x_ar_gl_tag with source Added by AR, amount 0, no codes; AR enters the amount (taken from the unmatched part) and codes |
-| `UA-GLT-rebuild` | UI action: Rebuild from matches on the bank line's Coding tab (BSU decision 38, kept by 40): the line's GL tags from allocations are set to Removed and made again from the current source lines (invoice lines, Collections lines), state Proposed; tags added by AR stay |
-| `UA-GLT-confirm` | UI action: Confirm coding on the bank line's Coding tab (BSU decision 38, kept by 40): every GL tag with an account code and a cost centre, and the remainder coding when set, becomes Confirmed; rows without both codes stay Proposed and are reported. Used after an edit, Add row, Rebuild, or for the unmatched remainder |
-| `UA-DEP-setcoding` | UI action: Set coding on the Coding review list (BSU decision 38): one account code and cost centre (active master data) applied as the remainder coding of every bank line in the list as filtered and searched; state Proposed. List action (declarative action on the list) with a modal for the two references |
+| `UA-GLT-add` | UI action: Add row on the bank line's Coding tab (BSU decision 38): inserts an x_ar_gl_tag with source Added by AR, amount 0, no codes; AR enters the amount (taken from the unallocated part) and codes |
+| `UA-GLT-rebuild` | UI action: Rebuild from matches on the bank line's Coding tab (BSU decision 38, changed by 43): updates the GL tags of the applied allocations from today's source lines, on the same records. Codes the officer chose stay; a row whose suggestion or amount changed goes back to Proposed. Tags with no allocation are not touched |
+| `UA-ALC-amend` | UI action: Amend on an applied allocation (BSU decision 43; Allocations tabs and the allocation record): opens the allocation form filled with its values. AR may change the invoice line or collection item, the allocation value and the codes; the bank line is read-only; Reason for amendment is mandatory and the GL coding is confirmed again. Save updates the same x_ar_allocation and its x_ar_gl_tag records; this allocation's own money counts as free in the limits |
+| `UA-GLT-amend` | UI action: Amend on a Confirmed GL tag (BSU decision 43, Coding tab): opens the row for editing: account code, cost centre, and the amount when it has no allocation |
+| `UA-GLT-amendsave` | UI action: Save amendment on a GL tag (BSU decision 43): mandatory Reason for amendment; updates the same x_ar_gl_tag, which stays Confirmed; sys_audit keeps the old values. An amount can't be more than the tag's own amount plus the unallocated part |
+| `UA-GLT-remove` | UI action: Remove on a GL tag with no allocation (BSU decision 43): state Removed, record kept; its money is unmatched again |
+| `UA-GLT-confirm` | UI action: Confirm coding on the bank line's Coding tab (BSU decisions 38, 43): every GL tag with an account code and a cost centre becomes Confirmed; the unallocated part, when coded, becomes a Confirmed tag for its amount at that time. Rows without both codes stay Proposed and are reported. Nothing is confirmed while the rows add up to more than the bank line |
+| `UA-DEP-setcoding` | UI action: Set coding on the Coding review list (BSU decision 38): one account code and cost centre (active master data) applied to the unallocated part (Proposed GL tag) of every bank line in the list as filtered and searched; state Proposed. List action (declarative action on the list) with a modal for the two references |
 | `UA-PT-addrefund` | UI action: AR-ii: Add More in the Reason for Refund multi-row set (max 5 rows, AR-ii decision 3) |
 | `UA-RFT-save` | UI action: Save (update) on the AR2 task: State, Assigned to |
 | `UA-PYT-save` | UI action: Save (update) on the AR10 task: State, Assigned to |

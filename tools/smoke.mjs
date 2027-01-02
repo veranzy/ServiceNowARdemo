@@ -18,7 +18,7 @@ globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => {
 const { cents, fmt } = await import("../js/util.js");
 const { parseCSV } = await import("../js/io.js");
 const { parseStatement } = await import("../js/bsu.js");
-const { allocate, remainingToApply, removeAllocation } = await import("../js/matching.js");
+const { allocate, amendAllocation, remainingToApply, removeAllocation } = await import("../js/matching.js");
 const { matchOf } = await import("../js/allocations.js");
 const { saveRecord } = await import("../js/records.js");
 const { S } = await import("../js/state.js");
@@ -47,7 +47,7 @@ test("parseCSV reads quoted commas", () => {
 // D40: GST given in three ways, rounded half up to the cent
 const { gstCalc } = await import("../js/schema.js");
 const { createRequest, generateInvoice, itemCalc } = await import("../js/records.js");
-const { addManualTag, codingOf, confirmCoding, directCoded, editRemainder, gstCodes, gstPart, invLinesOf, planTags } = await import("../js/gltags.js");
+const { addManualTag, amendTag, currentRows, rebuildTags, codingOf, confirmCoding, directCoded, editRemainder, gstCodes, gstPart, invLinesOf, planTags } = await import("../js/gltags.js");
 
 test("GST: added, none and included, at 7, 8 and 9%", () => {
   assert.deepEqual(gstCalc(100000, "before", "9"), { net: 100000, gst: 9000, total: 109000 });
@@ -200,25 +200,53 @@ test("GST of a collection item gets its own GL row; the officer picks the GST co
 });
 
 test("money coded without an allocation counts as matched, and only while the coding holds", () => {
-  fixture(); S.remCoding = {}; S.paymentModes = []; const p = S.deposits[0], left = () => remainingToApply(p, matchOf("p1"));
+  fixture(); S.paymentModes = []; const p = S.deposits[0], left = () => remainingToApply(p, matchOf("p1"));
   assert.equal(allocate("p1", "l1", 8000), null);
   editRemainder("p1", "accountCode", "ac2"); confirmCoding("p1"); assert.equal(left(), 2000);   // no cost centre: still unmatched
   editRemainder("p1", "costCentre", "cc2"); assert.equal(left(), 2000);                        // not confirmed yet
   confirmCoding("p1"); assert.equal(left(), 0); assert.equal(directCoded(p), 2000); assert.equal(codingOf(p).state, "Coded");
   assert.match(allocate("p1", "l1", 1), /fully matched/);
-  assert.equal(removeAllocation("p1", 0).amount, 8000); assert.equal(left(), 10000);           // the confirmation was for 20.00 only
-  confirmCoding("p1"); assert.equal(left(), 0);
-  editRemainder("p1", "accountCode", ""); assert.equal(left(), 10000);
+  const un = () => S.glTags.find(t => !t.allocId && t.state === "confirmed");
+  assert.equal(removeAllocation("p1", 0).amount, 8000); assert.equal(left(), 8000);            // the confirmation was for 20.00 only
+  editRemainder("p1", "accountCode", "ac1"); editRemainder("p1", "costCentre", "cc1"); confirmCoding("p1"); assert.equal(left(), 0);
+  assert.equal(amendTag(un().id, { accountCode: "ac1", costCentre: "cc2", amount: 500, reason: "Smaller part" }), null);
+  assert.equal(left(), 1500); assert.equal(codingOf(p).rem, 1500);
 });
 
 test("a confirmed row AR added is taken: it can't be allocated as well, and too much coding can't be confirmed", () => {
-  fixture(); S.remCoding = {}; S.paymentModes = []; const p = S.deposits[0], m = () => matchOf("p1");
+  fixture(); S.paymentModes = []; const p = S.deposits[0], m = () => matchOf("p1");
   const add = () => { addManualTag("p1"); Object.assign(S.glTags.at(-1), { amount: 10000, accountCode: "ac2", costCentre: "cc2" }); };
   add(); confirmCoding("p1"); assert.equal(remainingToApply(p, m()), 0);
   assert.match(allocate("p1", "l1", 8000), /fully matched/); assert.equal(codingOf(p).coded, 10000);
   fixture(); add();   // not confirmed: the allocation goes first, then the added row is too much
   assert.equal(allocate("p1", "l1", 8000), null);
   assert.equal(confirmCoding("p1").over, 8000); assert.equal(directCoded(p), 0); assert.equal(remainingToApply(S.deposits[0], m()), 2000);
+});
+
+test("amending an allocation updates the same record and its GL tags", () => {
+  fixture(); S.paymentModes = []; const p = S.deposits[0];
+  S.invoices.push({ id: "i2", number: "INV-10002", state: "issued", amount: 5000, customer: "Acme", customerId: "c1" });
+  S.invLines.push({ id: "l2", invoiceId: "i2", seq: 1, total: 5000, amount: 5000, gst: 0, accountCode: "ac2", costCentre: "cc2" });
+  assert.equal(allocate("p1", "l1", 8000), null); const a = S.allocations[0], tag = S.glTags[0];
+  const save = o => saveRecord("allocations", "new1", { amendOf: a.id, depositId: "p1", invoiceId: "i1", invLineId: "l1", amount: 8000, amendReason: "Typo", glRows: currentRows(a), glCodingConfirmed: true, ...o });
+  assert.match(save({ amendReason: "" }).errors.amendReason, /reason/); assert.match(save({ glCodingConfirmed: false }).errors.glCoding, /Confirm/);
+  assert.equal(save({}).errors.amount, "Nothing was changed."); assert.match(save({ amount: 8001 }).errors.amount, /80.00 is open/);
+  assert.deepEqual([a.status, a.amount, tag.amount], ["accepted", 8000, 8000]);                 // refused: nothing moved
+  assert.equal(save({ amount: 6000 }).errors, undefined); assert.equal(remainingToApply(p, matchOf("p1")), 4000);
+  assert.equal(save({ invoiceId: "i2", invLineId: "l2", amount: 5000, glRows: undefined }).errors, undefined);
+  assert.equal(S.allocations.length, 1); assert.equal(S.glTags.length, 1);
+  assert.deepEqual([a.status, a.invLineId, a.amount, a.amendReason], ["accepted", "l2", 5000, "Typo"]);
+  assert.deepEqual([tag.accountCode, tag.amount, tag.state, tag.invLineId], ["ac2", 5000, "confirmed", "l2"]);
+});
+
+test("amending a confirmed GL code keeps the record, the match and the suggestion; Rebuild keeps the officer's code", () => {
+  fixture(); S.paymentModes = []; assert.equal(allocate("p1", "l1", 8000), null); const t = S.glTags[0];
+  assert.match(amendTag(t.id, { accountCode: "ac2", costCentre: "cc1", reason: " " }), /reason/);
+  assert.equal(amendTag(t.id, { accountCode: "ac2", costCentre: "cc1", amount: 1, reason: "Wrong account" }), null);
+  assert.deepEqual([S.glTags.length, t.accountCode, t.sugAccountCode, t.amount, t.state, t.amendReason], [1, "ac2", "ac1", 8000, "confirmed", "Wrong account"]);
+  S.invLines[0].costCentre = "cc2"; assert.equal(rebuildTags("p1"), 0); assert.deepEqual([t.accountCode, t.costCentre, t.state], ["ac2", "cc1", "confirmed"]);
+  fixture(); allocate("p1", "l1", 8000); S.invLines[0].accountCode = "ac2"; assert.equal(rebuildTags("p1"), 1);
+  assert.deepEqual([S.glTags.length, S.glTags[0].accountCode, S.glTags[0].state], [1, "ac2", "proposed"]);   // the officer had taken the suggestion, so it follows
 });
 
 if (failed) { console.log(`\n${failed} smoke test(s) failed.`); process.exit(1); }

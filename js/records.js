@@ -2,8 +2,8 @@
 // Each function mirrors a ServiceNow UI action or business rule (named in the comments).
 import { companyById, ctrById, custById, invoiceUse, vaseDue, withCompany } from "./ledger.js";
 import { CONTRACT_CATEGORIES, DOC_TYPES, FREQUENCIES, GIRO_PURPOSES, GIRO_TYPES, GST_RATE, TABLES, clearHidden, NO_CUSTOMER_BILLING, IMPREST_ACCOUNTS, IMPREST_NAMES, RECON_SPS_DEPTS, WS_FORMS, RECON_REMINDER_DAYS } from "./schema.js";
-import { matchOf } from "./allocations.js";
-import { allocate, remainingToApply } from "./matching.js";
+import { matchOf, withoutAlloc } from "./allocations.js";
+import { allocate, amendAllocation, remainingToApply } from "./matching.js";
 import { codingBlock, codingRows, makeInvoiceLines } from "./gltags.js";
 import { S } from "./state.js";
 import { gstCalc } from "./schema.js";
@@ -691,6 +691,7 @@ export function cancelInvoice(id) {
 
 /** Generic form save: coerce values by field type, validate, write. Returns {errors} or {rec}. */
 export function saveRecord(table, id, raw) {
+  if (table === "allocations" && raw.amendOf && !raw.amending) return withoutAlloc(raw.amendOf, () => saveRecord(table, id, { ...raw, amending: true }));   // D43: checked with this allocation's own money free
   // BSU decision 21: New allocation (from a deposit, invoice or Collections case). Manual only (D5); stored on S.allocations.
   if (table === "allocations") {
     // BSU decision 39: the allocation fills one invoice line or one collection item (AR-v Cash Bail: the case, until its table is defined)
@@ -700,6 +701,7 @@ export function saveRecord(table, id, raw) {
     if (!raw.invoiceId === !raw.requestId) errors.invoiceId = "Choose either an invoice or a Collection case.";
     else if (raw.invoiceId && !raw.invLineId) errors.invLineId = "Choose the invoice line.";
     else if (raw.requestId && !cb && !raw.colItemId) errors.colItemId = "Choose the collection item.";
+    if (raw.amendOf && !(raw.amendReason || "").trim()) errors.amendReason = "Enter a reason for the amendment.";
     const amt = raw.amount === undefined || raw.amount === "" ? null : typeof raw.amount === "number" ? raw.amount : cents(raw.amount);
     if (!Object.keys(errors).length) {
       const p = S.deposits.find(x => x.id === raw.depositId);
@@ -709,9 +711,11 @@ export function saveRecord(table, id, raw) {
       const rows = codingRows({ invoiceId: raw.invoiceId, invLineId: raw.invLineId, requestId: raw.requestId, colItemId: raw.colItemId, amount: planAmt }, raw.glRows);
       const block = codingBlock(rows, !!raw.glCodingConfirmed);
       if (block) errors.glCoding = block;
+      else if (raw.amendOf) { const a = S.allocations.find(x => x.id === raw.amendOf), st = a?.status; if (a) a.status = "accepted";
+        const e = amendAllocation(raw.amendOf, { targetId: tid, amount: amt, rows, reason: raw.amendReason }); if (a) a.status = st; if (e) errors.amount = e; }
       else { const e = allocate(raw.depositId, tid, amt, raw.reason, { rows }); if (e) errors.amount = e; }
     }
-    return Object.keys(errors).length ? { errors } : { rec: { id: raw.depositId }, alloc: true };
+    return Object.keys(errors).length ? { errors } : { rec: { id: raw.depositId }, alloc: true, amended: !!raw.amendOf };
   }
   const def = TABLES[table], vals = {};
   for (const f of def.fields) {

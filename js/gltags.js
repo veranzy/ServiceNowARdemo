@@ -1,8 +1,8 @@
 // GL tagging at bank line level (BSU decision 38, amended 2026-12-30) and invoice lines (CCI decisions 25, 26). No DOM here.
 // A GL tag says which account code and cost centre a part of a bank line goes to. On New allocation AR sees the split of
 // the matched amount, may change the suggested codes, and confirms them; Save writes the tags Confirmed. The Coding tab
-// stays for review, later edits, the unmatched remainder, Add row and Rebuild. The unmatched part is coded on the line.
-import { acceptedAll, acceptedOf, makeAllocation, matchOf } from "./allocations.js";
+// stays for review, Amend (decision 43), money with no allocation, Add row and Rebuild. All coding is GL tags.
+import { acceptedAll, acceptedOf, makeAllocation } from "./allocations.js";
 import { COLLECTION_FORMS, GST_ACCOUNT_CODE, GST_RATE, gstCalc } from "./schema.js";
 import { S } from "./state.js";
 import { uid } from "./util.js";
@@ -52,6 +52,7 @@ const caseOf = id => S.requests.find(r => r.id === id && COLLECTION_FORMS.includ
 export function planTags(a) {
   const amount = a.amount || 0, out = [];
   const add = (sourceType, amt, o = {}) => { if (amt > 0) out.push({ sourceType, amount: amt, accountCode: o.accountCode || null, costCentre: o.costCentre || null,
+    sugAccountCode: o.accountCode || null, sugCostCentre: o.costCentre || null,
     invLineId: o.invLineId || null, colItemId: o.colItemId || null, label: o.label || "" }); };
   if (a.invoiceId) {
     const inv = S.invoices.find(i => i.id === a.invoiceId); if (!inv) return out;
@@ -79,7 +80,9 @@ export function planTags(a) {
   return out;
 }
 const coded = x => !!(x.accountCode && x.costCentre);
-/** Overlay AR's chosen codes onto the planned split. Amounts and sources stay as planned. */
+/** The officer chose other codes than the ones suggested by the source (the AR form's row, the GST code, or the payment mode). */
+export const offSuggestion = t => !!(t.sugAccountCode || t.sugCostCentre) && (t.accountCode !== t.sugAccountCode || t.costCentre !== t.sugCostCentre);
+/** Overlay AR's chosen codes onto the planned split. Amounts, sources and suggested codes stay as planned. */
 export function codingRows(a, chosen) {
   const planned = planTags(a);
   if (!chosen || chosen.length !== planned.length) return planned;
@@ -92,75 +95,122 @@ export function codingBlock(rows, confirmed) {
   if (!confirmed) return "Confirm the GL coding before saving.";
   return null;
 }
+const insertTag = (pid, o) => { const t = { invLineId: null, colItemId: null, accountCode: null, costCentre: null, sugAccountCode: null, sugCostCentre: null, amount: 0, label: "", state: "proposed", edited: false, amendReason: "", ...o, id: uid("gt"), number: num("GLT", S.glTags), depositId: pid }; S.glTags.push(t); return t; };
 /** Business rule on x_ar_allocation (after insert, state Applied): make the allocation's GL tags.
- *  New allocation (decision 40): Confirmed, with the codes AR chose. Rebuild remakes them Proposed from the source lines. */
+ *  New allocation (decision 40): Confirmed, with the codes AR chose. */
 export function tagAllocation(pid, a, { rows, state = "confirmed" } = {}) {
   if (!a.aid) a.aid = uid("a");
-  for (const t of (rows || planTags(a))) S.glTags.push({ ...t, id: uid("gt"), number: num("GLT", S.glTags), depositId: pid, allocId: a.aid, state, edited: false });
+  for (const t of (rows || planTags(a))) insertTag(pid, { ...t, allocId: a.aid, state, edited: offSuggestion(t) });
+  syncRest(pid);
 }
 /** Remove match (one allocation or all of a line, BSU decisions 35, 37): its tags become Removed; records kept. */
-export function untagAllocation(pid, aid) { for (const t of S.glTags) if (t.depositId === pid && t.allocId === aid && t.state !== "removed") t.state = "removed"; }
-export function untagAll(pid) { for (const t of S.glTags) if (t.depositId === pid && t.allocId && t.state !== "removed") t.state = "removed"; }
-/** Rebuild from matches: the line's match tags are set to Removed and made again from today's source lines. AR's own rows stay. */
+export function untagAllocation(pid, aid) { for (const t of S.glTags) if (t.depositId === pid && t.allocId === aid && t.state !== "removed") t.state = "removed"; syncRest(pid); }
+export function untagAll(pid) { for (const t of S.glTags) if (t.depositId === pid && t.allocId && t.state !== "removed") t.state = "removed"; syncRest(pid); }
+const tagsOfAlloc = aid => S.glTags.filter(t => t.allocId === aid && t.state !== "removed");
+/** Pair each planned row with the live tag it updates (same kind of row), so an amendment or rebuild keeps the record and its history. */
+function pairTags(a, rows) { const old = tagsOfAlloc(a.aid); const pairs = rows.map(r => { const i = old.findIndex(t => t.sourceType === r.sourceType); return [r, i < 0 ? null : old.splice(i, 1)[0]]; }); return { pairs, left: old }; }
+/** The codes an allocation has today, in the order of its planned rows: the start of the Amend form. */
+export const currentRows = a => pairTags(a, planTags(a)).pairs.map(([r, t]) => t ? { ...r, accountCode: t.accountCode, costCentre: t.costCentre } : r);
+/** Amend allocation (D43): its GL tags are updated in place to the confirmed rows; a row no longer needed is set to Removed. */
+export function retagAllocation(a, rows, reason) {
+  const { pairs, left } = pairTags(a, rows);
+  for (const t of left) Object.assign(t, { state: "removed", amendReason: reason });
+  for (const [r, t] of pairs) {
+    if (!t) { insertTag(a.depositId, { ...r, allocId: a.aid, state: "confirmed", edited: offSuggestion(r), amendReason: reason }); continue; }
+    const changed = t.state !== "confirmed" || ["accountCode", "costCentre", "amount", "invLineId", "colItemId", "label"].some(k => (t[k] ?? null) !== (r[k] ?? null));
+    Object.assign(t, r, { state: "confirmed", edited: offSuggestion(r), ...(changed ? { amendReason: reason } : {}) });
+  }
+  syncRest(a.depositId);
+}
+/** Rebuild from matches (D43): the match rows follow today's source lines, on the same records. Codes the officer chose stay;
+ *  a changed suggestion or amount puts the row back to Proposed. Rows with no allocation are not touched. Returns the rows changed. */
 export function rebuildTags(pid) {
-  untagAll(pid); const m = matchOf(pid);
-  if (m && m.status === "accepted") for (const a of m.allocations) tagAllocation(pid, a, { state: "proposed" });
+  let n = 0;
+  for (const a of acceptedOf(pid)) {
+    const { pairs, left } = pairTags(a, planTags(a));
+    for (const t of left) { t.state = "removed"; n++; }
+    for (const [r, t] of pairs) {
+      if (!t) { insertTag(pid, { ...r, allocId: a.aid }); n++; continue; }
+      const own = offSuggestion(t) || !(t.sugAccountCode || t.sugCostCentre) && coded(t), codes = own ? { accountCode: t.accountCode, costCentre: t.costCentre } : {};
+      const next = { ...r, ...codes }, changed = ["accountCode", "costCentre", "amount"].some(k => t[k] !== next[k]);
+      Object.assign(t, next, { edited: offSuggestion(next), ...(changed ? { state: "proposed" } : {}) }); if (changed) n++;
+    }
+  }
+  syncRest(pid); return n;
 }
 
-export const liveTags = pid => S.glTags.filter(t => t.depositId === pid && t.state !== "removed");
+// ---------- money with no allocation (D42, D43): GL tags with an empty allocation ----------
+/** The proposed "unallocated" tag holds the codes of the rest of the line until AR confirms it; its amount follows the rest. */
+const restTag = pid => S.glTags.find(t => t.depositId === pid && t.sourceType === "unallocated" && t.state === "proposed");
+/** The line's GL tags with an amount of their own: everything live except the proposed rest. */
+export const liveTags = pid => S.glTags.filter(t => t.depositId === pid && t.state !== "removed" && !(t.sourceType === "unallocated" && t.state === "proposed"));
 const pmOf = p => S.paymentModes.find(m => m.id === p.paymentModeId);
+const depById = pid => S.deposits.find(x => x.id === pid);
 const remOf = p => p.amount - liveTags(p.id).reduce((s, t) => s + t.amount, 0);
-/** Money coded without an allocation (D42): confirmed rows AR added and the confirmed remainder, each with both codes. It counts as matched. */
-export function directCoded(p) {
-  const rem = remOf(p), rc = remCodingOf(p);
-  return Math.max(0, liveTags(p.id).filter(t => !t.allocId && t.state === "confirmed" && coded(t)).reduce((s, t) => s + t.amount, 0) + (rem > 0 && rc.state === "confirmed" && coded(rc) ? rem : 0));
-}
-/** The coding of a line's rest (no allocation, no added row). A confirmation holds for the amount it was given for: if that changes, e.g. a match is removed, AR confirms again (D42). What AR set, else the payment mode's default (BSU open question 11 answered). */
+/** Business rule on x_ar_gl_tag / x_ar_allocation: the proposed rest keeps the amount that is left; nothing left → Removed. */
+function syncRest(pid) { const t = restTag(pid), p = depById(pid); if (!t || !p) return; const rem = remOf(p); if (rem > 0) t.amount = rem; else Object.assign(t, { amount: 0, state: "removed" }); }
+/** Money coded without an allocation (D42): confirmed tags with no allocation and both codes. It counts as matched. */
+export const directCoded = p => liveTags(p.id).filter(t => !t.allocId && t.state === "confirmed" && coded(t)).reduce((s, t) => s + t.amount, 0);
+/** The codes of the line's rest: what AR set, else the payment mode's default (BSU open question 11 answered). Always Proposed: confirming makes a tag of a fixed amount. */
 export function remCodingOf(p) {
-  const own = S.remCoding[p.id], pm = pmOf(p);
-  return (own && own.state === "confirmed" && own.amount !== remOf(p) ? { ...own, state: "proposed" } : own) || { accountCode: pm?.accountCode || null, costCentre: pm?.costCentre || null, state: "proposed", fromMode: !!(pm?.accountCode || pm?.costCentre) };
+  const own = restTag(p.id), pm = pmOf(p);
+  return own ? { accountCode: own.accountCode, costCentre: own.costCentre, state: "proposed", own: true } : { accountCode: pm?.accountCode || null, costCentre: pm?.costCentre || null, state: "proposed", fromMode: !!(pm?.accountCode || pm?.costCentre) };
+}
+function setRest(p, codes) {
+  const pm = pmOf(p), t = restTag(p.id) || insertTag(p.id, { allocId: null, sourceType: "unallocated", label: "Unallocated money", sugAccountCode: pm?.accountCode || null, sugCostCentre: pm?.costCentre || null });
+  Object.assign(t, codes); t.edited = offSuggestion(t); syncRest(p.id); return t;
 }
 /** Coding state of a bank line (stored fields coding_state / uncoded_amount in the build). */
 export function codingOf(p) {
   const tags = liveTags(p.id), rem = p.amount - tags.reduce((s, t) => s + t.amount, 0), rc = remCodingOf(p);
-  const done = tags.filter(t => t.state === "confirmed" && coded(t)).reduce((s, t) => s + t.amount, 0) + (rem > 0 && rc.state === "confirmed" && coded(rc) ? rem : 0);
+  const done = tags.filter(t => t.state === "confirmed" && coded(t)).reduce((s, t) => s + t.amount, 0);
   const uncoded = p.amount - done, state = done <= 0 ? "Needs coding" : uncoded <= 0 ? "Coded" : "Part coded";
   return { tags, rem, rc, coded: done, uncoded, state };
 }
-/** UI action Confirm coding: every tag with both codes (and the remainder, if coded) becomes Confirmed. Returns what is still missing. */
+/** UI action Confirm coding: every tag with both codes, the rest of the line included, becomes Confirmed. Returns what is still missing. */
 export function confirmCoding(pid) {
-  const p = S.deposits.find(x => x.id === pid); if (!p) return { missing: 0 };
-  const over = -codingOf(p).rem; if (over > 0) return { missing: 0, over };   // nothing is confirmed while the rows add up to more than the line (D42)
+  const p = depById(pid); if (!p) return { missing: 0 };
+  const c = codingOf(p); if (c.rem < 0) return { missing: 0, over: -c.rem };   // nothing is confirmed while the rows add up to more than the line (D42)
   let missing = 0;
-  for (const t of liveTags(pid)) { if (coded(t)) t.state = "confirmed"; else missing++; }
-  const c = codingOf(p);
-  if (c.rem > 0) { if (coded(c.rc)) S.remCoding[pid] = { ...c.rc, amount: c.rem, state: "confirmed", fromMode: false }; else missing++; }
+  for (const t of c.tags) { if (coded(t)) t.state = "confirmed"; else missing++; }
+  if (c.rem > 0) { if (coded(c.rc)) setRest(p, { accountCode: c.rc.accountCode, costCentre: c.rc.costCentre }).state = "confirmed"; else missing++; }
   return { missing, over: 0 };
 }
-/** AR edits a tag (account code, cost centre, or the amount of a row AR added): back to Proposed, flagged as edited. */
+/** AR edits a Proposed tag in place (codes, or the amount of a row AR added). A Confirmed tag changes only through amendTag (D43). */
 export function editTag(id, field, value) {
-  const t = S.glTags.find(x => x.id === id); if (!t || t.state === "removed") return;
+  const t = S.glTags.find(x => x.id === id); if (!t || t.state !== "proposed") return;
   if (field === "amount" && t.sourceType !== "manual") return;
-  t[field] = value || (field === "amount" ? 0 : null); t.state = "proposed"; t.edited = true;
+  t[field] = value || (field === "amount" ? 0 : null); t.edited = true; syncRest(t.depositId);
 }
-export function editRemainder(pid, field, value) {
-  const p = S.deposits.find(x => x.id === pid); if (!p) return;
-  const rc = remCodingOf(p); S.remCoding[pid] = { accountCode: rc.accountCode, costCentre: rc.costCentre, [field]: value || null, state: "proposed", fromMode: false };
+/** Amend a Confirmed GL tag (D43): the same record gets the new values and stays Confirmed; the audit history keeps the old ones.
+ *  The amount can change only when the tag has no allocation (else amend the allocation). Returns an error text or null. */
+export function amendTag(id, { accountCode, costCentre, amount, reason }) {
+  const t = S.glTags.find(x => x.id === id), p = t && depById(t.depositId); if (!p || t.state !== "confirmed") return "Only confirmed GL coding can be amended.";
+  const amt = t.allocId || amount == null ? t.amount : amount;
+  if (!accountCode || !costCentre) return "Choose an account code and a cost centre.";
+  if (!(amt > 0)) return "Enter an amount above zero.";
+  const max = t.amount + Math.max(0, remOf(p)); if (amt > max) return `Only ${(max / 100).toFixed(2)} is available on the bank line.`;
+  if (!(reason || "").trim()) return "Enter a reason for the amendment.";
+  if (t.accountCode === accountCode && t.costCentre === costCentre && t.amount === amt) return "Nothing was changed.";
+  Object.assign(t, { accountCode, costCentre, amount: amt, amendReason: reason.trim() }); t.edited = t.sourceType === "manual" || offSuggestion(t);
+  syncRest(p.id); return null;
 }
-/** Add row: a tag AR adds by hand, taking a part of the remainder (amount 0 until AR enters it). */
-export function addManualTag(pid) { S.glTags.push({ id: uid("gt"), number: num("GLT", S.glTags), depositId: pid, allocId: null, sourceType: "manual", amount: 0, accountCode: null, costCentre: null, label: "Added by AR", state: "proposed", edited: true }); }
-export function removeManualTag(id) { const t = S.glTags.find(x => x.id === id && x.sourceType === "manual"); if (t) t.state = "removed"; }
-/** Set coding (Coding review list): the remainder of each given line gets the account code and cost centre (Proposed). Returns the count changed. */
+export function editRemainder(pid, field, value) { const p = depById(pid); if (!p) return; const rc = remCodingOf(p); setRest(p, { accountCode: rc.accountCode, costCentre: rc.costCentre, [field]: value || null }); }
+/** Add row: a tag AR adds by hand, taking a part of the rest (amount 0 until AR enters it). */
+export function addManualTag(pid) { insertTag(pid, { allocId: null, sourceType: "manual", label: "Added by AR", edited: true }); }
+/** Remove a tag that has no allocation: the record is kept as Removed and its money is unmatched again. */
+export function removeDirectTag(id) { const t = S.glTags.find(x => x.id === id && !x.allocId); if (t) { t.state = "removed"; syncRest(t.depositId); } }
+/** Set coding (Coding review list): the rest of each given line gets the account code and cost centre (Proposed). Returns the count changed. */
 export function setCoding(pids, accountCode, costCentre) {
   let n = 0;
-  for (const pid of pids) { const p = S.deposits.find(x => x.id === pid); if (!p || codingOf(p).rem <= 0) continue;
-    S.remCoding[pid] = { accountCode: accountCode || null, costCentre: costCentre || null, state: "proposed", fromMode: false }; n++; }
+  for (const pid of pids) { const p = depById(pid); if (!p || codingOf(p).rem <= 0) continue;
+    setRest(p, { accountCode: accountCode || null, costCentre: costCentre || null }); n++; }
   return n;
 }
 
 /** Demo start (after the sample data and cases are in): every invoice gets its lines; every match made before tagging existed gets its tags. */
 export function initCoding() {
-  S.invLines = []; S.glTags = []; S.remCoding = {};
+  S.invLines = []; S.glTags = [];
   // Demo invoices made before invoice lines existed: one line each; GST is reversed from the amount, coded to service income and the contract department's cost centre
   const svc = acByCode("4500"), ccOf = inv => { const k = S.contracts.find(x => x.id === inv.contractId); return S.costCentres.find(c => c.active && c.department === k?.department)?.id || null; };
   for (const inv of S.invoices) makeInvoiceLines(inv, inv.requestId ? {} : { gstInclusive: true, accountCode: svc, costCentre: ccOf(inv) });

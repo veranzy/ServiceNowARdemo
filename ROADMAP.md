@@ -30,6 +30,7 @@ shipped. Requirement questions still open for the client live in each module's
 
 ## Done
 
+- 2027-01-02 **BSU**: every allocation and GL code can be amended on the same record, with a reason and the audit history (D43); unallocated coding moved into GL tags.
 - 2027-01-02 **BSU / CCI / AR-iii**: the officer picks between two GST codes in a dropdown; the AR form's code is a suggestion that can be changed (D41). GST of a collection gets its own GL row.
 - 2027-01-02 **BSU**: money coded without an allocation counts as matched (D42).
 - 2026-12-30 **BSU**: GL coding selected and confirmed on New allocation (D38 amended, BSU decision 40); Save writes tags Confirmed; Coding tab kept for review and later edits.

@@ -8,9 +8,9 @@ import { DAY, esc, fmt, isoToday, nameSim, today } from "../util.js";
 import { acctById, acctLabel, yesterday } from "../bsu.js";
 import { BANKS, gstText } from "../schema.js";
 import { acctType, bsuPage } from "./bsu.js";
-import { acceptedAll, acceptedOf, matchOf } from "../allocations.js";
+import { acceptedAll, acceptedOf, matchOf, withoutAlloc } from "../allocations.js";
 import { allocate, candidateList, depositCandidates, targetById } from "../matching.js";
-import { codingOf, codingRows, gstCodes, invLinesOf, planTags } from "../gltags.js";
+import { codingOf, codingRows, offSuggestion, gstCodes, invLinesOf, planTags } from "../gltags.js";
 import { reqCustName, custName, ctrNo, daysLabel, fieldHtml, icon, initials, invChip, invMoney, meterRow, depositChip, depositMoney, refLink, relatedTable, reqChip, sn } from "./common.js";
 
 import { LISTS, CODING_FILTERS, acCode, ccCode, vaseLink, allocRows, itemChip, codingChip, depositGroups, filterOf, REQ_FORM_LISTS, agingOf, giroChip, giroCaseChip, ctrTypeChip, ctrStatusChip, issuedOf, mine } from "./ws-lists.js";
@@ -22,6 +22,10 @@ export const rmCell = (pid, idx) => { const k = `${pid}|${idx}`;
   return S.ui.rmAlloc === k ? `<span class="row start nowrap"><button type="button" class="btn small bad" data-rmok="${esc(k)}"${sn("UA-ALC-remove")}>Confirm remove</button><button type="button" class="btn small" data-rmkeep="1">Keep</button></span>`
     : `<button type="button" class="btn small" data-rmalloc="${esc(k)}"${sn("UA-ALC-remove")}>Remove</button>`; };
 const idxOf = (pid, a) => acceptedOf(pid).indexOf(a);
+/** BSU decision 43: Amend and Remove on one applied allocation; its number opens the record with its history. */
+const amendBtn = (a, from = "") => `<button type="button" class="btn small" data-alcamend="${esc(a.id)}"${from ? ` data-alloc-from="${esc(from)}"` : ""}${sn("UA-ALC-amend")}>Amend</button>`;
+const alcCell = (pid, a, from) => `<span class="row start nowrap">${amendBtn(a, from)}${rmCell(pid, idxOf(pid, a))}</span>`;
+const ALC_NO = ["Number", x => refLink("allocations", x.a.id, x.a.number)];
 
 // ---------- BSU decision 28: Deposit ID page (lines first; match per line or by the Deposit ID total) ----------
 function depIdPage(m) {
@@ -37,8 +41,8 @@ function depIdPage(m) {
     future(rt("Suggested matches", "invoices", sug, [["Invoice or case", x => tgtLink(x.i)], ["Customer", x => esc(x.i.customer || "—")], ["Open", x => fmt(x.st.open), "num"], ["Why suggested", x => whyChips(x.sg, x.i)],
       ["", x => `<button type="button" class="btn small" data-dmatch="${esc(g.id)}|${x.i.id}"${sn("UA-DEPID-match")}>Match total</button>`]],
       { id: "RL-DEPID-SUG", intro: FUTURE_NOTE, empty: g.unmatched > 0 ? "No open invoices or Collections cases." : "All lines of this Deposit ID are matched." })),
-    rt("Allocations", "allocations", allocs, [["Bank line", x => refLink("deposits", x.p.id, x.p.payer || "—")], ["Invoice or case", x => { const t = targetById(x.a.invoiceId || x.a.requestId); return t ? tgtLink(t) : "—"; }],
-      ["Allocation value", x => fmt(x.a.amount), "num"], ["", x => rmCell(x.p.id, idxOf(x.p.id, x.a))]], { id: "RL-DEPID-ALC", intro: allocDelta(g.total, allocs) }),
+    rt("Allocations", "allocations", allocs, [ALC_NO, ["Bank line", x => refLink("deposits", x.p.id, x.p.payer || "—")], ["Invoice or case", x => { const t = targetById(x.a.invoiceId || x.a.requestId); return t ? tgtLink(t) : "—"; }],
+      ["Allocation value", x => fmt(x.a.amount), "num"], ["", x => alcCell(x.p.id, x.a)]], { id: "RL-DEPID-ALC", intro: allocDelta(g.total, allocs) }),
     { key: "details", label: "Details", html: `<dl class="kv"${sn("DEPID-DET")}>${[["Deposit ID", `<span class="mono">${esc(g.number)}</span>`], ["Statement date", esc(g.statementDate)],
       ["Bank name", esc(BANKS[a?.bank]?.name || "—")], ["Bank account", esc(a?.number || "—")], ["Payment mode", esc(g.txnId || "—")],
       ["Upload", g.uploads.length ? g.uploads.map(u => refLink("uploads", u.id, u.number)).join(", ") : "—"], ["Uploaded", esc(g.upload ? `${g.upload.uploadedAt} · ${userById(g.upload.uploadedBy)?.name || ""}` : "—")]]
@@ -145,7 +149,8 @@ const LAYOUT = {
   ar10Tasks: [["AR10 task", ["number", "requestId", "seq", "payee", "amount", "state", "assignedTo"]]],
   lines: [["Billing line", ["number", "requestId", "contractId", "seq", "entered", "gstOption", "gstRate", "amount", "gst", "total", "lpiRate", "accountCode", "costCenter"]]],   // CCI decision 23: PT-43 columns
   invoices: [["Invoice", ["customerId", "contractId", "desc", "amount", "date", "approvalDate", "due"]], ["Source", ["state", "requestId", "scheduleId", "periodDate"]]],
-  allocations: [["Allocation", ["depositId", "invoiceId", "invLineId", "requestId", "colItemId", "amount", "reason"]]],   // BSU decision 39: the vase (invoice line or collection item)
+  allocations: [["Allocation", ["depositId", "invoiceId", "invLineId", "requestId", "colItemId", "amount", "status", "reason", "amendReason"]]],
+  glTags: [["GL tag", ["depositId", "allocId", "sourceType", "state", "invLineId", "colItemId", "amount"]], ["Coding", ["accountCode", "costCentre", "sugAccountCode", "sugCostCentre", "edited", "amendReason"]]],   // BSU decision 39: the vase (invoice line or collection item)
   colItems: [["Collection item", ["number", "requestId", "itemType", "seq", "collectionType", "desc", "caseNumber", "caseStatus", "entered", "gstOption", "gstRate", "net", "gst", "amount", "state", "assignedTo"]], ["Coding", ["accountCode", "accountCodeOther", "costCentre"]]],   // AR-iii decision 27   // BSU decision 21: New allocation form
   invLines: [["Invoice line", ["invoiceId", "seq", "desc", "amount", "accountCode", "costCentre"]], ["GST", ["gstRate", "gst", "gstCoding", "gstAccountCode", "gstCostCentre", "total"]], ["Source", ["lineId"]]],   // CCI decision 26
   deposits: [["Deposit", ["number", "bankAccountId", "uploadId", "date", "amount", "txnId", "paymentModeId", "bankRef", "payer", "reference"]]],
@@ -174,6 +179,7 @@ function editable(table, rec) {
   if (table === "requests") return REQ_OPEN.includes(rec.state);
   if (table === "invoices") return rec.state === "draft";
   if (table === "deposits" || table === "uploads" || table === "documents") return false;
+  if (table === "allocations" || table === "glTags") return false;   // BSU decision 43: changed only through Amend
   if (table === "lines") { const r = recById("requests", rec.requestId); return !r || REQ_OPEN.includes(r.state); }   // CCI decision 23: no line status
   if (table === "invLines") return recById("invoices", rec.invoiceId)?.state !== "cancelled";
   if (table === "colItems") return true;   // AR-iii decision 27: state, assigned to and codes   // CCI decision 26: codes and GST coding stay editable
@@ -304,6 +310,7 @@ function actionsFor(table, rec, isNew, canEdit) {
   if (table === "deposits" && depositMoney(rec).applied > 0) a.push(btn(S.ui.rmAlloc === `all|${rec.id}`
     ? `<button type="button" class="btn bad" data-rmok="all|${rec.id}"${sn("UA-DEP-remove")}>Confirm: remove all matches</button><button type="button" class="btn" data-rmkeep="1">Keep</button>`
     : `<button type="button" class="btn" data-rmalloc="all|${rec.id}"${sn("UA-DEP-remove")}>Remove match</button>`));
+  if (table === "allocations" && rec.status === "accepted") a.push(btn(amendBtn(rec, `allocations:${rec.id}`)));   // BSU decision 43
   if (table === "uploads") a.push(btn(`<button type="button" class="btn" data-new="uploads"${sn("UA-BSU-new")}>Upload another</button>`));
   if (table === "bankAccounts") a.push(btn(`<button type="button" class="btn" data-bsu-acct="${rec.id}"${sn("UA-BNK-upload")}>Upload statement</button>`));
   if (table === "bankAccounts") a.push(btn(`<button type="button" class="btn" data-new="paymentModes" data-prefill-account="${rec.id}"${sn("UA-BNK-newmode")}>New payment mode</button>`, true));   // BSU decision 18
@@ -441,13 +448,13 @@ function related(table, rec) {
       ["Item", x => esc(x.collectionType || x.desc || x.caseNumber || "—"), "wrap"], ["Account Code", x => x.accountCode === "other" ? `Others: ${esc(x.accountCodeOther || "—")}` : esc(acCode(x.accountCode) || "—")], ["Cost Centre", x => esc(ccCode(x.costCentre) || "—")],
       ["GST", x => esc(gstText(x))], ["GST amount", x => fmt(x.gst || 0), "num"], ["Amount", x => fmt(x.amount), "num"], ["Amount due", x => fmt(vaseDue(x)), "num"], ["State", x => itemChip(x)]], { id: "RL-REQ-CLI" })] : [];
     const rows = allocRows(a => a.requestId === rec.id);
-    return [...itemTab, rt("BSU deposits matched", "allocations", rows, [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Collection item", x => vaseLink(x.a)], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => rmCell(x.pid, idxOf(x.pid, x.a))]], { id: "RL-REQ-ALC", intro: allocDelta(rec.amount || 0, rows), actions: REQ_OPEN.includes(rec.state) && invoiceState(targetById(rec.id)).open > 0 ? newAllocBtn(`requests:${rec.id}`, "UA-REQ-newalloc") : "" }), targetSuggestions(rec, "RL-REQ-SUG")];
+    return [...itemTab, rt("BSU deposits matched", "allocations", rows, [ALC_NO, ["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Collection item", x => vaseLink(x.a)], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => alcCell(x.pid, x.a, `requests:${rec.id}`)]], { id: "RL-REQ-ALC", intro: allocDelta(rec.amount || 0, rows), actions: REQ_OPEN.includes(rec.state) && invoiceState(targetById(rec.id)).open > 0 ? newAllocBtn(`requests:${rec.id}`, "UA-REQ-newalloc") : "" }), targetSuggestions(rec, "RL-REQ-SUG")];
   }
   // BSU decision 39: an invoice line or a collection item lists the allocations that fill it
   if (table === "invLines" || table === "colItems") {
     const k = table === "invLines" ? "invLineId" : "colItemId", rows = allocRows(a => a[k] === rec.id), total = table === "invLines" ? rec.total || 0 : rec.amount || 0;
     const parent = table === "invLines" ? recById("invoices", rec.invoiceId) : null, can = table === "invLines" ? parent?.state === "issued" && vaseDue(rec) > 0 : vaseDue(rec) > 0;
-    return [rt("Allocations", "allocations", rows, [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["", x => rmCell(x.pid, idxOf(x.pid, x.a))]],
+    return [rt("Allocations", "allocations", rows, [ALC_NO, ["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["", x => alcCell(x.pid, x.a, `${table}:${rec.id}`)]],
       { id: table === "invLines" ? "RL-IVL-ALC" : "RL-CLI-ALC", intro: allocDelta(total, rows), actions: can ? newAllocBtn(`${table}:${rec.id}`, table === "invLines" ? "UA-IVL-newalloc" : "UA-CLI-newalloc") : "" })];
   }
   if (table === "requests" && isImp(rec)) return [];   // D36: no billing lines, invoices or tasks
@@ -540,8 +547,8 @@ function related(table, rec) {
     for (const a of S.allocations) { if (!a || a.status === "rejected" || a.status === "removed") continue;
       if ((table === "invoices" && a.invoiceId === rec.id) || (table === "deposits" && a.depositId === rec.id)) rows.push({ pid: a.depositId, a, m: matchOf(a.depositId) || { status: a.status, reason: a.reason } }); }
     const cols = table === "invoices"
-      ? [["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Invoice line", x => vaseLink(x.a)], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.m.status === "accepted" ? rmCell(x.pid, idxOf(x.pid, x.a)) : ""]]
-      : [["Invoice line or collection item", x => vaseLink(x.a)], ["Customer", x => esc(x.a.requestId ? custName(recById("requests", x.a.requestId)?.customerId) : recById("invoices", x.a.invoiceId)?.customer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.m.status === "accepted" ? rmCell(x.pid, idxOf(x.pid, x.a)) : ""]];
+      ? [ALC_NO, ["BSU deposit", x => refLink("deposits", x.pid, recById("deposits", x.pid)?.number)], ["Payer", x => esc(recById("deposits", x.pid)?.payer || "")], ["Invoice line", x => vaseLink(x.a)], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.a.status === "accepted" ? alcCell(x.pid, x.a, `${table}:${rec.id}`) : ""]]
+      : [ALC_NO, ["Invoice line or collection item", x => vaseLink(x.a)], ["Customer", x => esc(x.a.requestId ? custName(recById("requests", x.a.requestId)?.customerId) : recById("invoices", x.a.invoiceId)?.customer || "")], ["Allocation value", x => fmt(x.a.amount), "num"], ["Note", x => esc(x.m.reason || ""), "wrap"], ["", x => x.a.status === "accepted" ? alcCell(x.pid, x.a, `${table}:${rec.id}`) : ""]];
     const alc = rt("Allocations", "allocations", rows, cols, { id: table === "invoices" ? "RL-INV-ALC" : "RL-DEP-ALC", intro: allocDelta(rec.amount || 0, rows),
       actions: (table === "invoices" ? rec.state === "issued" && invMoney(rec).open > 0 : depositMoney(rec).unapplied > 0) ? newAllocBtn(`${table}:${rec.id}`, table === "invoices" ? "UA-INV-newalloc" : "UA-DEP-newalloc") : "" });   // New only while something is left to match
     // Invoice block (CCI decision 13): a preview of the invoice document, printable to PDF
@@ -562,11 +569,19 @@ const SRC = Object.fromEntries(TABLES.glTags.fields.find(f => f.key === "sourceT
 function codingTab(p) {
   const c = codingOf(p), id = p.id, rows = c.tags;
   const sel = (attr, ref, v, lab) => `<select data-${attr} aria-label="${esc(lab)}">${opts(ref, v)}</select>`;
-  const body = rows.map(t => `<tr><td>${esc(t.label || SRC[t.sourceType])}<span class="desc">${esc(SRC[t.sourceType])}${t.edited && t.sourceType !== "manual" ? " · edited" : ""}</span></td>
-      <td>${sel(`glt="${t.id}:accountCode"`, t.sourceType === "gst" ? "gstCodes" : "accountCodes", t.accountCode, "Account code")}</td><td>${sel(`glt="${t.id}:costCentre"`, "costCentres", t.costCentre, "Cost centre")}</td>
-      <td class="num">${t.sourceType === "manual" ? `<input type="number" step="0.01" min="0" inputmode="decimal" data-glt="${t.id}:amount" value="${t.amount ? (t.amount / 100).toFixed(2) : ""}" aria-label="Amount" style="width:7.5em">` : `<span class="mono">${fmt(t.amount)}</span>`}</td>
-      <td>${tagState(t.state)}</td><td>${t.sourceType === "manual" ? `<button type="button" class="linkish small" data-gldel="${t.id}">Remove</button>` : ""}</td></tr>`).join("");
-  const rem = c.rem > 0 ? `<tr><td>${c.rc.state === "confirmed" ? "Coded without an allocation" : "Unallocated part"}<span class="desc">${c.rc.state === "confirmed" ? "Counts as matched" : c.rc.fromMode ? "Payment mode default" : S.remCoding[id] ? "Coded by AR" : "No payment mode default"}</span></td>
+  const am = S.ui.glAmend, acRef = t => t.sourceType === "gst" ? "gstCodes" : "accountCodes", money = (attr, v) => `<input type="number" step="0.01" min="0" inputmode="decimal" ${attr} value="${v ? (v / 100).toFixed(2) : ""}" aria-label="Amount" style="width:7.5em">`;
+  const code = (fn, k) => `<span class="mono">${esc(fn(k) || "—")}</span>`;
+  // BSU decision 43: a Proposed row is edited in place; a Confirmed row changes only through Amend (same record, reason, audit history)
+  const body = rows.map(t => { const src = `<td>${refLink("glTags", t.id, t.number)}<span class="desc">${esc(t.label || SRC[t.sourceType])} · ${esc(!t.allocId && t.state === "confirmed" ? "Counts as matched" : SRC[t.sourceType])}${offSuggestion(t) ? ` · suggested ${esc([acCode(t.sugAccountCode), ccCode(t.sugCostCentre)].filter(Boolean).join(" / "))}` : ""}</span></td>`;
+    if (am?.id === t.id) return `<tr>${src}<td>${sel(`glamf="accountCode"`, acRef(t), am.accountCode, "Account code")}</td><td>${sel(`glamf="costCentre"`, "costCentres", am.costCentre, "Cost centre")}</td>
+      <td class="num">${t.allocId ? `<span class="mono">${fmt(t.amount)}</span>` : money(`data-glamf="amount"`, am.amount)}</td>
+      <td colspan="2"><label class="small">Reason for amendment <input type="text" id="glamReason" data-glamf="reason" value="${esc(am.reason || "")}"></label>${am.error ? `<span class="ferr" role="alert">${esc(am.error)}</span>` : ""}
+      <span class="row start nowrap"><button type="button" class="btn small primary" data-glamok="1"${sn("UA-GLT-amendsave")}>Save amendment</button><button type="button" class="btn small" data-glamno="1">Cancel</button></span></td></tr>`;
+    const edit = t.state === "proposed", del = t.allocId ? "" : `<button type="button" class="linkish small" data-gldel="${t.id}"${sn("UA-GLT-remove")}>Remove</button>`;
+    return `<tr>${src}<td>${edit ? sel(`glt="${t.id}:accountCode"`, acRef(t), t.accountCode, "Account code") : code(acCode, t.accountCode)}</td><td>${edit ? sel(`glt="${t.id}:costCentre"`, "costCentres", t.costCentre, "Cost centre") : code(ccCode, t.costCentre)}</td>
+      <td class="num">${edit && t.sourceType === "manual" ? money(`data-glt="${t.id}:amount"`, t.amount) : `<span class="mono">${fmt(t.amount)}</span>`}</td>
+      <td>${tagState(t.state)}</td><td><span class="row start nowrap">${edit ? "" : `<button type="button" class="btn small" data-glamend="${t.id}"${sn("UA-GLT-amend")}>Amend</button>`}${del}</span></td></tr>`; }).join("");
+  const rem = c.rem > 0 ? `<tr><td>Unallocated part<span class="desc">${c.rc.fromMode ? "Payment mode default" : c.rc.own ? "Coded by AR" : "No payment mode default"}</span></td>
       <td>${sel(`glrem="${id}:accountCode"`, "accountCodes", c.rc.accountCode, "Account code, unallocated part")}</td><td>${sel(`glrem="${id}:costCentre"`, "costCentres", c.rc.costCentre, "Cost centre, unallocated part")}</td>
       <td class="num"><span class="mono">${fmt(c.rem)}</span></td><td>${tagState(c.rc.state)}</td><td></td></tr>` : "";
   const over = c.rem < 0 ? `<p class="notice err small">The GL tags add up to SGD ${fmt(-c.rem)} more than the bank line. Lower an added row.</p>` : "";
@@ -575,7 +590,7 @@ function codingTab(p) {
     <p class="small"${sn("GLT-METER")}>Coded <b>SGD ${fmt(c.coded)}</b> of SGD ${fmt(p.amount)} ${codingChip(p)}</p>${meterRow("", c.coded, p.amount, "var(--ok)")}${over}
     <div class="tablewrap"><table><thead><tr><th>Source</th><th>Account code</th><th>Cost centre</th><th class="num">Amount</th><th>State</th><th></th></tr></thead>
     <tbody>${body}${rem}${!body && !rem ? `<tr><td colspan="6" class="empty small">Nothing to code.</td></tr>` : ""}</tbody></table></div>
-    <p class="muted small">GL tags are made when a match is saved, with the codes AR confirmed on New allocation. Money with no allocation is coded here: choose both codes and use Confirm coding, and it counts as matched. Changing a code sets the row back to Proposed, and money with no allocation is then unmatched again. Rebuild remakes the match rows from today's source lines.</p></section>`;
+    <p class="muted small">GL tags are made when a match is saved, with the codes AR confirmed on New allocation. Money with no allocation is coded here: choose both codes and use Confirm coding, and it counts as matched. Use Amend to change a confirmed row: it stays confirmed, and the old values are in the row's Record history. Rebuild updates the match rows from today's source lines and keeps codes you chose.</p></section>`;
   return sec("RL-DEP-GLT", "Coding", rows.length, html);
 }
 /** BSU decision 40: GL coding on the New allocation form. Same split as before; AR edits the suggested codes and confirms. */
@@ -599,7 +614,9 @@ function glPreview(v, tab) {
 
 /** Billing hierarchy on the customer (D15): customer › contract / shell › billing lines › invoices or schedule. Invoices not raised from a line are listed under their contract. */
 
-function recordPage(tab) {
+/** Amending an allocation: the form counts this allocation's own money as free (BSU decision 43). */
+const recordPage = tab => tab?.vals?.amendOf ? withoutAlloc(tab.vals.amendOf, () => recordHtml(tab)) : recordHtml(tab);
+function recordHtml(tab) {
   if (!tab) return `<div class="page empty">This record is no longer available.</div>`;
   const { table, id } = tab, def = TABLES[table];
   const isNew = id.startsWith("new");
@@ -614,9 +631,9 @@ function recordPage(tab) {
   const stateChoices = table === "requests" && !ws ? def.fields.find(f => f.key === "state").choices.filter(c => !WS_ONLY_STATES.includes(c[0])) : undefined;   // AR-xi decision 9: Assigned only on AR-xi / AR-xvi
   const roExtra = ws && shown.autoCreated ? ["reconAcctType", "reconAccount", "bankReconAccount"] : [];   // AR-xi decision 11: the account from the master list is read-only
   const sections = LAYOUT[table].filter(([, , when]) => !when || (isNew && table !== "requests") || when(shown)).map(([title, keys]) => { if (keys[0] === "@attachments") return `<fieldset class="fsec"><legend>${esc(title)}</legend>${attList(rec)}</fieldset>`;
-    const fs = keys.map(k => def.fields.find(f => f.key === k)).filter(Boolean).filter(f => !(isNew && f.readonly)).filter(f => (table === "requests" && !isCol(shown) && !ws) || fieldVisible(table, f, shown));
-    return fs.length || table !== "requests" ? `<fieldset class="fsec"><legend>${esc(title)}</legend><div class="fgrid">${fs.map(f => fieldHtml(table, f, shown, { prefix: `f-${tab.key}`, readonly: !canEdit || ro.includes(f.key) || roExtra.includes(f.key) || (f.key === "substate" && shown.state !== "awaiting_requestor_info"), errors: tab.errors, vals: shown, mandatory: wsReq.includes(f.key) || undefined, placeholder: ws && f.type === "Choice" && !shown[f.key] ? "-- Choose --" : undefined, choices: f.key === "state" ? stateChoices : undefined })).join("")}</div></fieldset>` : ""; }).join("");
-  const title = isNew ? (ws ? `New ${shown.form} case` : `New ${def.label.toLowerCase()}`) : displayOf(table, rec);
+    const fs = keys.map(k => def.fields.find(f => f.key === k)).filter(Boolean).filter(f => !(isNew && f.readonly)).filter(f => !(shown.amendOf && f.key === "reason")).filter(f => f.key !== "amendReason" || shown.amendOf || shown.amendReason).filter(f => (table === "requests" && !isCol(shown) && !ws) || fieldVisible(table, f, shown));
+    return fs.length || table !== "requests" ? `<fieldset class="fsec"><legend>${esc(title)}</legend><div class="fgrid">${fs.map(f => fieldHtml(table, f, shown, { prefix: `f-${tab.key}`, readonly: !canEdit || (shown.amendOf && f.key === "depositId") || ro.includes(f.key) || roExtra.includes(f.key) || (f.key === "substate" && shown.state !== "awaiting_requestor_info"), errors: tab.errors, vals: shown, mandatory: wsReq.includes(f.key) || (f.key === "amendReason" && !!shown.amendOf) || undefined, placeholder: ws && f.type === "Choice" && !shown[f.key] ? "-- Choose --" : undefined, choices: f.key === "state" ? stateChoices : undefined })).join("")}</div></fieldset>` : ""; }).join("");
+  const title = isNew ? (ws ? `New ${shown.form} case` : shown.amendOf ? `Amend ${recById("allocations", shown.amendOf)?.number || "allocation"}` : `New ${def.label.toLowerCase()}`) : displayOf(table, rec);
   const sub = table === "colItems" ? `${recById("requests", rec.requestId)?.number || ""} · row ${rec.seq}` : table === "invLines" ? `${recById("invoices", rec.invoiceId)?.number || ""} · line ${rec.seq}` : table === "requests" ? rec.title : table === "invoices" ? rec.desc : table === "contracts" ? rec.title : table === "deposits" ? `${rec.payer} · ${acctLabel(acctById(rec.bankAccountId))}`
     : table === "uploads" ? `${acctLabel(acctById(rec.bankAccountId))} · statement ${rec.statementDate}` : table === "bankAccounts" ? rec.name
     : table === "schedules" ? rec.desc : table === "lines" ? rec.desc : table === "refundTasks" || table === "ar10Tasks" ? `${recById("requests", rec.requestId)?.number || ""} · S/N ${rec.seq}` : table === "contacts" ? `${custName(rec.customerId)} · ${rec.department}` : table === "documents" ? `${custName(rec.customerId)} · ${DOC_LABEL[rec.docType]}` : rec.parent ? `Part of ${rec.parent}` : "";

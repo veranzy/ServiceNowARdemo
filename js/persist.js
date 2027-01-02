@@ -3,7 +3,7 @@
 import { withCompany } from "./ledger.js";
 import { S } from "./state.js";
 
-export const PERSIST_VERSION = 4;
+export const PERSIST_VERSION = 5;
 const KEY = "receivables-desk.demo";
 
 const TABLES = ["users", "groups", "companies", "customers", "contracts", "requests", "invoices", "deposits", "allocations",
@@ -16,7 +16,6 @@ let timer = null, ready = false;
 function snapshot() {
   const data = {};
   for (const k of TABLES) data[k] = S[k];
-  data.remCoding = S.remCoding;
   data.pick = S.pick;
   data.filter = S.filter;
   data.bsu = { ...S.bsu, parsed: S.bsu?.parsed || null };
@@ -58,7 +57,6 @@ export function restoreDemo() {
   const d = snap.data;
   for (const k of TABLES) if (d[k] !== undefined) S[k] = d[k];
   S.customers = S.customers.map(c => withCompany(c));
-  if (d.remCoding) S.remCoding = d.remCoding;
   if (d.pick) S.pick = d.pick;
   if (d.filter) S.filter = d.filter;
   if (d.bsu) S.bsu = d.bsu;

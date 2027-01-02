@@ -37,11 +37,18 @@ export function makeAllocation(pid, a, meta = {}) {
     status: a.status || "accepted",
     exception: meta.exception || a.exception || "none",
     reason: meta.reason || a.reason || "Matched manually.",
+    amendReason: "",
     by: meta.by || a.by || null
   };
   rec.aid = rec.id;
   S.allocations.push(rec);
   return rec;
+}
+
+/** Run fn as if an allocation were not applied: its money and its room count as free while it is being amended (D43). */
+export function withoutAlloc(id, fn) {
+  const a = id && S.allocations.find(x => x.id === id && x.status === "accepted"); if (!a) return fn();
+  a.status = "removed"; try { return fn(); } finally { a.status = "accepted"; }
 }
 
 /** Mark applied allocations of a deposit as Removed. Optional invoiceId limits it to that invoice (cancel). */

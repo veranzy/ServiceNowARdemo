@@ -2,7 +2,7 @@
 import { TEMPLATES, downloadTemplate, sampleRows } from "./excel.js";
 import { startRouter } from "./router.js";
 import { act, allocate, removeAllocation, targetById, vasesOf } from "./matching.js";
-import { addManualTag, confirmCoding, editRemainder, editTag, rebuildTags, removeManualTag, setCoding } from "./gltags.js";
+import { addManualTag, amendTag, confirmCoding, currentRows, editRemainder, editTag, rebuildTags, removeDirectTag, setCoding } from "./gltags.js";
 import { invoiceState } from "./ledger.js";
 import { depositMoney } from "./views/common.js";
 import { custDetailsOf, gstRateOf, itemCalc, nextCycleDate, createRequest, journal, me, needBillTo, portalComment, recById, validateARi } from "./records.js";
@@ -126,8 +126,15 @@ document.addEventListener("click", e => {
   if (d.glconfirm) { const res = confirmCoding(d.glconfirm); render();
     return toast(res.over ? `The GL tags are SGD ${fmt(res.over)} over the bank line. Lower an added row.` : res.missing ? `Coding confirmed where both codes are set. ${res.missing} row${res.missing === 1 ? " still needs" : "s still need"} an account code and a cost centre.` : "Coding confirmed."); }
   if (d.gladd) { addManualTag(d.gladd); return render(); }
-  if (d.gldel) { removeManualTag(d.gldel); return render(); }
-  if (d.glrebuild) { rebuildTags(d.glrebuild); render(); return toast("GL tags rebuilt from the matches. Rows you added stay."); }
+  if (d.gldel) { removeDirectTag(d.gldel); return render(); }
+  if (d.glrebuild) { const n = rebuildTags(d.glrebuild); render(); return toast(n ? `${n} GL tag${n === 1 ? "" : "s"} updated from the source lines. Codes you chose stay.` : "The GL tags already follow the source lines."); }
+  // BSU decision 43: Amend a confirmed GL tag, or an applied allocation
+  if (d.glamend) { const t = S.glTags.find(x => x.id === d.glamend); S.ui.glAmend = { id: t.id, accountCode: t.accountCode, costCentre: t.costCentre, amount: t.amount, reason: "" }; return render(); }
+  if (d.glamno) { S.ui.glAmend = null; return render(); }
+  if (d.glamok) { const a = S.ui.glAmend, e = amendTag(a.id, a); if (e) a.error = e; else S.ui.glAmend = null; render(); return e ? null : toast("GL coding amended. The old values are in its Record history."); }
+  if (d.alcamend) { const a = S.allocations.find(x => x.id === d.alcamend); if (!a || a.status !== "accepted") return;
+    const open = W().tabs.find(x => x.vals?.amendOf === a.id); if (open) { W().active = open.key; return render(); }
+    return newTab("allocations", { amendOf: a.id, depositId: a.depositId, invoiceId: a.invoiceId, invLineId: a.invLineId, requestId: a.requestId, colItemId: a.colItemId, amount: a.amount, reason: a.reason, amendReason: "", glRows: currentRows(a) }, d.allocFrom); }
   if (d.setcoding) { const m = W().main, ac = $("scAcct")?.value || "", cc = $("scCost")?.value || "";
     if (!ac || !cc) return toast("Choose an account code and a cost centre first.");
     S.ui.setCoding = { accountCode: ac, costCentre: cc };
@@ -165,6 +172,7 @@ document.addEventListener("change", e => {
   if (el.id === "notesToggle") { S.ui.notes = el.checked; return render(); }
   if (el.id === "whyToggle") { S.ui.why = el.checked; return render(); }
   if (el.dataset.glt) { const [id, k] = el.dataset.glt.split(":"); editTag(id, k, k === "amount" ? cents(el.value) : el.value); return render(); }   // BSU decision 38
+  if (el.dataset.glamf) { const a = S.ui.glAmend; if (a) a[el.dataset.glamf] = el.dataset.glamf === "amount" ? cents(el.value) : el.value; return; }   // no re-render: Save amendment may be the next click
   if (el.dataset.glrem) { const [pid, k] = el.dataset.glrem.split(":"); editRemainder(pid, k, el.value); return render(); }
   if (el.dataset.glalc) { const tab = activeTab(); if (!tab) return; const [i, k] = el.dataset.glalc.split(":"); const rows = (tab.vals?.glRows || []).map(r => ({ ...r }));
     if (rows[+i]) { rows[+i][k] = el.value || null; (tab.vals ||= {}).glRows = rows; tab.vals.glCodingConfirmed = false; } return render(); }
@@ -203,7 +211,7 @@ document.addEventListener("change", e => {
     if (el.type === "file") render();   // D35: show the attached file name
     if (el.name === "reconAcctType") { tab.vals.reconAccount = ""; render(); }   // D37: the account follows the account type
     if (el.name === "requestedFor") { const u = S.users.find(x => x.id === tab.vals.requestedFor); if (u?.department) Object.assign(tab.vals, { department: u.department, deptSubBu: "" }); render(); }   // D35: department defaults from the requester
-    if (tab.table === "allocations" && el.name !== "reason") {   // BSU decision 40: refresh GL coding (codes AR picked stay unless the target changes, D41); decision 39: a new invoice / case clears its line / item
+    if (tab.table === "allocations" && !["reason", "amendReason"].includes(el.name)) {   // BSU decision 40: refresh GL coding (codes AR picked stay unless the target changes, D41); decision 39: a new invoice / case clears its line / item
       if (el.name === "invoiceId") tab.vals.invLineId = null; if (el.name === "requestId") tab.vals.colItemId = null;
       if (["invoiceId", "requestId", "invLineId", "colItemId"].includes(el.name)) delete tab.vals.glRows; tab.vals.glCodingConfirmed = false; render(); }
     if (el.name === "linkCustomer") { const cur = tab.vals.linkContract ?? recById(tab.table, tab.id)?.linkContract; if (cur && S.contracts.find(k => k.id === cur)?.customerId !== tab.vals.linkCustomer) tab.vals.linkContract = null; render(); }

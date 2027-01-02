@@ -38,7 +38,7 @@ export function saveActive(tab, { quiet } = {}) {
   tab.errors = {}; tab.vals = {}; tab.msg = null;
   if (res.alloc) {   // BSU decision 21: back to the record the allocation was made from
     const w = W(); w.tabs = w.tabs.filter(t => t !== tab); w.active = tab.from && w.tabs.some(t => t.key === tab.from) ? tab.from : "main";
-    if (!quiet) toast("Allocation saved.");
+    if (!quiet) toast(res.amended ? "Allocation amended. The old values are in its Record history." : "Allocation saved.");
     return true;
   }
   if (tab.id.startsWith("new")) { const old = tab.key; tab.id = res.rec.id; tab.key = `${tab.table}:${res.rec.id}`; delete tab.draft; if (W().active === old) W().active = tab.key; }
